@@ -90,7 +90,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push wrapper-lite
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./wrapper-lite
           file: ./wrapper-lite/Dockerfile.amdl
@@ -112,7 +112,7 @@ jobs:
           cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}:buildcache,mode=max
 
       - name: Build and push amdl-web
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile.web
