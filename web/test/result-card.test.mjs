@@ -195,5 +195,38 @@ check("超封顶时给出文字说明", capped.includes("alac-max"));
 const withinCeiling = await render({ ...nasty, formats: [{ codec: "alac", detail: "24-bit/48 kHz", hiRes: false, lossless: true, atmos: false, sampleRate: 48000, label: "l" }] }, false, { alacMaxHz: 96000 });
 check("未超封顶时不带 capped 类", !/\bq-chip[^"]*\bcapped\b/.test(withinCeiling));
 
+
+/*
+ * 忙碌态的回归护栏。
+ *
+ * 这几条都对应**已经踩过**的坑，不是假想的：
+ *   a. 转圈用绝对定位叠在按钮中间。如果换成作为 flex 项插进去，
+ *      按钮会被撑高，按下的一瞬间整行往下跳。
+ *   b. aria-busy 不只用在按钮上 —— 搜索结果的骨架容器也带它，
+ *      转圈规则必须限定在控件上，否则骨架条会被隐掉。
+ *   c. 父级 color 被设成 transparent 来藏文字，转圈的边框不能再取
+ *      currentColor，否则圈跟着透明，看起来像没反应。
+ *   d. busy() 会设 disabled，而 disabled 会把按钮压暗 —— 必须显式恢复，
+ *      否则"正在处理"看起来和"不可用"一样。
+ */
+check("忙碌转圈是绝对定位（不参与 flex 布局，不会撑高按钮）",
+    /:is\(button, a, \[role="button"\]\)\[aria-busy="true"\]::before\s*\{[^}]*position:\s*absolute/.test(css));
+
+check("忙碌转圈不取 currentColor（父级文字已透明）",
+    /:is\(button, a, \[role="button"\]\)\[aria-busy="true"\]::before\s*\{[^}]*border:\s*2px solid var\(--fg\)/.test(css));
+
+check("忙碌样式只作用于控件，不作用于容器",
+    !/^\[aria-busy="true"\]::before/m.test(css));
+
+check("忙碌按钮不被 disabled 压暗",
+    /button\[aria-busy="true"\]:disabled/.test(css));
+
+const appjs = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+check("app.js 有统一的 busy() 入口", /function busy\(btn\)/.test(appjs));
+check("busy() 同时设 disabled 与 aria-busy",
+    /function busy\(btn\)[\s\S]{0,300}disabled = true[\s\S]{0,300}aria-busy/.test(appjs));
+check("下载按钮走 busy() 而不是改写 textContent",
+    /const done = busy\(btn\);/.test(appjs) && !/btn\.textContent = "加入中…"/.test(appjs));
+
 console.log(failures === 0 ? "\n全部通过" : `\n${failures} 项失败`);
 process.exit(failures === 0 ? 0 : 1);

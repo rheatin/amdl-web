@@ -63,7 +63,7 @@ if (engineForm) {
         }
 
         const btn = engineForm.querySelector('button[type="submit"]');
-        if (btn) btn.disabled = true;
+        const done = busy(btn);
         if (msg) msg.textContent = "写入中…";
 
         try {
@@ -90,7 +90,7 @@ if (engineForm) {
              */
             if (msg) msg.textContent = e.message || "写入失败";
         } finally {
-            if (btn) btn.disabled = false;
+            done();
         }
     });
 }
@@ -109,7 +109,7 @@ if (tfaForm) {
             return;
         }
         const btn = tfaForm.querySelector('button[type="submit"]');
-        if (btn) btn.disabled = true;
+        const done = busy(btn);
         try {
             await postJson("/api/apple/2fa", { code });
             if (msg) msg.textContent = "已提交。Apple 那边验证通过后，wrapper-lite 会自行续上会话。";
@@ -117,7 +117,7 @@ if (tfaForm) {
         } catch (e) {
             if (msg) msg.textContent = e.message || "提交失败";
         } finally {
-            if (btn) btn.disabled = false;
+            done();
         }
     });
 }

@@ -35,6 +35,24 @@ async function delJson(url) {
     return data;
 }
 
+/**
+ * 把按钮切到"正在忙"。
+ *
+ * 同时设置 disabled 与 aria-busy：前者阻止重复点击，后者驱动 CSS 的转圈
+ * 与无障碍播报（屏幕阅读器会念"忙碌"）。
+ *
+ * @returns 复原函数，调用即恢复原状
+ */
+function busy(btn) {
+    if (!btn) return () => {};
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    return () => {
+        btn.disabled = false;
+        btn.removeAttribute("aria-busy");
+    };
+}
+
 /* ---- 提示 ------------------------------------------------------------ */
 
 /**
@@ -94,13 +112,13 @@ document.addEventListener("click", async (ev) => {
     if (cancel) {
         ev.stopPropagation();
         const id = cancel.getAttribute("data-cancel");
-        cancel.disabled = true;
+        const done = busy(cancel);
         try {
             await postJson(`/api/jobs/${id}/cancel`, {});
             toast(`任务 #${id} 已取消`, "ok");
             reloadJobsPage(500);
         } catch (err) {
-            cancel.disabled = false;
+            done();
             toast(`取消失败：${err.message}`, "err");
         }
         return;
@@ -110,13 +128,13 @@ document.addEventListener("click", async (ev) => {
     if (retry) {
         ev.stopPropagation();
         const id = retry.getAttribute("data-retry");
-        retry.disabled = true;
+        const done = busy(retry);
         try {
             const { job } = await postJson(`/api/jobs/${id}/retry`);
             toast(`已重试为任务 #${job.id}`, "ok");
-            setTimeout(() => { location.href = `/?job=${job.id}`; }, 600);
+            setTimeout(() => { location.href = `/jobs?job=${job.id}`; }, 600);
         } catch (err) {
-            retry.disabled = false;
+            done();
             toast(`重试失败：${err.message}`, "err");
         }
         return;
@@ -127,13 +145,13 @@ document.addEventListener("click", async (ev) => {
         ev.stopPropagation();
         const id = del.getAttribute("data-del");
         if (!confirm(`删除任务 #${id} 的记录？\n\n只删记录，已经下载的文件不会动。`)) return;
-        del.disabled = true;
+        const done = busy(del);
         try {
             await delJson(`/api/jobs/${id}`);
             toast(`任务 #${id} 的记录已删除`, "ok");
             reloadJobsPage(300);
         } catch (err) {
-            del.disabled = false;
+            done();
             toast(`删除失败：${err.message}`, "err");
         }
         return;
@@ -173,9 +191,11 @@ document.addEventListener("click", async (ev) => {
     const codec = btn.getAttribute("data-codec") || "alac";
     const region = (btn.getAttribute("data-region") || "").trim();
 
-    btn.disabled = true;
-    const label = btn.innerHTML;
-    btn.textContent = "加入中…";
+    /*
+     * 忙碌态交给 busy()：它管 disabled + aria-busy，转圈与文字隐藏都在 CSS 里。
+     * 不要在这里再改 textContent —— 那会让按钮宽度随文案变化而跳动。
+     */
+    const done = busy(btn);
     try {
         const body = { url, codec };
         /*
@@ -201,8 +221,7 @@ document.addEventListener("click", async (ev) => {
         // 跳到工作台并选中这条：用户能立刻看到它开始跑
         setTimeout(() => { location.href = `/?job=${job.id}`; }, 600);
     } catch (err) {
-        btn.disabled = false;
-        btn.innerHTML = label;
+        done();
         toast(`加入失败：${err.message}`, "err");
     }
 });

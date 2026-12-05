@@ -3591,3 +3591,237 @@ a.chart-card:hover .chart-title {
     text-decoration: underline;
     color: var(--accent);
 }
+
+/* ==========================================================================
+   11. 交互反馈层 —— 悬停 / 按下 / 忙碌 / 焦点
+   ==========================================================================
+
+   这一层只做一件事：让**每个可点的地方**都给出同一套物理反馈。
+
+   为什么放在文件末尾：它要压过前面各节的零散规则（那些是分页面写的，
+   彼此不一致 —— 有的按钮按下去会位移，有的纹丝不动）。放在最后，
+   同权重下后者胜出，不必去改十几处旧规则。
+
+   三条纪律：
+     a) 只用 transform / opacity / box-shadow —— 不触发布局，不掉帧。
+     b) 按压统一为「轻微下沉 + 缩小」，阴影同步收回：这是"按下去"的物理直觉。
+     c) 所有位移/缩放都必须能被 prefers-reduced-motion 关掉（第 9 节已全局覆盖
+        transition-duration，这里只要不写 animation 就不会漏）。
+   ========================================================================== */
+
+:root {
+    /* 按压缩小比例：0.975 在 36px 高的按钮上约 0.9px，看得见但不晃眼 */
+    --press-scale: 0.975;
+    /* 按下时的下沉量 */
+    --press-shift: 1px;
+    /* 卡片悬停抬升 */
+    --lift: -2px;
+}
+
+/* ---- 1. 所有可点元素：统一过渡 + 按压 ---- */
+/*
+ * 用 :where() 把权重压到 0，这样任何更具体的规则都能覆盖它，
+ * 不会出现"这条通用规则意外盖掉某个组件的定制样式"。
+ */
+:where(button, a, [role="button"], .pv, .pv-tr, .play-track, .chart-card, .cover-card) {
+    transition: transform var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-out),
+        border-color var(--dur-fast) var(--ease-out),
+        color var(--dur-fast) var(--ease-out),
+        box-shadow var(--dur-fast) var(--ease-out),
+        opacity var(--dur-fast) var(--ease-out);
+}
+
+/* 按压：下沉 + 缩小，阴影收回 */
+button:active:not(:disabled),
+.hero-go:active,
+.player-btn:active,
+.pv:active,
+.pv-tr:active,
+.play-track:active,
+.nav nav a:active,
+.brand:active,
+[role="button"]:active {
+    transform: translateY(var(--press-shift)) scale(var(--press-scale));
+}
+
+/* 带阴影的按钮按下时把阴影收掉，强化"被压下去"的感觉 */
+button:active:not(:disabled),
+.hero-go:active {
+    box-shadow: none;
+}
+
+/* 卡片：悬停抬升，按下回落 */
+.chart-card:hover,
+a.chart-card:hover {
+    transform: translateY(var(--lift));
+}
+
+.chart-card:active,
+a.chart-card:active {
+    transform: translateY(0) scale(var(--press-scale));
+}
+
+.cover-card:active .cover-art {
+    transform: translateY(0) scale(var(--press-scale));
+    box-shadow: var(--shadow-1);
+}
+
+/* ---- 2. 品牌与导航 ---- */
+/*
+ * 品牌原先只有图标会转，文字毫无反馈；而当前所在的导航项因为
+ * `.nav nav a.active` 的权重更高，悬停时背景不变 —— 看起来像死的。
+ */
+.brand:hover {
+    color: var(--accent);
+}
+
+.brand:hover .mark {
+    transform: translateY(-1px) rotate(-6deg);
+    box-shadow: 0 6px 18px -8px var(--accent-glow);
+}
+
+.nav nav a.active:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-hover);
+}
+
+/* ---- 3. 图标按钮的按压感 ---- */
+/*
+ * 播放条、卡片角标这类小圆钮只有 30px，0.975 的缩放几乎看不出，
+ * 所以单独给它们更大的比例。
+ */
+.pv:active,
+.player-btn:active {
+    transform: scale(0.9);
+}
+
+/* ---- 4. 焦点环：统一一种画法 ---- */
+/*
+ * 原先各处的 :focus-visible 写法不一（有的改 border-color，有的加 box-shadow），
+ * 键盘用户在不同页面上看到的是三种不同的"选中"提示。这里统一成青色描边环，
+ * 并且只对键盘生效（:focus-visible），鼠标点击不会留下难看的环。
+ */
+:where(button, a, [role="button"], input, select, textarea, .chart-card, .cover-card):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+/* 卡片本身很大，外扩 2px 会贴到邻居，收窄一点 */
+.chart-card:focus-visible,
+.cover-card:focus-visible {
+    outline-offset: 1px;
+}
+
+/* ---- 5. 忙碌态 ---- */
+/*
+ * 任何按钮在 aria-busy="true" 时：
+ *   · 禁止再点（避免重复提交）
+ *   · 左侧出现一个旋转的小圈
+ *   · 文字降到 0.7 透明度
+ *
+ * 为什么用 aria-busy 而不是加一个 .loading 类：它是无障碍属性，
+ * 屏幕阅读器也会读出来；而类名容易和业务类撞车。
+ */
+[aria-busy="true"] {
+    pointer-events: none;
+    cursor: progress;
+}
+
+/*
+ * 转圈只画在控件上。容器（例如搜索结果的骨架行）用 aria-busy 表示"数据在回填"，
+ * 它自己的子元素就是占位图形，不能被隐掉。
+ */
+:is(button, a, [role="button"])[aria-busy="true"] {
+    /* 转圈用绝对定位叠上去，而不是作为 flex 项插进去 ——
+       后者会把按钮撑高，按下的一瞬间整行往下跳（布局位移）。 */
+    position: relative;
+    color: transparent;
+}
+
+:is(button, a, [role="button"])[aria-busy="true"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 14px;
+    height: 14px;
+    /*
+     * 颜色在这里一次定死：父级的 color 被设成 transparent 是为了隐藏文字，
+     * 如果边框也取 currentColor，圈会跟着一起透明 —— 看起来就是"按下去什么都没发生"。
+     * 三处统一用 --fg：渐变按钮上是白字，描边按钮上也是浅色字，都读得清。
+     */
+    border: 2px solid var(--fg);
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+}
+
+/*
+ * 按钮里的图标/文字一律隐掉，只留那个转圈。
+ * 用 visibility 而不是 display：后者会让按钮塌陷变窄。
+ */
+button[aria-busy="true"] > *,
+a[aria-busy="true"] > *,
+[role="button"][aria-busy="true"] > * {
+    visibility: hidden;
+}
+
+/* ---- 6. 其余可点容器的按压 ---- */
+/*
+ * 专辑卡（article[tabindex]）与芯片（a.q-chip）此前只有悬停，按下去没有任何回应。
+ * 它们本身不改变布局，所以可以安全地做轻微缩放。
+ */
+.album:active {
+    transform: scale(0.99);
+}
+
+.q-chip:active,
+a.q-chip:active {
+    transform: scale(0.96);
+}
+
+/* 文字链接按下时略微变暗：没有位移，但能感觉到"点到了" */
+a:not(.btn):not(.brand):not(.chart-card):not(.cover-card):active {
+    opacity: 0.7;
+}
+
+/*
+ * 忙碌 ≠ 不可用。
+ *
+ * busy() 会给按钮设 disabled（挡住重复点击），而全局的 `button:disabled`
+ * 会把不透明度压到 0.45 —— 于是"正在处理"看起来和"被禁用"一模一样，
+ * 转圈也跟着一起变淡，用户会以为按钮坏了。
+ *
+ * 忙碌期间保持原样，只把光标换成等待。
+ */
+button[aria-busy="true"]:disabled,
+a[aria-busy="true"],
+[role="button"][aria-busy="true"] {
+    opacity: 1;
+    cursor: progress;
+}
+
+/*
+ * 上面的通用规则权重不够：面板里的下载行有自己的 `.art-panel .dl:disabled`
+ * （0,3,0），会继续把它压到 0.5 —— 转圈看着像快要消失。
+ * 这里按组件逐一提权重，而不是用 !important 一锅端。
+ */
+.art-panel .dl[aria-busy="true"]:disabled,
+.tracklist .dl[aria-busy="true"]:disabled {
+    opacity: 1;
+}
+
+/*
+ * 分类标签页（全部 / 歌曲 / 专辑 / 艺人 / 播放列表 / MV）。
+ *
+ * 它们是 <button>，但 `.tab` 这条规则把 padding 与背景都重置了，
+ * 而我上方的按压选择器是按「带阴影的主按钮」写的，没有覆盖到这种
+ * 无背景的纯文字标签 —— 于是切分类时按下去没有任何回应。
+ * 这里补上：按下时轻微缩小，与其它控件同一套手感。
+ */
+.tab:active {
+    transform: scale(0.96);
+}

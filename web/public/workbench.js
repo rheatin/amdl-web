@@ -68,7 +68,7 @@ if (wbForm) {
             return;
         }
 
-        wbBtn.disabled = true;
+        const done = busy(wbBtn);
         wbBtn.textContent = "解析中…";
         try {
             const body = { url: raw, codec: "alac" };
@@ -83,7 +83,7 @@ if (wbForm) {
             // 失败必须**就地报错**，不能只弹 toast 然后把输入框留着 ——
             // 用户会以为"点了没反应"然后再去点一次。
             showEnqueueError(err.message);
-            wbBtn.disabled = false;
+            done();
             syncEnqueueLabel();
         }
     });
