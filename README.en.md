@@ -69,7 +69,9 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for design notes.
 │   └── test/                 #   unit tests (engine output parsing / link parsing)
 ├── smoke-wrapper.sh          # credential-free smoke test (startup path and /status)
 ├── verify-stack.sh           # deployment verification script
-└── docs/DESIGN.md            # design notes and "builds fine, breaks at runtime" pitfalls
+└── docs/
+    ├── DESIGN.md             # design notes and "builds fine, breaks at runtime" pitfalls
+    └── DEPENDENCIES.md       # pinned versions, how to check for updates, how to upgrade
 ```
 
 ## 🚀 Quick start
@@ -210,14 +212,44 @@ See `config.example.yaml` in the repo root: a fully commented template covering 
 | POST | `/api/login` · `/api/logout` | Session |
 | GET | `/api/codecs?url=&region=&autoMatch=1` | Resolve a link and return its **real available codecs** plus the region plan (fallback / auto-match) |
 | GET | `/api/search?q=&region=` | Apple Music catalog search (`region` selects the storefront; defaults to `storefront` from `config.yaml`) |
+| GET | `/api/charts` | Popular charts for a storefront |
+| GET | `/api/format?id=&hls=` | Bit depth, sample rate and bitrate for one song. The search list carries only `audioTraits` (no numbers), so the card requests this when its download panel opens |
 | GET | `/api/jobs` · POST `/api/jobs` | List / create jobs (keys inside `options` = per-job overrides; `region` / `autoMatch` = metadata region) |
 | POST | `/api/jobs/:id/retry` | Retry: clones the job (the engine skips tracks already on disk, so only failures are re-fetched) |
 | GET | `/api/jobs/:id/events` | SSE: `hello` / `log` / `status` |
+| POST | `/api/jobs/:id/cancel` | Cancel a queued or running job |
+| DELETE | `/api/jobs/:id` | Delete the record of a finished job (downloaded files are kept) |
+| POST | `/api/jobs/clear-finished` | Delete every finished job record |
 | GET | `/api/config` | Read-only config snapshot (credentials masked) |
+| POST | `/api/config` | Write `config.yaml` back (whitelist, value checks, in-place write, effective immediately) |
+| GET | `/api/discover` | Personalised shelves for the account (needs `media-user-token`) |
+| GET | `/api/station/next/:id` | Next tracks for a station (two per call, each call advances the cursor) |
+| POST | `/api/radio/prepare` | Prepare one station track as a full-length FLAC |
+| GET | `/api/play?path=` | Play a library file: first play transcodes to FLAC and streams, later plays support Range |
+| GET | `/api/cover?path=&w=` | Library cover art. Only the cover file itself is exposed, and the path must sit under a download root. `w` sets the thumbnail width |
 | POST | `/api/apple/2fa` | Submit the Apple 2FA code |
 
-> There is deliberately no config write endpoint: config lives in files, or is a per-job override
-> that lasts for exactly one download.
+Config writes go through `/api/config`, which edits `config.yaml` in place. Per-job overrides
+live only for that one download.
+
+## 🧭 Pages
+
+| Path | Content |
+|---|---|
+| `/` | **Discover**: personalised shelves (Apple refreshes them daily) and popular charts. Search sits in a collapsible button |
+| `/jobs` | **Jobs**: paste a link or a keyword, queue it, watch progress, inspect it |
+| `/search?q=` | Search results, grouped by category tabs |
+| `/library` | Downloaded tracks, grouped by album. Every track plays in the browser |
+| `/settings` | Engine and deployment settings |
+
+Discover and Jobs are separate pages. A long queue used to push the charts below the fold, and an
+empty queue left half the screen blank. Split, each page fills the screen with its own content.
+
+Two details of Discover are unusual enough to state. The personalised shelves need
+`media-user-token` in `config.yaml`; without it the block is hidden and only charts remain. A
+station is not a live stream: every station returns `playParams.format = "tracks"`, so playback
+fetches two tracks per call from `POST /v1/me/stations/next-tracks/<id>` and asks for more when two
+or fewer remain.
 
 ## 🧱 Build changes relative to upstream
 
@@ -225,10 +257,14 @@ See `config.example.yaml` in the repo root: a fully commented template covering 
   (which uses `git clone` internally). To build on hosts where git is unusable, those dependencies are
   vendored into `wrapper-lite/deps/` and injected via `-DFETCHCONTENT_SOURCE_DIR_*`; `-j$(nproc)` is
   also narrowed to `-j${BUILD_JOBS}`.
-- **`Dockerfile.web`** runs three **build-time self-checks** that turn "only fails when you click
-  Download" errors into build failures: whether the engine binary can `execve` (musl/glibc mismatch),
-  whether Temari's bundled cdylib resolves, and whether system CA certificates are present
-  (Go uses the system CA store, while `node:*-slim` does not ship it).
+- **`Dockerfile.web`** runs **build-time self-checks** that turn "only fails when you click
+  Download" errors into build failures: whether the engine binary can `execve` (musl/glibc mismatch)
+  and whether system CA certificates are present (Go uses the system CA store, while
+  `node:*-slim` does not ship it).
+
+  Older engine versions loaded the FairPlay code from a CGO cdylib (`libtemari.so`) at a path baked
+  in at build time, so the image carried that library and restored it. Upstream replaced it with a
+  pure Go port (`internal/temari/rounds_gen.go`), and the copy step is gone.
 - **Per-job engine configuration**: the engine reads `config.yaml` from its process cwd, so each job gets
   its own config directory.
 
@@ -250,6 +286,25 @@ curl -sL https://codeload.github.com/BepInEx/Dobby/tar.gz/refs/heads/master \
 curl -sL https://github.com/zhaarey/apple-music-downloader/archive/refs/heads/main.tar.gz \
   | tar xz --strip-components=1 -C engine
 ```
+
+## 📦 Dependencies
+
+[`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) lists every pinned dependency, the commands that
+check for updates, and the upgrade steps.
+
+As of 2026-12-06:
+
+| Dependency | Current | Upstream |
+|---|---|---|
+| wrapper-lite (`lite` branch) | 20 files differ, CA bundle missing | 2026-12-05 |
+| apple-music-dl | 0.1.0 | 0.1.4 |
+| EJS | 3.1.10 | 7.0.2 (major) |
+| TypeScript | 5.9.3 | 7.0.2 (major) |
+
+Two wrapper changes matter for this deployment. Upstream now copies the container DNS settings
+into the Android layer, which the local copy lacks. And token loading now prefers the token files,
+with the JSON cache only filling gaps. The 2FA flow in this project writes token files, so a stale
+cache could override them under the old logic.
 
 ## ⚠️ Known limitations
 

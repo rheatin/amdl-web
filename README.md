@@ -68,7 +68,9 @@ wrapper-lite ── 解密后端（Apple Music 账号会话 + /m3u8 /key /lyrics
 │   └── test/                 #   单元测试（引擎输出解析 / 链接解析）
 ├── smoke-wrapper.sh          # 无凭据冒烟测试（验证启动链路与 /status）
 ├── verify-stack.sh           # 部署验证脚本
-└── docs/DESIGN.md            # 设计说明与「构建能过、运行才炸」的坑
+└── docs/
+    ├── DESIGN.md             # 设计说明与「构建能过、运行才炸」的坑
+    └── DEPENDENCIES.md       # 依赖清单、当前版本、检查与升级步骤
 ```
 
 ## 🚀 快速开始
@@ -203,15 +205,21 @@ docker compose logs -f wrapper-lite
 | POST | `/api/login` · `/api/logout` | 会话 |
 | GET | `/api/codecs?url=&region=&autoMatch=1` | 解析链接并返回**真实可用编码** + 地区计划（会不会回退 / 有没有自动匹配） |
 | GET | `/api/search?q=&region=` | Apple Music 目录搜索（`region` 指定商店，缺省用 `config.yaml` 的 `storefront`） |
+| GET | `/api/charts` | 热门榜单（按商店） |
+| GET | `/api/format?id=&hls=` | 单曲的真实位深 / 采样率 / 码率。搜索列表只带 `audioTraits`（无数字），卡片展开下载面板时按需调用 |
 | GET | `/api/jobs` · POST `/api/jobs` | 任务列表 / 创建（`options` 里的键=本次临时覆盖；`region` / `autoMatch` = 元数据地区） |
 | POST | `/api/jobs/:id/retry` | 重试：克隆原任务（引擎会跳过已下载的曲目，只补失败的几首） |
 | GET | `/api/jobs/:id/events` | SSE：`hello` / `log` / `status` |
+| POST | `/api/jobs/:id/cancel` | 取消排队中或运行中的任务 |
+| DELETE | `/api/jobs/:id` | 删除已结束任务的记录（不动已下载的文件） |
+| POST | `/api/jobs/clear-finished` | 清空所有已结束任务 |
 | GET | `/api/config` | 只读配置快照（凭据打码） |
 | POST | `/api/config` | 写回 `config.yaml`（白名单 + 取值校验 + 原地写，写完立即生效） |
 | GET | `/api/discover` | 「为你推荐」：按账号个性化的货架，Apple 每日刷新（需 `media-user-token`） |
 | GET | `/api/station/next/:id` | 电台接下来要播的曲目（每次 2 首，调用即前移） |
 | POST | `/api/radio/prepare` | 把一首电台曲目准备成可整首播放的 FLAC（下载解密 + 转码 + 清临时文件） |
 | GET | `/api/play?path=` | 播放库内文件：首次边转 FLAC 边发，之后支持 Range（可拖进度条） |
+| GET | `/api/cover?path=&w=` | 音乐库封面。只暴露封面文件本身，路径必须落在落盘目录下；`w` 指定缩略宽度 |
 | POST | `/api/apple/2fa` | 提交 Apple 2FA 验证码 |
 
 ## 🧭 页面
@@ -221,6 +229,7 @@ docker compose logs -f wrapper-lite
 | `/` | **发现**：「为你推荐」（按账号个性化，Apple 每日刷新）+ 热门榜单；搜索收在可展开的按钮里 |
 | `/jobs` | **任务**：输入链接/关键词 → 排队 → 进度 → 检视器 |
 | `/search?q=` | 搜索结果（带分类页签） |
+| `/item?kind=&id=` | 专辑 / 播放列表详情（深链，不占导航位） |
 | `/library` | 音乐库（按专辑分组，每首可播放） |
 | `/settings` | 配置 |
 
@@ -323,8 +332,27 @@ curl -sL https://codeload.github.com/zhaarey/apple-music-downloader/tar.gz/refs/
 
 > wrapper 的 tarball 有约 49MB（内含预编译的 Android rootfs，解包后 116MB+）。
 > 在 `/tmp` 是小分区的机器上要解到大盘，否则会 `No space left on device`。
-> 若只想升级 `lite/` 源码而不想重下 rootfs，可以只解包需要的文件：
-> `tar xzf wrapper.tar.gz -C wrapper --strip-components=1 '*/lite/*' '*/CMakeLists.txt'`。
+> 若只想升级 `lite/` 源码而不想重下 rootfs，至少要连 CA 包和两个启动文件一起解：
+> `tar xzf wrapper.tar.gz -C wrapper --strip-components=1 '*/lite/*' '*/CMakeLists.txt' '*/rootfs/system/etc/security/cacert.pem' '*/entrypoint.sh' '*/wrapper-lite-rootless.c'`。
+> 漏掉 `cacert.pem` 时，新版 wrapper 会在 TLS 校验阶段失败，日志里只有一个连接错误。
+
+## 📦 依赖与版本
+
+所有外部依赖的当前版本、检查命令与升级步骤都在
+[`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md)。
+
+截至 2026-12-06 的落后情况：
+
+| 依赖 | 当前 | 上游 |
+|---|---|---|
+| wrapper-lite（`lite` 分支） | 20 个文件不同，另缺 CA 包 | 2026-12-05 |
+| apple-music-dl | 0.1.0 | 0.1.4 |
+| EJS | 3.1.10 | 7.0.2（大版本） |
+| TypeScript | 5.9.3 | 7.0.2（大版本） |
+
+wrapper 的两处差异值得优先处理：上游新增了把容器 DNS 复制进 Android 层的逻辑（本地没有），
+以及 token 读取改成「文件优先，JSON 缓存只补缺」。项目文档里的 2FA 流程会写 token 文件，
+旧逻辑下过期缓存可能覆盖手写值。
 
 ## ⚠️ 已知限制
 
