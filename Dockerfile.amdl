@@ -25,6 +25,12 @@
 #     transmission, qbittorrent, moviepilot, aria2 and more) with only ~1.5 GB
 #     RAM free, so -j$(nproc) becomes -j${BUILD_JOBS} (default 2).
 #
+#  3) THE BASE IMAGE STAYS AT debian:13.2.
+#     Upstream pins that digest, and raising the point release invalidates the
+#     apt layer, the LLVM install and the ~1 GB NDK download, so a rebuild
+#     recompiles everything for no functional gain. Bump it only together with
+#     a reason to run that long build (for example an upstream NDK change).
+#
 # Everything else is byte-for-byte upstream.
 # ---------------------------------------------------------------------------
 ARG BUILD_PLATFORM=linux/amd64

@@ -1,0 +1,23 @@
+# 从 GHCR 拉取镜像的覆盖文件。
+#
+#   docker compose -f docker-compose.yml -f docker-compose.ghcr.yml pull
+#   docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d
+#
+# 为什么不复制一份完整的 compose：两份文件会各自漂移。
+# 这里只覆盖 image，其余服务定义、卷、网络、环境变量仍取主文件。
+#
+# 前提：
+#   · 包已发布（publish 工作流）
+#   · 包可见性设为 public，或先 docker login ghcr.io
+#
+# 镜像名必须是小写，GHCR 不接受大写。
+name: amdl-web
+
+services:
+  wrapper-lite:
+    image: ghcr.io/rheatin/amdl-web-wrapper-lite:latest
+    pull_policy: always
+
+  amdl-web:
+    image: ghcr.io/rheatin/amdl-web:latest
+    pull_policy: always

@@ -1,0 +1,159 @@
+name: publish
+
+# 构建两个镜像并推到 GHCR。
+#
+# 触发方式：
+#   · 每周一 04:00 UTC：重新拉上游 wrapper / engine，重建镜像。这是「每周拉一次依赖」。
+#   · push 到 main：代码变了就发新镜像（文档改动不触发）。
+#   · 手动：可以指定上游 ref，用于回滚到某个 commit/tag。
+#
+# npm 与基础镜像的更新交给 Dependabot（见 .github/dependabot.yml），
+# 合并它的 PR 会触发这里重新发布。上游 wrapper/engine 不在仓库里，
+# Dependabot 看不到，所以由本工作流每周拉取。
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  schedule:
+    # GitHub 的 cron 用 UTC。周一 04:00，避开 NAS 夜间备份。
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      wrapper_ref:
+        description: "wrapper 的 ref（分支 / tag / commit）"
+        required: false
+        default: "lite"
+      engine_ref:
+        description: "engine 的 ref（分支 / tag / commit）"
+        required: false
+        default: "main"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_WEB: ${{ github.repository }}
+  IMAGE_WRAPPER: ${{ github.repository }}-wrapper-lite
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Resolve build metadata
+        id: meta
+        run: |
+          echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          echo "short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch upstream sources
+        env:
+          WRAPPER_REF: ${{ inputs.wrapper_ref || 'lite' }}
+          ENGINE_REF: ${{ inputs.engine_ref || 'main' }}
+        run: |
+          chmod +x scripts/fetch-upstream.sh
+          ./scripts/fetch-upstream.sh
+
+      - name: Read resolved versions
+        id: lock
+        run: |
+          set -a
+          . ./deps.lock
+          set +a
+          {
+            echo "wrapper_sha=$wrapper_sha"
+            echo "engine_sha=$engine_sha"
+            echo "engine_version=$engine_version"
+            echo "dobby_sha=$dobby_sha"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push wrapper-lite
+        uses: docker/build-push-action@v6
+        with:
+          context: ./wrapper-lite
+          file: ./wrapper-lite/Dockerfile.amdl
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            BUILD_JOBS=4
+            NDK_VERSION=23
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}:sha-${{ steps.meta.outputs.short }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}:date-${{ steps.meta.outputs.date }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.lock.outputs.wrapper_sha }}
+            io.amdl.upstream.wrapper.sha=${{ steps.lock.outputs.wrapper_sha }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}:buildcache,mode=max
+
+      - name: Build and push amdl-web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile.web
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_WEB }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_WEB }}:sha-${{ steps.meta.outputs.short }}
+            ${{ env.REGISTRY }}/${{ env.IMAGE_WEB }}:date-${{ steps.meta.outputs.date }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            io.amdl.upstream.engine.sha=${{ steps.lock.outputs.engine_sha }}
+            io.amdl.upstream.engine.version=${{ steps.lock.outputs.engine_version }}
+            io.amdl.upstream.wrapper.sha=${{ steps.lock.outputs.wrapper_sha }}
+            io.amdl.upstream.dobby.sha=${{ steps.lock.outputs.dobby_sha }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_WEB }}:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_WEB }}:buildcache,mode=max
+
+      - name: Summarize
+        run: |
+          {
+            echo "## Published images"
+            echo ""
+            echo "| image | tags |"
+            echo "|---|---|"
+            echo "| \`${{ env.REGISTRY }}/${{ env.IMAGE_WEB }}\` | latest, sha-${{ steps.meta.outputs.short }}, date-${{ steps.meta.outputs.date }} |"
+            echo "| \`${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}\` | latest, sha-${{ steps.meta.outputs.short }}, date-${{ steps.meta.outputs.date }} |"
+            echo ""
+            echo "## Upstream versions"
+            echo ""
+            echo "| dependency | resolved |"
+            echo "|---|---|"
+            echo "| wrapper-lite | \`${{ steps.lock.outputs.wrapper_sha }}\` |"
+            echo "| apple-music-dl | \`${{ steps.lock.outputs.engine_version }}\` (\`${{ steps.lock.outputs.engine_sha }}\`) |"
+            echo "| Dobby | \`${{ steps.lock.outputs.dobby_sha }}\` |"
+            echo ""
+            echo "Pull with:"
+            echo ""
+            echo '```'
+            echo "docker compose -f docker-compose.yml -f docker-compose.ghcr.yml pull"
+            echo "docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

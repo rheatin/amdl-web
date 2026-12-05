@@ -12,12 +12,12 @@
     "lint:css": "node test/css-lint.mjs"
   },
   "dependencies": {
-    "ejs": "^3.1.10",
-    "express": "^5.1.0"
+    "ejs": "^7.0.2",
+    "express": "^5.3.0"
   },
   "devDependencies": {
-    "@types/express": "^5.0.3",
-    "@types/node": "^24.9.0",
-    "typescript": "^5.9.2"
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
   }
 }

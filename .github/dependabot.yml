@@ -1,0 +1,47 @@
+version: 2
+#
+# 每周检查依赖更新并开 PR。合并 PR 会触发 publish 工作流重建镜像。
+#
+# 覆盖三类：
+#   · npm（web/）：package.json 与 lockfile
+#   · docker：Dockerfile 里 golang / node / debian / ffmpeg 的 tag
+#   · github-actions：工作流里用到的 action 版本
+#
+# 上游 wrapper / engine 不在仓库里，Dependabot 看不到，由 publish 工作流
+# 每周拉取最新提交来覆盖。
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:00"
+    open-pull-requests-limit: 5
+    # 大版本单独处理：EJS 3→7 与 TypeScript 5→7 需要先跑测试再合并。
+    ignore:
+      - dependency-name: ejs
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:00"
+    open-pull-requests-limit: 5
+    # wrapper 的构建镜像停在 debian:13.2，改动它会让 NDK 重新下载并全量编译。
+    # 见 Dockerfile.amdl 的第 3 条说明。
+    ignore:
+      - dependency-name: "debian"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:00"
+    open-pull-requests-limit: 5

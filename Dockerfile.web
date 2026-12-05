@@ -11,7 +11,7 @@
 # 本 NAS 实测坑：`dockerfile:` 相对 build context 解析；git over HTTPS 不可用（故依赖
 # 全部由镜像内的 Go proxy / npm registry 直接拉取，不走 git）。
 
-ARG GOVERSION=1.25.5
+ARG GOVERSION=1.27.4
 
 # ---------------------------------------------------------------- ripper (Go)
 # 注意：必须用 glibc 基础镜像（bookworm），不能用 alpine。
@@ -58,8 +58,8 @@ COPY --from=engine-build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-ce
 # 实测：本机 apt 安装 ffmpeg 需要 25 分钟以上（依赖链近 200 个包，NAS 负载常年偏高），
 # 而静态二进制只需一次 COPY —— 构建时间从分钟级降到秒级。
 # 进程回收交给 compose 的 init: true（等价于 tini），因此也不再 apt 安装 tini。
-COPY --from=mwader/static-ffmpeg:7.1 /ffmpeg /usr/local/bin/ffmpeg
-COPY --from=mwader/static-ffmpeg:7.1 /ffprobe /usr/local/bin/ffprobe
+COPY --from=mwader/static-ffmpeg:9.1 /ffmpeg /usr/local/bin/ffmpeg
+COPY --from=mwader/static-ffmpeg:9.1 /ffprobe /usr/local/bin/ffprobe
 
 WORKDIR /app
 
