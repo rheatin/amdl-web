@@ -36,7 +36,7 @@ function shelfCard(it, region) {
     const art = WbArt(it.artwork, 200);
     const artBlock =
         '<div class="chart-art' + (art ? "" : " no-art") + '">' +
-        (art ? '<img src="' + escAttr(art) + '" alt="" loading="lazy" width="200" height="200">' : "") +
+        (art ? '<img src="' + escAttr(art) + '" srcset="' + escAttr(WbArtSet(it.artwork, 200)) + '" alt="" loading="lazy" decoding="async" width="200" height="200">' : "") +
         "</div>";
     const meta =
         '<div class="chart-meta">' +
@@ -60,7 +60,7 @@ function shelfCard(it, region) {
             : '<div class="chart-title ellipsis">' + escHtml(it.name) + "</div>";
         return '<article class="chart-card" data-station-id="' + escAttr(it.id) + '">' +
             '<div class="chart-art' + (art ? "" : " no-art") + '">' +
-            (art ? '<img src="' + escAttr(art) + '" alt="" loading="lazy" width="200" height="200">' : "") +
+            (art ? '<img src="' + escAttr(art) + '" srcset="' + escAttr(WbArtSet(it.artwork, 200)) + '" alt="" loading="lazy" decoding="async" width="200" height="200">' : "") +
             '<button class="pv" data-radio-id="' + escAttr(it.id) +
             '" data-radio-name="' + escAttr(it.name) +
             '" title="连续播放这个电台" aria-label="播放 ' + escAttr(it.name) + '">▶</button>' +
@@ -78,7 +78,7 @@ function shelfCard(it, region) {
     return '<article class="chart-card" data-item-kind="' + escAttr(kind) +
         '" data-item-id="' + escAttr(it.id) + '" data-region="' + escAttr(region) + '">' +
         '<div class="chart-art' + (art ? "" : " no-art") + '">' +
-        (art ? '<img src="' + escAttr(art) + '" alt="" loading="lazy" width="200" height="200">' : "") +
+        (art ? '<img src="' + escAttr(art) + '" srcset="' + escAttr(WbArtSet(it.artwork, 200)) + '" alt="" loading="lazy" decoding="async" width="200" height="200">' : "") +
         previewBtn(it) +
         "</div>" + meta + "</article>";
 }

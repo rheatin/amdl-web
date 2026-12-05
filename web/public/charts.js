@@ -36,7 +36,7 @@
                         }));
                         return `<article class="chart-card" data-item-kind="${escAttr(it.type)}" data-item-id="${escAttr(it.id)}" data-region="${escAttr(chartRegion)}">
                             <div class="chart-art${art ? "" : " no-art"}">
-                                ${art ? `<img src="${escAttr(art)}" alt="" loading="lazy" width="200" height="200">` : ""}
+                                ${art ? `<img src="${escAttr(art)}" srcset="${escAttr(WbArtSet(it.artwork, 200))}" alt="" loading="lazy" decoding="async" width="200" height="200">` : ""}
                                 ${canDownload ? `<div class="art-panel"><div class="art-panel-in">
                                     <button class="dl" data-url="${escAttr(it.url)}" data-codec="${isMV ? "mv" : "alac"}" data-meta='${meta}'>
                                         <span class="dl-name">${isMV ? "下载 MV" : "ALAC 无损"}</span>

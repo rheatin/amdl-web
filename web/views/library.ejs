@@ -46,7 +46,13 @@ const coverUrl = (tpl) => {
     if (typeof tpl !== "string" || !tpl) return "";
     // 以 / 开头的是**磁盘上的封面文件路径**（store.allTracks 给的），
     // 要走 /api/cover 路由 —— 那条路由做了落盘目录包含性校验，只暴露封面本身。
-    if (tpl.startsWith("/")) return `/api/cover?path=${encodeURIComponent(tpl)}`;
+    /*
+     * 磁盘封面走 /api/cover，并带 ?w=400 缩到 2x 显示宽度。
+     * 不缩的话，卡片显示 187 CSS px 却要下 2-5MB 的原图 —— 一页 9 张就是 30MB+。
+     * 400 = 187 * 2 取整，高分屏也够清晰；1x 屏下浏览器仍按 400 渲染到 187，
+     * 因为这是同一个 URL 的固定宽度，没有 srcset 的取舍空间。
+     */
+    if (tpl.startsWith("/")) return `/api/cover?path=${encodeURIComponent(tpl)}&w=400`;
     return art(tpl, 300);
 };
 %>

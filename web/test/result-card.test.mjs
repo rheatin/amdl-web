@@ -56,7 +56,7 @@ process.env.ADMIN_USER = "";
 process.env.ADMIN_PASSWORD = "";
 const { app } = await import("../dist/index.js");
 const render = (r, formatsFill = false, ceilings = {}) =>
-    ejs.render(tpl, { r, region: "jp", formatsFill, ceilings, art: app.locals.art },
+    ejs.render(tpl, { r, region: "jp", formatsFill, ceilings, art: app.locals.art, artSet: app.locals.artSet },
         { filename: tplPath, root: viewsDir });
 
 
@@ -227,6 +227,34 @@ check("busy() 同时设 disabled 与 aria-busy",
     /function busy\(btn\)[\s\S]{0,300}disabled = true[\s\S]{0,300}aria-busy/.test(appjs));
 check("下载按钮走 busy() 而不是改写 textContent",
     /const done = busy\(btn\);/.test(appjs) && !/btn\.textContent = "加入中…"/.test(appjs));
+
+/*
+ * 样式一致性守卫。
+ *
+ * 这几条对应的是**已经实际发生**的粗糙来源，不是风格洁癖：
+ *   a. `var(--muted)` 从未定义 —— 浏览器静默丢弃整条声明，10 处"次要文字"
+ *      于是全部退回正文色，层级消失。页面上没有任何报错。
+ *   b. 字号绕过标度写死（9/10/11/15px）—— 同一界面出现多种字号，
+ *      正是"看起来没收敛"的直接来源。
+ *   c. 字体声明了 "Inter" 却从未 @font-face —— 全站渲染的是系统回退字体，
+ *      设计按 Inter 的字宽调，实际字形却是别的。
+ */
+const definedTokens = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1]));
+const usedTokens = new Set([...css.matchAll(/var\(\s*(--[a-z0-9-]+)/gi)].map((m) => m[1]));
+const undefinedTokens = [...usedTokens].filter((t) => !definedTokens.has(t));
+check("app.css 里没有引用未定义的 token", undefinedTokens.length === 0, `未定义: ${undefinedTokens.join(", ")}`);
+
+const hardcodedFonts = [...css.matchAll(/font-size:\s*[0-9.]+px/gi)].map((m) => m[0]);
+check("字号全部走 --text-* 标度", hardcodedFonts.length === 0, `硬编码: ${hardcodedFonts.join(", ")}`);
+
+check("Inter 有对应的 @font-face", /@font-face\s*\{[^}]*font-family:\s*"Inter"/.test(css));
+check("JetBrains Mono 有对应的 @font-face", /@font-face\s*\{[^}]*font-family:\s*"JetBrains Mono"/.test(css));
+check("字体用 swap 不阻塞首屏", /font-display:\s*swap/.test(css));
+
+const fontsDir = new URL("../public/fonts/", import.meta.url);
+for (const f of ["inter-latin.woff2", "jetbrains-mono-latin.woff2"]) {
+    check(`自托管字体存在：${f}`, fs.existsSync(new URL(f, fontsDir)));
+}
 
 console.log(failures === 0 ? "\n全部通过" : `\n${failures} 项失败`);
 process.exit(failures === 0 ? 0 : 1);

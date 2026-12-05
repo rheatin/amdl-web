@@ -154,5 +154,28 @@ check(
     "换成 bb.jpg 会 404"
 );
 
+/*
+ * srcset 候选串。
+ *
+ * 这几条守的是"高分屏发虚"那个回归：卡片的显示宽度由布局决定（约 165-178 CSS px），
+ * 而图源一直固定一档 200px，在 2x 屏上每个设备像素只分到 0.56 个图源像素。
+ * 一旦 srcset 丢了、或描述符写错（例如把 `x` 写成 `w`），浏览器会静默退回单档，
+ * 页面照常显示，只是糊 —— 肉眼很难归因，所以在这里挡住。
+ */
+const { artworkSrcset } = await import("../dist/artwork.js");
+const SET_TPL = "https://x/{w}x{h}bb.jpg";
+
+check(
+    "srcset 给出 1x/2x/3x 三档",
+    artworkSrcset(SET_TPL, 200) ===
+        "https://x/200x200bb.jpg 1x, https://x/400x400bb.jpg 2x, https://x/600x600bb.jpg 3x"
+);
+check("srcset 的 1x 档与 src 完全一致（1x 屏不额外下载）",
+    artworkSrcset(SET_TPL, 200).split(",")[0].trim() === `${artworkAt(SET_TPL, 200)} 1x`);
+check("模板不含 {w} 时不给 srcset（静态图没有多档）", artworkSrcset("https://x/fixed.jpg", 200) === "");
+check("空模板不给 srcset", artworkSrcset("", 200) === "");
+check("srcset 保留查询串（个性化歌单靠它才不 404）",
+    artworkSrcset("https://x/gen/{w}x{h}AM.PDCXS19.jpg?vkey=1", 200).includes("600x600AM.PDCXS19.jpg?vkey=1 3x"));
+
 console.log(failures === 0 ? "\n全部通过" : `\n${failures} 项失败`);
 process.exit(failures === 0 ? 0 : 1);

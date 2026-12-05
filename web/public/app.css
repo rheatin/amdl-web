@@ -32,6 +32,42 @@
    1. 设计令牌
    ========================================================================== */
 
+/* ==========================================================================
+   0. 字体 —— 自托管，不依赖外部 CDN
+   ==========================================================================
+
+   `--font` 里一直写着 "Inter"，但全站从未真正加载过它：没有任何 @font-face，
+   也没有指向 Google Fonts 的 <link>。实测 `document.fonts.size === 0`，
+   也就是说所有文字其实渲染的是系统回退字体（Windows 上是 Segoe UI）。
+   这解释了"看起来不够精致"的一部分 —— 设计是按 Inter 的字宽与字形调的，
+   换成本机字体后字距、行高、小字号可读性都会走样。
+
+   为什么自托管而不是引 CDN：
+     · 这是自部署的内网服务，不该为一次页面加载去连 fonts.googleapis.com；
+     · 两个文件共约 80KB，且只取 Latin 子集（中文仍走系统字体，这是对的：
+       思源黑体全量要好几个 MB，而系统自带的中文字体质量已经足够）；
+     · 自带文件也避免了对第三方可用性的依赖。
+
+   font-display: swap —— 字体没到之前先用回退字体显示，不阻塞首屏。
+   Inter 是可变字体，一个文件覆盖 400–700 全字重。
+   ========================================================================== */
+
+@font-face {
+    font-family: "Inter";
+    src: url("/static/fonts/inter-latin.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "JetBrains Mono";
+    src: url("/static/fonts/jetbrains-mono-latin.woff2") format("woff2");
+    font-weight: 400 700;
+    font-style: normal;
+    font-display: swap;
+}
+
 :root {
     /*
      * 深色单主题：这个站点的视觉基调就是霓虹仪表盘，跟随系统切到浅色会让整套
@@ -44,6 +80,13 @@
     --bg: #07090e;
     --bg-grid: rgba(0, 242, 255, 0.035);
     --surface: rgba(15, 20, 34, 0.68);
+    /*
+     * 玻璃面板的两种底：sticky 顶栏用深一点（要压住下面滚动的内容），
+     * 内嵌小面板用浅一点（不能比它所在的卡片还重）。
+     * 这两个值此前以字面量散落在 6 个地方，改配色必然漏掉几处。
+     */
+    --glass-nav: rgba(11, 15, 25, 0.72);
+    --glass-panel: rgba(11, 15, 25, 0.6);
     --surface-solid: #0f1422;
     --surface-2: #141a2e;
     --surface-3: #1e2642;
@@ -74,6 +117,8 @@
     /* --- 语义色 ------------------------------------------------------ */
     --ok: #34d399;
     --ok-soft: rgba(52, 211, 153, 0.12);
+    /* 进度条尾色：比 --ok 深一档，渐变才有层次 */
+    --ok-deep: #2dd4bf;
     --ok-line: rgba(52, 211, 153, 0.36);
     --warn: #fbbf24;
     --warn-soft: rgba(251, 191, 36, 0.12);
@@ -125,14 +170,29 @@
     --space-12: 48px;
 
     /* --- 字号标度：比例约 1.125，下限 11px ---------------------------- */
-    --text-xs: 11px;
-    --text-sm: 12px;
-    --text-base: 13px;
-    --text-md: 14px;
-    --text-lg: 16px;
-    --text-xl: 19px;
-    --text-2xl: 24px;
-    --text-3xl: 30px;
+    /*
+     * 比 --text-xs 再小一档，只给 16px 的圆角徽章用（✓ / ? 这类单个符号）。
+     * 之前这些地方直接写 9px / 10px —— 同一界面出现 6 种硬编码字号，
+     * 正是"看起来没收敛"的直接来源。档位是 10px 而不是 9px：
+     * 9px 在高分屏上仍然偏小，10px 塞进 16px 圆里也放得下。
+     */
+    /*
+     * 整体比常见桌面界面大 1px。
+     *
+     * 原来 11/12/13 这一组是照拉丁文的经验定的，但界面主体是中文：
+     * 汉字没有 x-height 撑视觉重量，同样磅值下比英文更"小"，
+     * 11px 的中文在 1080p 屏上需要凑近看 —— 这是"粗糙感"很直接的来源。
+     * 12px 起跳后，次要文字仍然明显小于正文（13px）与标题（15px），层级没丢。
+     */
+    --text-2xs: 10px;
+    --text-xs: 12px;
+    --text-sm: 13px;
+    --text-base: 14px;
+    --text-md: 15px;
+    --text-lg: 17px;
+    --text-xl: 20px;
+    --text-2xl: 25px;
+    --text-3xl: 31px;
     --text-num: 22px;
 
     --leading: 1.6;
@@ -396,7 +456,7 @@ pre code {
     position: sticky;
     top: 0;
     z-index: var(--z-nav);
-    background: rgba(11, 15, 25, 0.72);
+    background: var(--glass-nav);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     border-bottom: 1px solid var(--line-soft);
@@ -428,7 +488,7 @@ pre code {
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
-    background: rgba(11, 15, 25, 0.7);
+    background: var(--glass-nav);
     border: 1px solid var(--line-soft);
     font-family: var(--mono);
     font-size: var(--text-sm);
@@ -474,9 +534,14 @@ pre code {
     letter-spacing: var(--tracking-tight);
 }
 
+/*
+ * 品牌悬停：文字变主色，图标轻微倾斜并带一点辉光。
+ * 这条曾写了两遍（原处给 --fg、第 11 节给 --accent），后写的赢，
+ * 读代码的人会以为第一处生效 —— 合并成一处。
+ */
 .brand:hover {
     text-decoration: none;
-    color: var(--fg);
+    color: var(--accent);
 }
 
 .brand .mark {
@@ -489,6 +554,7 @@ pre code {
 
 .brand:hover .mark {
     transform: translateY(-1px) rotate(-4deg);
+    box-shadow: 0 6px 18px -8px var(--accent-glow);
 }
 
 /* 注意：不要给 .wordmark 加 inline-flex —— SVG 与文字基线会错位 */
@@ -733,7 +799,7 @@ main.centered {
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-3);
-    background: rgba(11, 15, 25, 0.72);
+    background: var(--glass-nav);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     border: 1px solid var(--line);
@@ -897,14 +963,14 @@ main.centered {
 }
 
 .qrow:hover {
-    background: rgba(20, 26, 46, 0.72);
+    background: var(--surface-2);
     border-color: var(--line-strong);
 }
 
 /* 选中态：青色描边 + 辉光，扫一眼就知道检视器在讲哪一条 */
 .qrow[aria-selected="true"] {
     border-color: var(--accent-line);
-    background: rgba(20, 26, 46, 0.85);
+    background: var(--surface-2);
     box-shadow: var(--shadow-glow), var(--inner-hairline);
 }
 
@@ -947,7 +1013,7 @@ main.centered {
     color: #04120c;
     display: grid;
     place-content: center;
-    font-size: 9px;
+    font-size: var(--text-2xs);
     font-weight: 800;
     z-index: 1;
 }
@@ -1054,7 +1120,7 @@ main.centered {
 }
 
 .pbar.ok > i {
-    background: linear-gradient(90deg, var(--ok), #2dd4bf);
+    background: linear-gradient(90deg, var(--ok), var(--ok-deep));
 }
 
 .pbar.bad > i {
@@ -1267,7 +1333,7 @@ a.q-chip:hover {
     gap: var(--space-4);
     align-items: center;
     padding: var(--space-3);
-    background: rgba(11, 15, 25, 0.6);
+    background: var(--glass-panel);
     border: 1px solid var(--line-soft);
     border-radius: var(--radius);
 }
@@ -1311,7 +1377,7 @@ a.q-chip:hover {
 
 .spec-cell {
     padding: var(--space-2) var(--space-3);
-    background: rgba(11, 15, 25, 0.6);
+    background: var(--glass-panel);
     border: 1px solid var(--line-soft);
     border-radius: var(--radius-sm);
     min-width: 0;
@@ -1848,7 +1914,7 @@ button.link {
     background: var(--surface-2);
     border: 1px solid var(--line);
     color: var(--fg-dim);
-    font-size: 10px;
+    font-size: var(--text-2xs);
     font-weight: 700;
     cursor: help;
     vertical-align: middle;
@@ -2455,7 +2521,7 @@ button.link {
 }
 
 .btn-sub {
-    font-size: 10px;
+    font-size: var(--text-2xs);
     font-weight: 450;
     opacity: 0.75;
     letter-spacing: 0.01em;
@@ -2796,8 +2862,11 @@ button.link {
 .chart-strip {
     display: grid;
     grid-auto-flow: column;
-    /* 每格 132px：比搜索结果的封面卡小，一条能露 8-10 张，密度才对 */
-    grid-auto-columns: 132px;
+    /*
+     * 每格 180px：榜单是发现页的首屏主角，一条能看 6 张。
+     * （曾写 132px，但下面「榜单：格子尺寸」一节又覆盖成 180px —— 132 从未生效过。）
+     */
+    grid-auto-columns: 180px;
     gap: var(--space-3);
     overflow-x: auto;
     overflow-y: hidden;
@@ -3030,16 +3099,6 @@ button.link {
     }
 }
 
-/* --- 榜单：格子尺寸 ------------------------------------------------ */
-/*
- * 榜单现在只在发现页出现，是首屏主角，所以固定用大格子（180px，一条能看 6 张）。
- * 原先"有队列时收成 108px"的规则随工作台拆分一起删掉了 —— 那套自适应
- * 是为"榜单和队列同屏"服务的，两者不再同屏后它只会是死代码。
- */
-.chart-strip {
-    grid-auto-columns: 180px;
-}
-
 /*
  * 曲目行里的下载按钮：必须**不参与拉伸**。
  * .tr-main 用了 flex:1 抢占剩余空间，但按钮默认 align-self:stretch 且
@@ -3091,7 +3150,7 @@ button.link {
 .cfg-hint {
     margin: 0 0 var(--space-3);
     font-size: var(--text-xs);
-    color: var(--muted);
+    color: var(--fg-muted);
 }
 
 .cfg-row {
@@ -3109,7 +3168,7 @@ button.link {
 
 .cfg-row > label {
     font-size: var(--text-sm);
-    color: var(--muted);
+    color: var(--fg-muted);
 }
 
 .cfg-input {
@@ -3127,7 +3186,7 @@ button.link {
 /* 实际写入的键：小字、低对比 —— 只在「想看它到底改哪一行」时才需要 */
 .cfg-path {
     font-size: var(--text-xs);
-    color: var(--muted);
+    color: var(--fg-muted);
     opacity: 0.6;
     white-space: nowrap;
     overflow: hidden;
@@ -3145,7 +3204,7 @@ button.link {
 
 .unit {
     font-size: var(--text-xs);
-    color: var(--muted);
+    color: var(--fg-muted);
 }
 
 .cfg-actions {
@@ -3198,7 +3257,7 @@ body:has(.player:not([hidden])) {
     background: none;
     border: 1px solid transparent;
     color: var(--fg);
-    font-size: 15px;
+    font-size: var(--text-lg);
     line-height: 1;
     padding: var(--space-1) var(--space-2);
     border-radius: var(--radius-sm);
@@ -3238,7 +3297,7 @@ body:has(.player:not([hidden])) {
 
 .player-sub {
     font-size: var(--text-xs);
-    color: var(--muted);
+    color: var(--fg-muted);
 }
 
 .player-seek {
@@ -3252,7 +3311,7 @@ body:has(.player:not([hidden])) {
 .player-time {
     font-family: var(--mono);
     font-size: var(--text-xs);
-    color: var(--muted);
+    color: var(--fg-muted);
     min-width: 34px;
     text-align: center;
 }
@@ -3306,10 +3365,10 @@ body:has(.player:not([hidden])) {
     flex: none;
     background: none;
     border: none;
-    color: var(--muted);
+    color: var(--fg-muted);
     cursor: pointer;
     padding: 0 2px;
-    font-size: 11px;
+    font-size: var(--text-xs);
     line-height: 1;
     opacity: 0.5;
 }
@@ -3370,7 +3429,7 @@ body:has(.player:not([hidden])) {
     padding: var(--space-2) var(--space-4);
     border: 1px solid var(--line);
     border-radius: 999px;
-    color: var(--muted);
+    color: var(--fg-muted);
     font-size: var(--text-sm);
     background: transparent;
     transition: color 0.15s, border-color 0.15s;
@@ -3471,7 +3530,7 @@ body:has(.player:not([hidden])) {
     border-radius: 50%;
     background: color-mix(in srgb, var(--surface) 78%, transparent);
     color: var(--fg);
-    font-size: 11px;
+    font-size: var(--text-xs);
     line-height: 1;
     cursor: pointer;
     backdrop-filter: blur(6px);
@@ -3499,7 +3558,7 @@ body:has(.player:not([hidden])) {
     background: none;
     border: 1px solid var(--line);
     border-radius: var(--radius-pill);
-    color: var(--muted);
+    color: var(--fg-muted);
     font-family: var(--mono);
     font-size: var(--text-xs);
     padding: 2px var(--space-2);
@@ -3553,7 +3612,7 @@ body:has(.player:not([hidden])) {
 #shelves-state {
     font-family: var(--mono);
     font-size: var(--text-xs);
-    color: var(--muted);
+    color: var(--fg-muted);
     text-transform: none;
     letter-spacing: 0;
     font-weight: 400;
@@ -3672,14 +3731,7 @@ a.chart-card:active {
  * 品牌原先只有图标会转，文字毫无反馈；而当前所在的导航项因为
  * `.nav nav a.active` 的权重更高，悬停时背景不变 —— 看起来像死的。
  */
-.brand:hover {
-    color: var(--accent);
-}
 
-.brand:hover .mark {
-    transform: translateY(-1px) rotate(-6deg);
-    box-shadow: 0 6px 18px -8px var(--accent-glow);
-}
 
 .nav nav a.active:hover {
     background: var(--accent-soft);

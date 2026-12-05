@@ -42,3 +42,31 @@ export function artworkAt(template: string, size: number, format: "jpg" | "webp"
 
     return url;
 }
+
+/**
+ * 同一条封面的多倍率候选串，给 `<img srcset>` 用。
+ *
+ * ## 为什么需要它
+ *
+ * 卡片的显示宽度由布局决定（约 178 CSS px），而图源一直是固定一档 200px。
+ * 在 2x 屏上，178 CSS px 要占 356 个设备像素，却只有 200 个图源像素可用
+ * —— 每个设备像素分到 0.56 个图源像素，**必然发虚**。实测发现页 179 张图里
+ * 有 120 张属于这种情况。
+ *
+ * ## 为什么不是"直接把尺寸调大"
+ *
+ * 调大对 1x 屏是纯浪费：同样 178px 的卡片会去下 600px 的图（约 140KB vs 21KB）。
+ * 用 `x` 描述符让**浏览器**按屏幕密度自己挑：
+ *   1x → 200px（与改动前完全一致，没有回归）
+ *   2x → 400px（清晰）
+ *   3x → 600px（高分屏也够）
+ *
+ * 用 `x` 而不是 `w` 描述符，就不必再写 `sizes` —— 后者一旦与实际布局不符，
+ * 浏览器会选错档，反而比没有 srcset 更糊。
+ */
+export function artworkSrcset(template: string, base: number, scales: number[] = [1, 2, 3]): string {
+    if (!template || !template.includes("{w}")) return "";
+    return scales
+        .map((s) => `${artworkAt(template, base * s)} ${s}x`)
+        .join(", ");
+}

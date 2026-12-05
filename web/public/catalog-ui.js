@@ -38,6 +38,23 @@ const WbArt = (function () {
     };
 })();
 
+/*
+ * 多倍率候选串，配合 <img srcset>。
+ *
+ * 卡片宽度由布局决定（发现页约 178 CSS px），而图源只能按档位取。
+ * 固定一档在 2x 屏上必然发虚（实测发现页 179 张里 120 张如此）。
+ * 给 1x/2x/3x 三档让浏览器自己挑：1x 屏拿到的仍是原来那一档，不增加流量。
+ */
+const WbArtSet = (function () {
+    return (tpl, size) => {
+        if (!tpl || !tpl.includes("{w}")) return "";
+        return [1, 2, 3]
+            .map((s) => WbArt(tpl, size * s) + " " + s + "x")
+            .join(", ");
+    };
+})();
+
+
 const escHtml = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

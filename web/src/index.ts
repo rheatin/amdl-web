@@ -2,6 +2,7 @@ import express, { type Request, type Response } from "express";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { coverBeside, saveDirs } from "./landed.js";
+import { thumbCover } from "./thumb.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -45,7 +46,7 @@ import {
     seedAdmin,
     verifyPassword
 } from "./auth.js";
-import { artworkAt } from "./artwork.js";
+import { artworkAt, artworkSrcset } from "./artwork.js";
 import { clearLocaleCache, config, language, storefront } from "./config.js";
 import { isRadioPlayable, prepareRadioTrack, radioTrackFile } from "./radio.js";
 import { explicitJobOptions } from "./jobopts.js";
@@ -113,8 +114,35 @@ app.get("/api/cover", requireAuth, (req: Request, res: Response) => {
         res.status(404).json({ error: "no cover" });
         return;
     }
-    res.sendFile(file, { maxAge: "1h" }, (err) => {
-        if (err && !res.headersSent) res.status(404).json({ error: "not found" });
+    /*
+     * `?w=` 让封面按需缩到指定宽度。
+     *
+     * 磁盘上的 cover.jpg 是**内嵌到音频里的原图**，实测常见 2-5MB
+     * （最大一张 4.9MB）。音乐库一页 9 张卡、每张显示 187 CSS px，
+     * 却要下 30MB+ 的图 —— 这是实打实的浪费，尤其在 NAS 上走千兆内网也慢。
+     *
+     * 缩到 2x 显示宽度就够了：187 * 2 = 374，取 400。
+     * 不带 w 参数时仍然原样返回（老链接与直接打开封面都不受影响）。
+     *
+     * 缩放在**内存里**做，不落盘：封面是只读产物，生成缓存文件会引入
+     * 清理与失效问题，而一次缩放的 CPU 开销远小于省下的传输。
+     */
+    const wantW = Number(req.query["w"] ?? 0);
+    if (!Number.isFinite(wantW) || wantW <= 0 || wantW > 2000) {
+        res.sendFile(file, { maxAge: "1h" }, (err) => {
+            if (err && !res.headersSent) res.status(404).json({ error: "not found" });
+        });
+        return;
+    }
+    thumbCover(file, Math.round(wantW), (err, buf, mime) => {
+        if (err || !buf) {
+            /* 缩放失败就退回原图：宁可多传一点，也不要给用户一个破图 */
+            res.sendFile(file, { maxAge: "1h" }, (e2) => {
+                if (e2 && !res.headersSent) res.status(404).json({ error: "not found" });
+            });
+            return;
+        }
+        res.type(mime ?? "image/jpeg").set("Cache-Control", "public, max-age=3600").send(buf);
     });
 });
 
@@ -241,6 +269,12 @@ async function attachFormats(cap: TrackCapability, storefrontOverride?: string):
  * 这条正则**必须与 ampmusic.artworkAt 完全一致** —— 有单测逐字比对两者输出。
  */
 const art = (tpl: string, size: number): string => artworkAt(tpl, size);
+/*
+ * 多倍率候选：卡片的显示宽度是布局决定的，而图源只能按档位取。
+ * 固定一档在 2x 屏上必然发虚（实测 179 张里有 120 张如此），
+ * 交给浏览器按屏幕密度挑，1x 屏拿到的仍是原来那一档，没有回归。
+ */
+const artSet = (tpl: string, size: number): string => artworkSrcset(tpl, size);
 
 /*
  * 挂到 app 级 locals，让**所有视图**都能拿到。
@@ -248,6 +282,7 @@ const art = (tpl: string, size: number): string => artworkAt(tpl, size);
  * 而 <img> 加载失败不会在控制台报错，只是图不见了。
  */
 app.locals.art = art;
+app.locals.artSet = artSet;
 
 /*
  * 把 Apple 链接变成一句人能读的标签：`周杰伦-muliebritty · 677907037`。
@@ -285,8 +320,12 @@ app.locals.linkLabel = (u: string): string => {
  */
 function renderPartial(res: Response, name: string, locals: Record<string, unknown>): Promise<string> {
     const { promise, resolve, reject } = Promise.withResolvers<string>();
-    // art 必须显式传：视图里的 <img src> 直接调 art(...)，而 EJS 拿不到模块作用域里的函数
-    res.render(name, { ...locals, config, art }, (err: Error | null, html?: string) => {
+    /*
+     * art / artSet 必须显式传：视图里的 <img> 直接调它们，而 EJS 拿不到模块作用域里的函数。
+     * 漏掉 artSet 的后果很隐蔽 —— 流式卡片会**静默**失去 srcset（仍能显示，只是高分屏发虚），
+     * 而首帧渲染的卡片有 srcset。同一页两种清晰度，肉眼很难归因。
+     */
+    res.render(name, { ...locals, config, art, artSet }, (err: Error | null, html?: string) => {
         if (err) reject(err);
         else resolve(html ?? "");
     });

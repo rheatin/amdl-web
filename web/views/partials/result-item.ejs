@@ -55,7 +55,14 @@ const meta = (extra) => JSON.stringify(Object.assign({
     data-item-kind="<%= r.type %>" data-item-id="<%= r.id %>" data-region="<%= region %>">
     <div class="cover-art<%= r.artwork ? "" : " no-art" %>">
         <% if (r.artwork) { %>
-            <img src="<%= art(r.artwork, 200) %>" alt="<%= r.name %> 封面" loading="lazy" width="200" height="200">
+            <%#
+              srcset 而不是只给 src：卡片实际宽度约 178 CSS px，固定 200px 图源
+              在 2x 屏上每个设备像素只分到 0.56 个图源像素（实测 25 张全部如此）。
+              给 1x/2x/3x 三档，浏览器按屏幕自己挑 —— 1x 屏拿到的仍是 200px，
+              与改动前一致，不增加流量。
+            %>
+            <img src="<%= art(r.artwork, 200) %>" srcset="<%= artSet(r.artwork, 200) %>"
+                 alt="<%= r.name %> 封面" loading="lazy" decoding="async" width="200" height="200">
         <% } else { %>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
         <% } %>

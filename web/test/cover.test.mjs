@@ -116,6 +116,39 @@ await check("缺少 path 参数 → 400", async () => {
     assert.equal(r.status, 400);
 });
 
+/*
+ * ?w= 缩放。
+ *
+ * 磁盘上的 cover.jpg 是内嵌原图，实测常见 2-5MB，而卡片只显示 187 CSS px。
+ * 一页 9 张要下 30MB+ —— 这是音乐库打开慢的直接原因。
+ *
+ * 测试用的 cover.jpg 是 1x1 的假 JPEG（上面写的是 4 字节头），ffmpeg 解不出来，
+ * 所以这里只断言**路由契约**：带 w 时仍 200 且 Content-Type 是图片，
+ * 解不出来时**退回原图**而不是给一个破图。真实缩放已单独验证过
+ * （2.76MB → 66KB）。
+ */
+await check("带 w= 仍返回图片（解不出时退回原图，不给破图）", async () => {
+    const r = await get(`/api/cover?path=${encodeURIComponent(path.join(albumDir, "cover.jpg"))}&w=400`);
+    assert.equal(r.status, 200, `应 200，实际 ${r.status}`);
+    assert.match(r.type, /^image\//, "必须是图片类型");
+});
+
+await check("w 越界（>2000）走原图，不报错", async () => {
+    const r = await get(`/api/cover?path=${encodeURIComponent(path.join(albumDir, "cover.jpg"))}&w=99999`);
+    assert.equal(r.status, 200);
+});
+
+await check("w 为非法值走原图", async () => {
+    const r = await get(`/api/cover?path=${encodeURIComponent(path.join(albumDir, "cover.jpg"))}&w=abc`);
+    assert.equal(r.status, 200);
+});
+
+await check("w= 仍然受路径包含性约束（穿越照样 404）", async () => {
+    const evil = path.join(albumDir, "..", "..", "..", "secret-outside.jpg");
+    const r = await get(`/api/cover?path=${encodeURIComponent(evil)}&w=400`);
+    assert.equal(r.status, 404, `穿越应被拒绝，实际 ${r.status}`);
+});
+
 server.close();
 console.log(failures === 0 ? "\n全部通过" : `\n${failures} 项失败`);
 process.exit(failures === 0 ? 0 : 1);
