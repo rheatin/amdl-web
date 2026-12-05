@@ -116,6 +116,41 @@ export function kHz(sampleRate: number): string {
  * 而实测 Apple 的 `lossless` 档里 24/48 很常见。用一个错误的类比不如直接说门槛。
  * `dolby-audio` 走独立标签，不冒充 Atmos（两者是不同的编码与体验）。
  */
+/**
+ * 面板里的一行规格 —— **短**，因为卡片只有 165px 宽。
+ *
+ * `describeFormat` 那份（`24-bit/44.1 kHz · 2ch`）在芯片和明细里合适，
+ * 但塞进下载面板会被 ellipsis 截成 `24-bit…` —— 等于没给。实测就是这个问题：
+ * 名字占掉一半宽度后，规格只剩 40px。
+ *
+ * 所以这里的取舍是：
+ *   · 省掉声道数 —— 每条都是 2ch，是噪音（formatLabel 早就这么做了）
+ *   · 采样率写成 `44.1k` 而不是 `44.1 kHz`
+ *   · 无损给「位深/采样率」，有损给码率 —— 各自的有效音质指标
+ *
+ * 完整说法仍在 `label` 里，作为按钮的 title。
+ */
+export function shortFormat(f: AudioFormat): string {
+    if (f.atmos) {
+        /* Atmos 的名称已经说明编码；这里只补码率（有的话） */
+        return f.bitrateKbps !== undefined ? `${f.bitrateKbps} kbps` : "";
+    }
+    if (f.lossless) {
+        if (f.bitDepth !== undefined && f.sampleRate !== undefined) {
+            return `${f.bitDepth}/${kHzShort(f.sampleRate)}`;
+        }
+        if (f.sampleRate !== undefined) return kHzShort(f.sampleRate);
+        return "";
+    }
+    if (f.bitrateKbps !== undefined) return `${f.bitrateKbps} kbps`;
+    return "";
+}
+
+/** 面板用的采样率写法：44100 → `44.1k`，48000 → `48k`。 */
+function kHzShort(sampleRate: number): string {
+    return `${Number.isInteger(sampleRate / 1000) ? sampleRate / 1000 : (sampleRate / 1000).toFixed(1)}k`;
+}
+
 export function formatLabel(f: AudioFormat): string {
     const badges = [codecLabel(f.codec), describeFormat(f, { channels: false })];
     if (f.hiRes) badges.push("Hi-Res");

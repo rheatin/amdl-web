@@ -1112,6 +1112,40 @@ async function planRegion(
  * 也不需要选编码（引擎按 URL 自行分派到 MV 下载）。返回 `musicVideo: true` +
  * `codecs: ["mv"]`，界面据此换掉编码选择器。
  */
+/**
+ * 单曲的真实音质明细（位深 / 采样率 / 码率）。
+ *
+ * ## 为什么单独一条
+ *
+ * 搜索结果是**流式**出的，每条都去问 wrapper 的话 26 条要 24 秒（实测每次约 920ms）
+ * —— 那正是搜索页曾经慢到不可用的原因。所以列表只带 `audioTraits`
+ * （零请求、判断 Hi-Res/Atmos 很准，但**没有数字**）。
+ *
+ * 结果就是海报面板上每个编码都写着「未标注」——用户看不出 24-bit/96 kHz 还是 16/44.1。
+ * 这条接口把"要数字的时候再取"这件事做成一次按需请求：
+ * 卡片展开下载面板时才调用，且 formatsFromCatalog 自带 10 分钟缓存，
+ * 来回悬停同一张卡不会反复打 wrapper。
+ *
+ * `hls` 是可选的目录清单兜底：wrapper 不可用时仍能给出（可能偏低一档的）数字，
+ * 比"未标注"有用。传空串就走纯 wrapper 路径。
+ */
+app.get("/api/format", requireAuth, async (req: Request, res: Response) => {
+    const id = String(req.query["id"] ?? "").trim();
+    const hls = String(req.query["hls"] ?? "");
+    /* 只接受纯数字 adamId：这条接口会把 id 拼进 wrapper 的请求路径 */
+    if (!/^\d+$/.test(id)) {
+        res.json({ formats: [] });
+        return;
+    }
+    try {
+        const formats = await formatsFromCatalog(id, hls || undefined);
+        res.json({ formats: formats.map(presentFormat) });
+    } catch {
+        /* 音质是附加信息：取不到就返回空数组，让界面保留 traits 那层判断 */
+        res.json({ formats: [] });
+    }
+});
+
 app.get("/api/codecs", requireAuth, async (req: Request, res: Response) => {
     const raw = String(req.query["url"] ?? "").trim();
     const link = parseAppleMusicUrl(raw);

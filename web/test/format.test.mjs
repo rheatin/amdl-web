@@ -16,6 +16,7 @@ import {
     describeFormat,
     formatLabel,
     summarizeFormats,
+    shortFormat,
     kHz
 } from "../dist/format.js";
 
@@ -316,6 +317,57 @@ check("alacFromGroupId：离谱数值当解析失败，不返回垃圾", () => {
     assert.equal(alacFromGroupId("audio-alac-stereo"), undefined);
     assert.equal(alacFromGroupId("audio-stereo-256"), undefined, "256 是码率不是采样率，不能误认");
     assert.equal(alacFromGroupId("audio-44100-99"), undefined, "99 位深不合理");
+});
+
+/*
+ * 面板里的短规格。
+ *
+ * 这个函数存在的唯一理由就是宽度：下载面板只有 165px，`24-bit/44.1 kHz · 2ch`
+ * 会被 ellipsis 截成 `24-bit…`——用户要看的恰恰是那个数字。所以它必须**短**，
+ * 而且必须保住"位深/采样率"或"码率"这两个关键信息，不能退化成一句废话。
+ */
+check("shortFormat：无损给位深/采样率，省掉声道", () => {
+    assert.equal(
+        shortFormat({ codec: "alac", bitDepth: 24, sampleRate: 44100, channels: 2, lossless: true, hiRes: false, atmos: false }),
+        "24/44.1k"
+    );
+});
+
+check("shortFormat：整千采样率不写小数点", () => {
+    assert.equal(
+        shortFormat({ codec: "alac", bitDepth: 24, sampleRate: 96000, channels: 2, lossless: true, hiRes: true, atmos: false }),
+        "24/96k"
+    );
+});
+
+check("shortFormat：有损给码率", () => {
+    assert.equal(
+        shortFormat({ codec: "aac", channels: 2, bitrateKbps: 263, lossless: false, hiRes: false, atmos: false }),
+        "263 kbps"
+    );
+});
+
+check("shortFormat：Atmos 的名称已说明编码，只补码率", () => {
+    assert.equal(
+        shortFormat({ codec: "atmos", channels: 2, bitrateKbps: 768, lossless: false, hiRes: false, atmos: true }),
+        "768 kbps"
+    );
+});
+
+check("shortFormat：信息不足时给空串而不是编一个默认值", () => {
+    assert.equal(
+        shortFormat({ codec: "alac", channels: 2, lossless: true, hiRes: false, atmos: false }),
+        "",
+        "只知道无损、不知道位深/采样率时，编 16/44.1 是错的"
+    );
+});
+
+check("shortFormat 比 detail 短（宽度问题才需要它）", () => {
+    const f = { codec: "alac", bitDepth: 24, sampleRate: 44100, channels: 2, lossless: true, hiRes: false, atmos: false };
+    assert.ok(
+        shortFormat(f).length < describeFormat(f).length,
+        `short=${shortFormat(f)} detail=${describeFormat(f)}`
+    );
 });
 
 console.log(failed === 0 ? "\nALL PASS  format" : `\n${failed} FAILED  format`);

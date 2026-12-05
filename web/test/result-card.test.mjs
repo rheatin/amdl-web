@@ -256,5 +256,57 @@ for (const f of ["inter-latin.woff2", "jetbrains-mono-latin.woff2"]) {
     check(`自托管字体存在：${f}`, fs.existsSync(new URL(f, fontsDir)));
 }
 
+/*
+ * 下载面板：规格与可点性。
+ *
+ * 这几条对应的是用户实际报的四个问题：
+ *   1. 三个编码全写「未标注」—— traits 没有位深/采样率，占位必须能表达"待补齐"
+ *   2. 播放按钮被面板盖住点不到 —— 模板上要能定位到它，CSS 另有守卫
+ *   3. 面板行被 .dl 的 column 排成两行 —— 每个编码占 50px，盖掉 91% 封面
+ *   4. 规格串太长会被截成 `24-bit…` —— 必须用 short
+ */
+const panel = await render({ ...album, type: "song", url: "https://music.apple.com/cn/song/x/1",
+    enhancedHls: "https://aod.example/x.m3u8" }, false, {});
+check("卡片带 data-hls（面板取真实规格时的兜底）", panel.includes('data-hls="https://aod.example/x.m3u8"'));
+check("卡片带 data-specs 初始标记", panel.includes('data-specs="0"'));
+check("每个规格位带 data-spec（客户端按它回填）", panel.includes('data-spec="alac"'));
+check("不再出现「未标注」这种无信息占位", !panel.includes("未标注"));
+check("单曲未取到规格时写「读取中」，而不是编一个数字", panel.includes("读取中"));
+check("面板编码用短名（ALAC/Atmos/AAC），把宽度留给规格", panel.includes(">ALAC<") && !panel.includes(">ALAC 无损<"));
+
+/*
+ * 下载面板与播放按钮的结构性守卫。
+ *
+ * 这三条都是**已经发生过**的回归，而且都不会报错、只是"看起来不对"：
+ *   a. `.dl` 的基础规则是 column，面板行不显式写 row 就会竖排成两行，
+ *      每个编码 50px，三个把 165px 的封面盖掉 91%。
+ *   b. 全局 `button { min-height: 36px }` 会把 30px 的播放按钮撑成 30x36 椭圆，
+ *      border-radius: 50% 于是画成胶囊。
+ *   c. 播放按钮与面板同层（都 z-index: 2）时被压住，elementFromPoint 命中的是
+ *      下载行 —— 点了没反应，用户报的正是这个。
+ */
+const panelRule = (css.match(/\.art-panel \.dl\s*\{([\s\S]*?)\n\}/) || ["", ""])[1];
+check("面板行显式横向排布（否则继承 .dl 的 column，竖成两行）",
+    /flex-direction:\s*row/.test(panelRule));
+check("播放按钮清掉全局 min-height（否则 30x36 是椭圆）",
+    minHeightCleared(css));
+check("播放按钮层级高于下载面板",
+    pvZIndex(css) > panelZIndex(css));
+
+function pvBlock(css) {
+    return (css.match(/\.chart-art \.pv,\s*\n\.cover-art \.pv\s*\{([\s\S]*?)\n\}/) || ["", ""])[1];
+}
+function minHeightCleared(css) {
+    return /min-height:\s*0/.test(pvBlock(css));
+}
+function pvZIndex(css) {
+    const m = pvBlock(css).match(/z-index:\s*(\d+)/);
+    return m ? Number(m[1]) : 0;
+}
+function panelZIndex(css) {
+    const m = (css.match(/\.art-panel \{([\s\S]*?)\n\}/) || ["", ""])[1].match(/z-index:\s*(\d+)/);
+    return m ? Number(m[1]) : 0;
+}
+
 console.log(failures === 0 ? "\n全部通过" : `\n${failures} 项失败`);
 process.exit(failures === 0 ? 0 : 1);

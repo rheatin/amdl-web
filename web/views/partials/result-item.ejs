@@ -29,6 +29,19 @@ const byCodec = {};
     if (key && !byCodec[key]) byCodec[key] = f;
 });
 const downloadable = r.type === "song" || r.type === "album";
+/*
+ * 面板上的规格文字。
+ *
+ * traits 没有位深/采样率，所以 detail 常常是「未标注」—— 那是最差的占位：
+ * 用户看不出是没有数据、还是这首就没有规格。这里改成按类型说清楚：
+ *   · 单曲：先写「读取中」，面板展开时由 /api/format 换成真实数字
+ *   · 专辑：逐曲规格不同，一条记录给不出一个诚实的数字，直接说明
+ */
+const specOf = (f) => {
+    const d = f && (f.short || f.detail);
+    if (d && d !== "未标注") return d;
+    return r.type === "album" ? "逐曲不同" : "读取中";
+};
 const isMV = r.type === "music-video";
 /* 引擎封顶低于该无损变体时，明确标出来 —— 界面报的是 Apple 的能力，
    落盘的是引擎的上限，两件事都要说。 */
@@ -51,7 +64,12 @@ const meta = (extra) => JSON.stringify(Object.assign({
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 %>
+<%#
+  data-hls：目录自带的 master playlist（约 100ms），是 /api/format 在 wrapper
+  不可用时的兜底。data-specs 是"真实规格已取过"的标记，避免来回悬停反复请求。
+%>
 <li class="cover-card" data-id="<%= r.id %>" data-type="<%= r.type %>"
+    data-hls="<%= r.enhancedHls || "" %>" data-specs="0"
     data-item-kind="<%= r.type %>" data-item-id="<%= r.id %>" data-region="<%= region %>">
     <div class="cover-art<%= r.artwork ? "" : " no-art" %>">
         <% if (r.artwork) { %>
@@ -104,22 +122,22 @@ const meta = (extra) => JSON.stringify(Object.assign({
                             <button class="dl" data-url="<%= r.url %>" data-region="<%= region %>" data-codec="alac"
                                     title="<%= byCodec.alac.label %>"
                                     data-meta='<%- meta(r.type === "album" ? { expectedTracks: r.trackCount } : undefined) %>'>
-                                <span class="dl-name">ALAC 无损</span>
-                                <span class="dl-spec"><%= byCodec.alac.detail %><%= alacCapped ? " ⚠" : "" %></span>
+                                <span class="dl-name">ALAC</span>
+                                <span class="dl-spec" data-spec="alac"><%= specOf(byCodec.alac) %><%= alacCapped ? " ⚠" : "" %></span>
                             </button>
                         <% } %>
                         <% if (byCodec.atmos) { %>
                             <button class="dl" data-url="<%= r.url %>" data-region="<%= region %>" data-codec="atmos"
                                     title="<%= byCodec.atmos.label %>" data-meta='<%- meta() %>'>
-                                <span class="dl-name">Dolby Atmos</span>
-                                <span class="dl-spec"><%= byCodec.atmos.detail %></span>
+                                <span class="dl-name">Atmos</span>
+                                <span class="dl-spec" data-spec="atmos"><%= specOf(byCodec.atmos) %></span>
                             </button>
                         <% } %>
                         <% if (byCodec.aac) { %>
                             <button class="dl" data-url="<%= r.url %>" data-region="<%= region %>" data-codec="aac"
                                     title="<%= byCodec.aac.label %>" data-meta='<%- meta() %>'>
-                                <span class="dl-name">AAC 有损</span>
-                                <span class="dl-spec"><%= byCodec.aac.detail %></span>
+                                <span class="dl-name"><%= byCodec.aac.codec === "he-aac" ? "HE-AAC" : "AAC" %></span>
+                                <span class="dl-spec" data-spec="aac"><%= specOf(byCodec.aac) %></span>
                             </button>
                         <% } %>
                         <%#
@@ -129,8 +147,8 @@ const meta = (extra) => JSON.stringify(Object.assign({
                         <% if (!byCodec.alac && !byCodec.atmos && !byCodec.aac) { %>
                             <button class="dl" data-url="<%= r.url %>" data-region="<%= region %>" data-codec="alac"
                                     data-meta='<%- meta(r.type === "album" ? { expectedTracks: r.trackCount } : undefined) %>'>
-                                <span class="dl-name">ALAC 无损</span>
-                                <span class="dl-spec">规格未取到</span>
+                                <span class="dl-name">ALAC</span>
+                                <span class="dl-spec" data-spec="alac"><%= specOf(null) %></span>
                             </button>
                         <% } %>
                     <% } %>

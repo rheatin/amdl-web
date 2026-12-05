@@ -9,7 +9,7 @@
  * 呈现层放在服务端而非视图/前端，是因为「24-bit/96 kHz 该怎么写」只应该有一处实现：
  * 这个项目已经因为重复实现踩过同类坑（见 urlinfo.ts 的注释）。
  */
-import { codecLabel, describeFormat, formatLabel, type AudioFormat } from "./format.js";
+import { codecLabel, describeFormat, formatLabel, shortFormat, type AudioFormat } from "./format.js";
 
 export type AudioFormatView = {
     codec: string;
@@ -24,6 +24,8 @@ export type AudioFormatView = {
     atmos: boolean;
     /** 明细串，例如 `24-bit/96 kHz · 2ch` —— 搜索结果芯片与解析面板都用它 */
     detail: string;
+    /** 短规格，例如 `24/44.1k` —— 下载面板那种很窄的一行用它 */
+    short: string;
     /** 完整标签，例如 `ALAC 无损 · 24-bit/96 kHz · Hi-Res` —— 按钮 tooltip 用 */
     label: string;
 };
@@ -40,6 +42,7 @@ export function presentFormat(f: AudioFormat): AudioFormatView {
         hiRes: f.hiRes,
         atmos: f.atmos,
         detail: describeFormat(f),
+        short: shortFormat(f),
         label: formatLabel(f)
     };
 }

@@ -23,6 +23,22 @@ async function postJson(url, body) {
     return data;
 }
 
+/**
+ * GET 版：和 postJson 一样，非 2xx 抛错并带上服务端的 error 文案。
+ * 走同一条封装是为了错误处理只有一处 —— 少写一层 try/catch 就少一处静默失败。
+ */
+async function getJson(url) {
+    const res = await fetch(url, { headers: { accept: "application/json" } });
+    let data = null;
+    try {
+        data = await res.json();
+    } catch {
+        /* 空响应体 */
+    }
+    if (!res.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
+    return data;
+}
+
 async function delJson(url) {
     const res = await fetch(url, { method: "DELETE" });
     let data = null;
@@ -271,3 +287,153 @@ if (setupForm) {
         }
     });
 }
+
+/* ---- 下载面板的真实音质 --------------------------------------------- */
+
+/*
+ * 搜索结果只带目录的 audioTraits —— 它能准确判断"有没有 Hi-Res / Atmos"，
+ * 但**不带位深与采样率**，所以面板上每个编码都写着「未标注」。
+ * 精确数字只写在 master playlist 里，必须按需去取。
+ *
+ * 取数时机是**面板展开时**，不是页面加载时：26 条结果逐条问 wrapper 要 24 秒，
+ * 那正是搜索曾经慢到不可用的原因。用户真正要比较规格时，才为那张卡付一次代价。
+ * 服务端 formatsFromCatalog 自带 10 分钟缓存，来回悬停同一张卡不会反复打 wrapper。
+ *
+ * 为什么用 pointerover 委托而不是给每张卡绑定：卡片是流式逐条插进 DOM 的，
+ * 绑定那一刻后到的卡片还不存在（试过，晚到的卡永远没有规格）。
+ */
+/*
+ * 把一条变体归到面板上的哪个按钮。
+ * **必须与 views/partials/result-item.ejs 里 byCodec 的归类一致** ——
+ * 那边决定渲染哪些按钮，这边决定回填哪一行；两处不一致会出现"按钮在、数字不填"。
+ */
+const SPEC_KEY = (f) =>
+    f.atmos ? "atmos" : f.codec === "alac" ? "alac" : f.codec === "aac" || f.codec === "he-aac" ? "aac" : null;
+
+async function fillCardSpecs(card) {
+    if (!card || (card.dataset.specs !== "0" && card.dataset.specs !== "queued")) return;
+    /* 专辑/艺人的"音质"是逐曲不同的，单条记录给不出一个诚实的数字 —— 跳过 */
+    if (card.dataset.type !== "song") {
+        card.dataset.specs = "skip";
+        return;
+    }
+    card.dataset.specs = "1";
+    const id = card.dataset.id || "";
+    const hls = card.dataset.hls || "";
+    if (!/^\d+$/.test(id)) return;
+
+    try {
+        const data = await getJson(
+            `/api/format?id=${encodeURIComponent(id)}&hls=${encodeURIComponent(hls)}`
+        );
+        const byCodec = {};
+        for (const f of data.formats || []) {
+            const key = SPEC_KEY(f);
+            if (key && !byCodec[key]) byCodec[key] = f;
+        }
+        for (const btn of card.querySelectorAll(".dl[data-codec]")) {
+            const key = btn.dataset.codec;
+            if (key === "mv") continue;
+            const spec = btn.querySelector("[data-spec]");
+            if (!spec) continue;
+            const f = byCodec[key];
+            /*
+             * 用 short 而不是 detail：面板一行只有约 140px，`24-bit/44.1 kHz · 2ch`
+             * 会被 ellipsis 截成 `24-bit…` —— 等于没给。short 是 `24/44.1k`。
+             */
+            const text = f ? f.short || f.detail : "";
+            if (text && text !== "未标注") spec.textContent = text;
+            else if (!f) spec.textContent = "—";
+            if (f && f.label) btn.title = f.label;
+        }
+    } catch {
+        /* 音质是附加信息，取不到不该炸页面；把占位换成"—"，别留一个假的"读取中" */
+        for (const spec of card.querySelectorAll("[data-spec]")) {
+            if (spec.textContent === "读取中") spec.textContent = "—";
+        }
+    }
+}
+
+/*
+ * 防抖 + 并发闸门。
+ *
+ * 直接把 pointerover 接上去有个实际问题：鼠标从一排 26 张卡片上扫过时，
+ * 每进入一张就发一次请求，而每张在 wrapper 上要花约 1 秒 ——
+ * 一次扫视就能把 wrapper 的并发占满，把真正要下载的任务挤慢。
+ *
+ * 两道闸：
+ *   · 悬停满 180ms 才真的去取（比面板 140ms 的展开延迟略长：
+ *     面板已经露出来了，说明用户确实停在这张卡上）
+ *   · 同时在飞的请求最多 2 个
+ */
+const SPEC_MAX_INFLIGHT = 2;
+let specInflight = 0;
+const specQueue = [];
+const specTimers = new WeakMap();
+
+function pumpSpecs() {
+    while (specInflight < SPEC_MAX_INFLIGHT && specQueue.length > 0) {
+        const card = specQueue.shift();
+        specInflight++;
+        fillCardSpecs(card).finally(() => {
+            specInflight--;
+            pumpSpecs();
+        });
+    }
+}
+
+function scheduleSpecs(card) {
+    if (!card || card.dataset.specs !== "0" || specTimers.has(card)) return;
+    const timer = setTimeout(() => {
+        specTimers.delete(card);
+        if (card.dataset.specs !== "0") return;
+        /* 先占位，避免同一张卡在排队期间被重复排入 */
+        card.dataset.specs = "queued";
+        specQueue.push(card);
+        pumpSpecs();
+    }, 180);
+    specTimers.set(card, timer);
+}
+
+function cancelSpecs(card) {
+    const timer = specTimers.get(card);
+    if (timer) {
+        clearTimeout(timer);
+        specTimers.delete(card);
+    }
+}
+
+document.addEventListener(
+    "pointerover",
+    (ev) => {
+        const t = ev.target instanceof Element ? ev.target : null;
+        const card = t ? t.closest(".cover-card") : null;
+        if (card) scheduleSpecs(card);
+    },
+    { passive: true }
+);
+
+document.addEventListener(
+    "pointerout",
+    (ev) => {
+        const t = ev.target instanceof Element ? ev.target : null;
+        const card = t ? t.closest(".cover-card") : null;
+        /* 只在指针真的离开这张卡时取消（子元素之间移动不算） */
+        if (card && !card.contains(ev.relatedTarget)) cancelSpecs(card);
+    },
+    { passive: true }
+);
+
+/* 键盘 Tab 到卡片内按钮时同样要补齐（触屏走 .open，点击由下方委托处理） */
+document.addEventListener("focusin", (ev) => {
+    const t = ev.target instanceof Element ? ev.target : null;
+    const card = t ? t.closest(".cover-card") : null;
+    if (card) void fillCardSpecs(card);
+});
+
+/* 触屏没有 hover：点开面板（.open）时补一次 */
+document.addEventListener("click", (ev) => {
+    const t = ev.target instanceof Element ? ev.target : null;
+    const card = t ? t.closest(".cover-card") : null;
+    if (card) void fillCardSpecs(card);
+});

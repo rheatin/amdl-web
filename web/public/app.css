@@ -2261,20 +2261,28 @@ button.link {
     z-index: 2;
     /* 渐变遮罩而不是纯色块：让面板与封面之间没有硬边 */
     background: linear-gradient(to top, rgba(5, 7, 12, 0.94) 0%, rgba(5, 7, 12, 0.88) 55%, rgba(5, 7, 12, 0) 100%);
-    padding: var(--space-6) var(--space-2) var(--space-2);
+    /* 顶部只留渐变的过渡带；空白越大，面板整体越高，压掉越多封面 */
+    padding: var(--space-3) var(--space-2) var(--space-2);
     transform: translateY(102%);
     opacity: 0;
     transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
     pointer-events: none;
 }
 
-/* hover / 键盘聚焦 / 点击常驻（.open，触屏走这条） */
+/*
+ * hover / 键盘聚焦 / 点击常驻（.open，触屏走这条）。
+ *
+ * 展开加 140ms 延迟：鼠标从一排卡片上扫过时要经过好几张，
+ * 立刻弹出的话面板会一张接一张地闪，观感很像误触。
+ * 延迟只写在"展开"这一侧，收起仍然是即时的 —— 否则移开鼠标后面板会赖着不走。
+ */
 .cover-card:hover .art-panel,
 .cover-card:focus-within .art-panel,
 .cover-card.open .art-panel {
     transform: translateY(0);
     opacity: 1;
     pointer-events: auto;
+    transition-delay: 140ms;
 }
 
 .art-panel-in {
@@ -2286,10 +2294,15 @@ button.link {
 /*
  * 面板里的每一行 = 一个编码。左名右规格，整行可点。
  * 用**实色按钮**而不是半透明：遮罩之上再叠半透明，浅色封面上会糊成一片。
+ *
+ * flex-direction 必须显式写成 row：`.dl` 的基础规则是 column（结果行里的
+ * 下载按钮要竖排两行），不重置的话这里的名字与规格会上下叠成两行 ——
+ * 每个编码占 50px，三个就把 165px 的封面盖掉 91%，播放按钮也被压在下面点不到。
  */
 .art-panel .dl {
     display: flex;
-    align-items: baseline;
+    flex-direction: row;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
     width: 100%;
@@ -2317,21 +2330,29 @@ button.link {
     cursor: wait;
 }
 
+/*
+ * 谁可以让位：**名字让，规格不让**。
+ *
+ * 卡片只有 165px，`Dolby Atmos` 与 `768 kbps` 放不下一行。原先两边都可收缩、
+ * 而规格带 ellipsis，于是被截成 `24-bit…` —— 用户要看的恰恰是那个数字。
+ * 现在规格取它需要的宽度，名字在不够时才省略。
+ */
 .dl-name {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .dl-spec {
-    flex: 1;
-    min-width: 0;
+    flex: none;
     text-align: right;
     font-family: var(--mono);
     font-size: var(--text-xs);
-    opacity: 0.8;
+    opacity: 0.85;
     font-variant-numeric: tabular-nums;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
@@ -3514,15 +3535,28 @@ body:has(.player:not([hidden])) {
 /*
  * 卡片上的叠层按钮：常驻可见，不靠 hover。
  * 触屏没有 hover，用"悬停才出现"的话手机上一个都点不到。
+ *
+ * ## 为什么在右上而不是右下
+ *
+ * 右下是播放按钮最常见的位置，但下载面板正是从底部推出来的：
+ * 实测面板展开后盖住封面的 91%，播放按钮被压在面板下面，
+ * elementFromPoint 命中的是 `.dl` 而不是按钮 —— 点了没反应，用户报的就是这个。
+ * 挪到右上就与面板彻底分开，不需要靠 z-index 抢层级。
+ *
+ * ## 为什么必须写 min-height: 0
+ *
+ * 全局 `button { min-height: 36px }` 会把 30px 的圆撑成 30x36 的椭圆，
+ * 而 border-radius: 50% 落在椭圆上就是一个胶囊 —— 这就是"播放按钮不是正圆"。
  */
 .chart-art .pv,
 .cover-art .pv {
     position: absolute;
     right: var(--space-2);
-    bottom: var(--space-2);
-    z-index: 2;
+    top: var(--space-2);
+    z-index: 5;
     width: 30px;
     height: 30px;
+    min-height: 0;
     display: grid;
     place-items: center;
     padding: 0;
