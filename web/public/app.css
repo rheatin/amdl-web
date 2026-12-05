@@ -193,6 +193,8 @@
     --text-xl: 20px;
     --text-2xl: 25px;
     --text-3xl: 31px;
+    /* 页首标题专用的一档。再大就要用 clamp 做响应式了，这里还没必要 */
+    --text-4xl: 34px;
     --text-num: 22px;
 
     --leading: 1.6;
@@ -3910,4 +3912,701 @@ a[aria-busy="true"],
  */
 .tab:active {
     transform: scale(0.96);
+}
+
+/* ==========================================================================
+   12. 安静的画布 —— 布局与层级重做
+   ==========================================================================
+
+   原来的界面有三层噪音叠在一起：
+
+     1. 背景的 32px 蓝图网格，与内容争视线
+     2. 几乎每个区块都是「玻璃面板 + 1px 描边 + 阴影 + 渐变描边」
+     3. 字号集中在 11 到 14px，标题与正文拉不开差距
+
+   结果是每块内容都在喊「看我」，读者反而找不到重点。
+
+   这一节只做三件事：
+     · 去掉装饰性描边与网格，让内容直接落在画布上
+     · 用字号与留白建立层级，而不是用边框和发光
+     · 把页面标题从「卡片里的一个词」变成真正的页首
+   ========================================================================== */
+
+:root {
+    /* 中性近黑，比原来的 #07090e 略亮一点，长时间看更舒服 */
+    --bg: #08090c;
+    --surface: #0f1116;
+    --surface-2: #151821;
+    --surface-3: #1c2030;
+
+    --fg: #e8eaed;
+    --fg-muted: #9aa3af;
+    --fg-dim: #6b7280;
+
+    /* 强调色收敛一档：只在激活态、主按钮、焦点环上出现 */
+    --accent: #22d3ee;
+    --accent-hover: #67e8f9;
+    --accent-soft: rgba(34, 211, 238, 0.1);
+    --accent-line: rgba(34, 211, 238, 0.32);
+    --accent-glow: rgba(34, 211, 238, 0.14);
+}
+
+/* ---- 背景：去掉网格，保留极淡的环境光 ---- */
+body {
+    background-image: none;
+}
+
+.ambient {
+    opacity: 0.45;
+}
+
+/* ---- 外壳：页首不再是一个盒子 ---- */
+main {
+    padding: var(--space-10) var(--space-8) var(--space-12);
+}
+
+/* 统一的区块间距。原来靠 .card + .card 一条规则，漏掉的就贴在一起 */
+main > * + * {
+    margin-top: var(--space-8);
+}
+
+.card {
+    padding: var(--space-6);
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-lg);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+/* 渐变描边是这套界面最像「2019 赛博仪表盘」的地方，全部去掉 */
+.card.accent::before,
+.hero::before {
+    display: none;
+}
+
+.card + .card {
+    margin-top: var(--space-8);
+}
+
+/* ---- 顶栏：从胶囊组改成文字导航 ---- */
+.nav {
+    background: rgba(8, 9, 12, 0.82);
+    border-bottom: 1px solid var(--line-soft);
+}
+
+.nav-in {
+    min-height: 64px;
+    padding: 0 var(--space-8);
+}
+
+.nav nav {
+    gap: var(--space-6);
+    margin-left: var(--space-8);
+}
+
+.nav nav a {
+    position: relative;
+    height: 64px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: var(--fg-muted);
+    font-size: var(--text-base);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+
+.nav nav a:hover {
+    background: none;
+    color: var(--fg);
+}
+
+.nav nav a.active {
+    background: none;
+    border-color: transparent;
+    color: var(--fg);
+}
+
+.nav nav a.active::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--accent);
+}
+
+.nav nav a.active:hover {
+    background: none;
+    border-color: transparent;
+    color: var(--fg);
+}
+
+/* 遥测：去掉胶囊外框，用竖线分隔，像一行状态读数而不是两个按钮 */
+.telemetry {
+    gap: 0;
+}
+
+.tm {
+    padding: 0 var(--space-4);
+    background: none;
+    border: none;
+    border-radius: 0;
+    font-size: var(--text-xs);
+    color: var(--fg-dim);
+}
+
+.tm + .tm {
+    border-left: 1px solid var(--line-soft);
+}
+
+.tm-k {
+    font-size: var(--text-2xs);
+}
+
+.tm-v {
+    color: var(--fg-muted);
+}
+
+/* ---- 页首与标题层级 ---- */
+.hero {
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    gap: var(--space-4);
+}
+
+.discover-title {
+    font-size: var(--text-4xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+}
+
+.card-title {
+    font-size: var(--text-xl);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+}
+
+.chart-row-title {
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--fg-muted);
+}
+
+/* ---- 按钮：主按钮实色，次按钮安静 ---- */
+button {
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    border: 1px solid transparent;
+    box-shadow: none;
+    font-weight: 600;
+}
+
+button:hover:not(:disabled) {
+    background: var(--accent-hover);
+    box-shadow: none;
+}
+
+button.ghost,
+button.secondary {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--fg-muted);
+}
+
+button.ghost:hover:not(:disabled),
+button.secondary:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--fg);
+}
+
+/* ---- 芯片：降饱和，只让 Hi-Res / Atmos 带颜色 ---- */
+.q-chip {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--fg-muted);
+    font-size: var(--text-2xs);
+}
+
+/* ---- 发现页：货架直接落在画布上 ---- */
+.discover-shelves,
+.discover-charts {
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+}
+
+.discover-shelves .head-row,
+.discover-charts .head-row {
+    margin-bottom: var(--space-5);
+}
+
+.chart-row + .chart-row {
+    margin-top: var(--space-8);
+}
+
+/* 货架里的卡片去掉外框，只有封面与两行文字 */
+.chart-card .chart-art {
+    border-radius: 10px;
+}
+
+.chart-title {
+    font-size: var(--text-base);
+    font-weight: 600;
+}
+
+.chart-sub {
+    font-size: var(--text-xs);
+    color: var(--fg-dim);
+}
+
+/* ---- 任务页：队列从「一叠卡片」改成「一个列表」 ---- */
+.bench-main,
+.bench-side {
+    gap: var(--space-4);
+}
+
+.queue {
+    background: var(--surface);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-lg);
+    padding: var(--space-2) var(--space-4);
+}
+
+.qrow {
+    padding: var(--space-4) 0;
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--line-soft);
+    border-radius: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+.qrow:last-child {
+    border-bottom: none;
+}
+
+.qrow:hover {
+    background: transparent;
+}
+
+.qrow[aria-selected="true"] {
+    background: var(--surface-2);
+    border-color: var(--line-soft);
+    box-shadow: none;
+    /* 选中靠左侧一条竖线，而不是整圈发光 */
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* 队列上方的页签栏：不是卡片，只是列表头 */
+.bench-bar {
+    background: none;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+}
+
+/* ---- 音乐库：卡片只保留封面与文字 ---- */
+.album {
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+.album:hover {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.album-art {
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+.album:hover .album-art {
+    box-shadow: var(--shadow-2);
+}
+
+.album-title {
+    font-size: var(--text-base);
+    font-weight: 600;
+}
+
+.album-artist {
+    color: var(--fg-dim);
+}
+
+/* ---- 详情页：页首压扁，曲目行更密 ---- */
+.item-hero {
+    gap: var(--space-6);
+}
+
+.item-art {
+    width: 176px;
+    height: 176px;
+    border-radius: 10px;
+    border: none;
+    box-shadow: none;
+}
+
+.item-title {
+    font-size: var(--text-3xl);
+    letter-spacing: -0.02em;
+}
+
+.tracklist li {
+    padding: var(--space-3) var(--space-2);
+    gap: var(--space-4);
+}
+
+.tr-name {
+    font-size: var(--text-md);
+    font-weight: 500;
+}
+
+/* 每行都挂一个「逐字歌词」紫标签，10 行就是 10 个紫块。
+   这是同一份信息重复 10 次，收进页首一句说明即可。 */
+.tr-sub .q-chip {
+    display: none;
+}
+
+.tracklist .dl,
+.pv-tr {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--fg-muted);
+    box-shadow: none;
+}
+
+.tracklist .dl:hover,
+.pv-tr:hover {
+    background: var(--surface-2);
+    color: var(--fg);
+}
+
+/* ---- 配置页：两列，别让一列表单拉出 5600px 的页面 ---- */
+#engine-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8) var(--space-8);
+    align-items: start;
+}
+
+#engine-form .cfg-group {
+    border: none;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+#engine-form .cfg-group legend {
+    padding: 0;
+    margin-bottom: var(--space-1);
+    font-size: var(--text-lg);
+    font-weight: 650;
+}
+
+#engine-form .cfg-hint {
+    margin: 0 0 var(--space-4);
+}
+
+#engine-form .cfg-row {
+    grid-template-columns: minmax(0, 1fr) 200px;
+    align-items: center;
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line-soft);
+}
+
+#engine-form .cfg-row:last-child {
+    border-bottom: none;
+}
+
+#engine-form .cfg-row > label {
+    font-size: var(--text-sm);
+    color: var(--fg-muted);
+}
+
+#engine-form .cfg-input {
+    justify-content: flex-end;
+}
+
+/* 原始键名是给排障看的，常驻会挤掉控件的宽度与注意力 */
+#engine-form .cfg-path {
+    display: none;
+}
+
+#engine-form .cfg-actions {
+    grid-column: 1 / -1;
+    margin-top: var(--space-4);
+}
+
+@media (max-width: 980px) {
+    main {
+        padding: var(--space-6) var(--space-4) var(--space-10);
+    }
+    #engine-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .nav nav {
+        margin-left: 0;
+        gap: var(--space-4);
+    }
+}
+
+/* ---- 13. 第二轮校准：行高、控件与货架 ---- */
+
+/* 页首的搜索控件：与其它按钮同一套圆角，不再是独立的胶囊 */
+.search-toggle {
+    height: 36px;
+    padding: 0 var(--space-4);
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--fg-muted);
+}
+
+.search-toggle:hover {
+    background: var(--surface-2);
+    color: var(--fg);
+}
+
+/* 货架：条目少时拉伸填满整行，条目多到放不下时才横向滚动。
+   原来固定 180px，5 张卡右边会空出四分之一屏，看起来像没做完。 */
+.chart-strip {
+    display: flex;
+    gap: var(--space-4);
+    grid-auto-flow: unset;
+    padding-bottom: var(--space-2);
+}
+
+.chart-strip > * {
+    flex: 1 1 160px;
+    min-width: 160px;
+    max-width: 260px;
+}
+
+/* 队列行：密度提高一档，列表读起来更快 */
+.qrow {
+    padding: var(--space-3) 0;
+    gap: var(--space-3);
+}
+
+.qrow-title {
+    font-size: var(--text-md);
+}
+
+.qrow-sub {
+    font-size: var(--text-xs);
+}
+
+.pbar {
+    height: 3px;
+    margin: var(--space-1) 0;
+}
+
+/* 检视器四宫格：去掉底色，用竖线分隔，数字放大 */
+.spec-cell {
+    padding: 0 var(--space-4);
+    background: none;
+    border: none;
+    border-left: 1px solid var(--line-soft);
+    border-radius: 0;
+}
+
+.spec-cell:first-child {
+    padding-left: 0;
+    border-left: none;
+}
+
+.spec-v {
+    font-size: var(--text-lg);
+}
+
+/* 详情页主按钮：与全局按钮同一套，不再单独一套渐变 */
+.dl-primary-inline {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border: none;
+    box-shadow: none;
+}
+
+.dl-primary-inline:hover {
+    background: var(--accent-hover);
+    box-shadow: none;
+}
+
+/* 曲目行再紧一点 */
+.tracklist li {
+    padding: var(--space-2) var(--space-2);
+}
+
+/* 音乐库：任务号与体积是排障信息，悬停时才出现 */
+.album-facts {
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.album:hover .album-facts,
+.album:focus-within .album-facts {
+    opacity: 1;
+}
+
+/* ---- 14. 钩选框复位 ----
+ *
+ * `input:not([type="radio"])` 给所有输入加了 width:100%、padding 与 min-height:36px。
+ * 钩选框的 18×18 规则只改了宽高，没有清掉 padding 与 min-height，
+ * 实测渲染成 26×36 的空白方块，勾选标记（::before）被挤到看不见。
+ */
+input[type="checkbox"],
+input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* 区块之间再松开一点：页首标题与第一个货架标题原本挤在一起 */
+.discover-shelves,
+.discover-charts {
+    margin-top: var(--space-8);
+}
+
+.chart-row-title {
+    font-size: var(--text-md);
+    color: var(--fg-muted);
+}
+
+/* 货架卡最大宽度收一档，5 张与 8 张的尺寸差不要太大 */
+.chart-strip > * {
+    max-width: 240px;
+}
+
+/* ---- 15. 页首不再套盒子 ----
+ *
+ * 每个页面顶上那块「标题 + 一行说明」原本也是 .card：
+ * 一个空荡荡的方框里放四个字，除了增加边框没有任何作用。
+ * 页首直接落在画布上，标题就成为页面的起点。
+ */
+main > .card:first-child {
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+}
+
+/* 副作用修正：原本靠卡片内边距撑开的页首，改成留出下边距 */
+main > .card:first-child .card-title {
+    margin-bottom: var(--space-2);
+}
+
+/* ---- 16. 搜索：三个框合成一条 ----
+ *
+ * 展开态原本是「带边框的放大镜方块 + 带边框的输入框 + 带边框的搜索按钮」
+ * 三个独立控件并排，各自有圆角和边框，视觉上是散的；而且输入框展开时自动聚焦，
+ * 焦点环叠在它自己的边框上，看起来像双层描边。
+ *
+ * 改成一体式：外层一个容器负责边框与焦点环，里面三个部件都无边框。
+ * 焦点环挂在容器的 :focus-within 上，所以只有一圈。
+ */
+.search-fold[open] {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: 1 1 100%;
+    max-width: 560px;
+    margin-left: auto;
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    transition: border-color var(--dur-fast) var(--ease-out),
+        box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.search-fold[open]:focus-within {
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* 展开后放大镜只是个图标，不再是按钮 */
+.search-fold[open] .search-toggle {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: var(--fg-dim);
+}
+
+.search-fold[open] .search-toggle:hover {
+    background: var(--surface-2);
+    color: var(--fg);
+}
+
+/* 容器内的输入框与按钮都退掉自己的边框，由容器统一 */
+.search-fold[open] input,
+.search-fold[open] input:focus,
+.search-fold[open] input:focus-visible {
+    height: 36px;
+    min-height: 0;
+    padding: 0 var(--space-2);
+    background: none;
+    border: none;
+    border-radius: 8px;
+    box-shadow: none;
+    outline: none;
+    font-family: var(--font);
+    font-size: var(--text-base);
+}
+
+.search-fold[open] .hero-go {
+    height: 36px;
+    min-height: 0;
+    padding: 0 var(--space-4);
+    border-radius: 8px;
+    letter-spacing: 0;
+}
+
+/* ---- 17. 页首标题不许被搜索框挤扁 ----
+ *
+ * .discover-head 是 flex 行，标题默认 min-width:auto 且中文可逐字断行：
+ * 窄屏下搜索框占了 100%，标题就被压成 82px 宽、四个字竖着叠起来。
+ * 标题本身是页面锚点，让它不参与收缩；放不下时整行换行，而不是压标题。
+ */
+.discover-title {
+    flex: none;
+    white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+    .discover-head {
+        flex-wrap: wrap;
+    }
+
+    .search-fold[open] {
+        margin-left: 0;
+    }
 }

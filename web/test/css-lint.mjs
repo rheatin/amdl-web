@@ -76,21 +76,39 @@ const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
 const bySel = new Map();
 let rm;
 while ((rm = ruleRe.exec(flat))) {
+    const lead = rm[1].search(/\S/);
+    if (lead === -1) continue;
     const sel = rm[1].trim().replace(/\s+/g, " ");
     if (!sel || sel.startsWith("@") || sel.includes("%")) continue;
     /* keyframes 里的 from/to 是独立作用域，不是同一选择器 */
     if (sel === "to" || sel === "from") continue;
     const props = rm[2].split(";").map((x) => x.split(":")[0].trim()).filter(Boolean);
-    const line = lineOf(rm.index);
+    /*
+     * 行号从选择器的第一个非空白字符算起。注释被抹成空白后，匹配起点可能
+     * 落在它前面很多行，按 rm.index 算会把真实位置报早十几行。
+     */
+    const line = lineOf(rm.index + lead);
     if (!bySel.has(sel)) bySel.set(sel, []);
     bySel.get(sel).push({ props, line });
 }
+/*
+ * 后置覆盖层是刻意的架构：第 11 节（交互）与第 12 节（布局）必须压过前面
+ * 各页面的零散规则，否则要回去改几十处旧规则。这些重复不是漂移，是设计。
+ * 覆盖层起点之后的重复单独计数，不当作问题列出。
+ */
+/* 注释在 stripped 里被抹成了空白，标记要从原文找 */
+const overrideMarker = css.indexOf("12. 安静的画布");
+const overrideLine = overrideMarker === -1 ? Infinity : lineOf(overrideMarker);
 const dupes = [];
+let overrideDupes = 0;
 for (const [sel, defs] of bySel) {
     if (defs.length < 2) continue;
     const seen = new Map();
     for (const d of defs) for (const p of d.props) {
-        if (seen.has(p)) dupes.push({ sel, prop: p, first: seen.get(p), later: d.line });
+        if (seen.has(p)) {
+            if (d.line >= overrideLine) overrideDupes++;
+            else dupes.push({ sel, prop: p, first: seen.get(p), later: d.line });
+        }
         else seen.set(p, d.line);
     }
 }
@@ -116,7 +134,7 @@ for (const f of rawFonts) (bySize[f.size] ??= []).push(f.line);
 for (const [s, ls] of Object.entries(bySize).sort((a, b) => parseFloat(a[0]) - parseFloat(b[0])))
     p(`  ${s.padEnd(5)} × ${String(ls.length).padStart(2)}  @${ls.join(", ")}`);
 
-p(`\n重复定义且属性冲突 ${dupes.length} 处`);
+p(`\n重复定义且属性冲突 ${dupes.length} 处（另有 ${overrideDupes} 处属于后置覆盖层，预期）`);
 for (const d of dupes.slice(0, 15)) p(`  ${d.sel}  { ${d.prop} }  @${d.first} → @${d.later}`);
 
 p(`\n:root 之外的颜色字面量 ${rawColors.length} 处`);

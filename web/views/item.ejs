@@ -87,7 +87,7 @@ const meta = (d, extra) => JSON.stringify(Object.assign({
                         <span class="tr-main">
                             <span class="tr-name ellipsis" title="<%= t.name %>"><%= t.name %></span>
                             <span class="tr-sub ellipsis">
-                                <%= t.artistName %>
+                                <%= t.artistName && t.artistName !== detail.artistName ? t.artistName : "" %>
                                 <% if (t.hasTimeSyncedLyrics) { %><span class="q-chip atmos">逐字歌词</span><% } else if (t.hasLyrics) { %><span class="q-chip">歌词</span><% } %>
                             </span>
                         </span>
