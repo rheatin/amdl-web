@@ -226,11 +226,15 @@ wrapper 给出 96 kHz / 24-bit，目录只给 48 kHz / 24-bit。兜底只用于 
 
 - **组件**：`web/app/src/components/liquid-glass/` 是官方 Liquid Glass 组件的原样副本，
   由 WebGL2 绘制；浏览器不支持 WebGL2 时组件自带 CSS 毛玻璃回退。
-- **当前使用**：GlassButton、GlassCard、GlassTabs、GlassSelect、Checkbox、
-  GlassButtonGroup、GlassAccordion、GlassDialog、GlassSlideToConfirm、GlassToaster。
-- **有意不用**：GlassActionButton 的标签在我们环境里会被裁成首字（CJK 度量问题），
-  在组件包修复前用 GlassButton + 局部 pending 状态替代；内容卡片统一 GlassCard，
-  列表行与封面卡片不套第二层玻璃。
+- **当前使用**：GlassButton、GlassCard、GlassTabs、GlassSelect、Checkbox、Switch、
+  RangeSlider、GlassButtonGroup、GlassAccordion、GlassDialog、GlassSlideToConfirm、
+  GlassPopover、GlassDropdownMenu、GlassSearch、GlassBadge、GlassToaster。
+- **导航命令面板**：`Ctrl/Cmd+K` 打开 GlassDialog + GlassSearch，按页面/账号分两层；
+  用户菜单用 GlassDropdownMenu；队列计数用 GlassBadge。
+- **有意不用**：GlassActionButton 的标签在当前环境里会被裁成首字（CJK 度量问题，
+  已试过 `scrollWidth` 与 `max-content` 仍无效），因此用 GlassButton + 局部 pending 状态；
+  GlassSweep 需要同文档的 view transition，而本站导航是整页加载，硬接会在中途丢页。
+  内容卡片统一 GlassCard，列表行与封面卡片不套第二层玻璃。
 - **字体**：Inter Variable 由 `@fontsource-variable/inter` 自托管，不发外部请求；
   等宽走系统 `ui-monospace`。整站固定 `class="dark"`，让组件包的 `dark:` 变体走 class
   而不是系统偏好。

@@ -31,6 +31,8 @@
 - **网页内提交 Apple 2FA 验证码**，无需登录 NAS 改文件。
 - **前端是 React SPA**：Vite + React 19 + Tailwind v4，控件使用 Liquid Glass 组件包（真实 WebGL2 玻璃）；
   Express 只渲染一个带 `window.__BOOT__` 的外壳，页面数据仍由服务端注入，交互走现有 JSON / SSE / NDJSON 接口。
+- **导航命令面板**：`Ctrl/Cmd+K` 搜索并跳转页面；设置里的开关/滑杆、任务行的操作组、
+  删除的滑动确认、完整配置的弹窗也都是同一套组件。
 
 ## 🏗 架构
 

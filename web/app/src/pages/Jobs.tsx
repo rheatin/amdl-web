@@ -6,6 +6,7 @@ import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
 import { GlassTabs } from "../components/liquid-glass/glass-tabs";
 import { GlassButtonGroup, GlassButtonGroupItem } from "../components/liquid-glass/glass-button-group";
+import { GlassPopover, GlassPopoverClose, GlassPopoverContent, GlassPopoverDescription, GlassPopoverTitle, GlassPopoverTrigger } from "../components/liquid-glass/glass-popover";
 import { Checkbox } from "../components/liquid-glass/controls/Checkbox";
 import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
@@ -290,6 +291,18 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
             </div>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-[var(--muted)]">
               <Checkbox label="目标区没有时自动找等价记录（有下错风险）" checked={autoMatch} onChange={setAutoMatch} size="sm" />
+              <GlassPopover from="top">
+                <GlassPopoverTrigger className="h-6 px-2 text-[11px]">自动匹配说明</GlassPopoverTrigger>
+                <GlassPopoverContent>
+                  <div className="w-64 p-4">
+                    <GlassPopoverTitle className="text-sm font-semibold">自动匹配</GlassPopoverTitle>
+                    <GlassPopoverDescription className="mt-2 text-[12px] leading-5 text-[var(--muted)]">
+                      目标商店没有这条记录时，按「艺人相同 + 时长 ±1 秒」在目标区找等价记录。可能找不到（于是回退），也可能匹配到同名翻唱，下载前请核对任务里的匹配信息。
+                    </GlassPopoverDescription>
+                    <GlassPopoverClose className="mt-3 text-[12px]">知道了</GlassPopoverClose>
+                  </div>
+                </GlassPopoverContent>
+              </GlassPopover>
               <Checkbox label="覆盖歌词选项" checked={override} onChange={setOverride} size="sm" />
             </div>
             {override && (

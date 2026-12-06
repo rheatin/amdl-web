@@ -1,4 +1,12 @@
-import { GlassButton } from "../components/liquid-glass/glass-button";
+import { GlassBadge } from "../components/liquid-glass/glass-badge";
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuSeparator,
+  GlassDropdownMenuTrigger
+} from "../components/liquid-glass/glass-dropdown-menu";
+import { CommandPalette } from "./CommandPalette";
 import { api } from "../api";
 import { Brand } from "./Brand";
 import type { QueueState } from "../types";
@@ -53,21 +61,30 @@ export function Nav({ base, user, current, queue }: NavProps) {
           })}
         </nav>
         <div className="ml-auto flex items-center gap-3">
-          <a href={(base + "/jobs") || "/jobs"} className="hidden items-center gap-2 text-[11px] tracking-[0.08em] text-[var(--dim)] sm:flex" title="进行中 / 等待">
-            QUEUE <b className="font-mono text-[var(--fg)]">{q.running} / {q.pending}</b>
+          <CommandPalette base={base} />
+          <a href={(base + "/jobs") || "/jobs"} className="hidden items-center gap-2 text-[10px] tracking-[0.12em] text-[var(--dim)] sm:flex" title="进行中 / 等待">
+            QUEUE
+            <GlassBadge speed={0.15} className="min-w-[3.4rem] justify-center text-[10px]">{`${q.running} / ${q.pending}`}</GlassBadge>
           </a>
-          <GlassButton
-            size="sm"
-            onClick={async () => {
-              try {
-                await api.logout();
-              } finally {
-                window.location.assign(base + "/login");
-              }
-            }}
-          >
-            退出
-          </GlassButton>
+          <GlassDropdownMenu>
+            <GlassDropdownMenuTrigger className="h-8 px-4 text-[12px]">{user || "账户"}</GlassDropdownMenuTrigger>
+            <GlassDropdownMenuContent align="end">
+              <GlassDropdownMenuItem onSelect={() => window.location.assign((base + "/settings") || "/settings")}>配置</GlassDropdownMenuItem>
+              <GlassDropdownMenuSeparator />
+              <GlassDropdownMenuItem
+                destructive
+                onSelect={async () => {
+                  try {
+                    await api.logout();
+                  } finally {
+                    window.location.assign(base + "/login");
+                  }
+                }}
+              >
+                退出登录
+              </GlassDropdownMenuItem>
+            </GlassDropdownMenuContent>
+          </GlassDropdownMenu>
         </div>
       </div>
     </header>

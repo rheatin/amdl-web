@@ -5,6 +5,9 @@ import type { Field } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from "../components/liquid-glass/glass-dialog";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
+import { Switch } from "../components/liquid-glass/controls/Switch";
+import { RangeSlider } from "../components/liquid-glass/controls/RangeSlider";
+import { usePlayer } from "../player/Player";
 import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
@@ -49,6 +52,7 @@ function valuesOf(fields: Field[]): Record<string, string> {
 }
 
 export function Settings({ boot }: { boot: SettingsBoot }) {
+  const player = usePlayer();
   const [fields, setFields] = useState<Field[]>(boot.fields);
   const [values, setValues] = useState<Record<string, string>>(() => valuesOf(boot.fields));
   const [message, setMessage] = useState("");
@@ -212,6 +216,11 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               界面报的是 Apple 的能力，落盘的是引擎上限。两者不一致时，下载面板会标出 ⚠。单位不可换算（Hz / kbps），这里不做猜测。
             </p>
 
+            <h3 className="mt-6 mb-3 text-[16px] font-semibold">播放音量（本次会话）</h3>
+            <div className="max-w-xs">
+              <RangeSlider value={player.volume} onChange={player.setVolume} min={0} max={1} step={0.01} size="sm" label="音量" />
+            </div>
+
             <h2 className="mt-6 mb-3 text-[16px] font-semibold">地区与语言</h2>
             <dl className="kv">
               <Row k="店铺地区" v={boot.storefront} note="storefront" />
@@ -294,8 +303,21 @@ function Row({ k, v, note }: { k: string; v: string; note?: string }) {
 
 function FieldControl({ field, value, onChange, dirty }: { field: Field; value: string; onChange: (v: string) => void; dirty: boolean }) {
   const meta = META[field.name] || { label: field.name };
-  if (field.bool || field.allowed.length > 0) {
-    const raw = field.bool ? ["true", "false"] : field.allowed;
+  if (field.bool) {
+    return (
+      <div className={dirty ? "field is-dirty" : "field"}>
+        <Switch
+          label={meta.label}
+          checked={value === "true"}
+          onChange={(v) => onChange(v ? "true" : "false")}
+          size="sm"
+        />
+        {dirty && <span className="field-dirty">未保存</span>}
+      </div>
+    );
+  }
+  if (field.allowed.length > 0) {
+    const raw = field.allowed;
     const hasEmpty = raw.includes("");
     const options = raw.map((v) => ({ value: v === "" ? "__none" : v, label: OPTION[field.name]?.[v] ?? (v || "无") }));
     const shown = hasEmpty && value === "" ? "__none" : value;
