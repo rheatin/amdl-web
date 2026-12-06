@@ -47,11 +47,11 @@ const check = async (name, fn) => {
 /* ---- 单趟搜索 ---- */
 {
     const t0 = Date.now();
-    const r = await fetch(`${base}/search?q=%E5%91%A8%E6%9D%B0%E4%BC%A6`, { headers: { cookie: cookieHeader } });
+    const r = await fetch(`${base}/search/results/stream?q=%E5%91%A8%E6%9D%B0%E4%BC%A6`, { headers: { cookie: cookieHeader } });
     const ms = Date.now() - t0;
     const html = await r.text();
     
-    check("stream=1 不阻塞（<5s）", () => {
+    check("流式搜索不阻塞（<15s）", () => {
         // traits 驱动，应该几乎瞬时（目录查询 + 模板渲染）
         assert.ok(ms < 15000, `耗时 ${ms}ms，应该 <15s（旧版阻塞十几秒）`);
     });
@@ -65,6 +65,17 @@ const check = async (name, fn) => {
     check("不应问 wrapper（wrapper 不可达也不报错）", () => {
         // LITE_SERVER 指向 99999（不存在），如果搜索还问 wrapper，应会超时或报错
         assert.ok(!html.includes("错误") && !html.includes("Error"), "wrapper 不可达不应打断搜索");
+    });
+}
+
+/* ---- 页面外壳 ---- */
+{
+    const r = await fetch(`${base}/search?q=test`, { headers: { cookie: cookieHeader } });
+    const html = await r.text();
+    check("页面路由返回 React 外壳（带 boot 与构建产物）", () => {
+        assert.ok(html.includes("__BOOT__"), "应有 boot 数据");
+        assert.ok(html.includes("/app/app.js"), "应加载前端构建产物");
+        assert.ok(!html.includes('class="wall"'), "不再渲染旧 EJS 结果列表");
     });
 }
 

@@ -1,13 +1,64 @@
-export type Boot = {
-  path: "login" | "discover";
-  base: string;
-  user?: string;
-  storefront?: string;
-  regionLabel?: string;
-  firstRun?: boolean;
-  error?: string | null;
-  hrefs?: Record<string, string>;
-};
+import type { Ceilings, Field, ItemDetail, JobOptions, JobRow, Option, QueueState, Runtime, Track } from "./types";
+
+type Base = { base: string; user?: string };
+
+export type Boot = Base &
+  (
+    | { path: "login"; firstRun: boolean; error: string | null }
+    | { path: "discover"; storefront: string; regionLabel: string }
+    | {
+        path: "search";
+        q: string;
+        region: string;
+        regionName: string;
+        defaultRegionName: string;
+        regions: Option[];
+        ceilings: Ceilings;
+      }
+    | {
+        path: "jobs";
+        jobs: JobRow[];
+        selectedId: number | null;
+        queue: QueueState;
+        opts: JobOptions;
+        ceilings: Ceilings;
+        defaultRegionName: string;
+        regions: Option[];
+        concurrency: number;
+      }
+    | {
+        path: "jobConfig";
+        job: { id: number; codec: string; createdAt: number; meta: { title?: string } | null; status: string };
+        file: string;
+        text: string;
+        ceilings: Ceilings;
+      }
+    | { path: "library"; tracks: Track[]; musicDir: string }
+    | {
+        path: "item";
+        detail: ItemDetail | null;
+        error: string | null;
+        kind: string;
+        id: string;
+        region: string;
+        regionName: string;
+        ceilings: Ceilings;
+      }
+    | {
+        path: "settings";
+        fields: Field[];
+        secrets: { key: string; set: boolean }[];
+        engineFile: string;
+        engineText: string | null;
+        engineKeys: string[];
+        ceilings: Ceilings;
+        storefront: string;
+        language: string;
+        queue: QueueState;
+        runtime: Runtime;
+      }
+    | { path: "notFound"; message: string; backHref: string; backLabel: string }
+  );
 
 declare global {
   interface Window {

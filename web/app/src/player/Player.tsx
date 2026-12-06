@@ -1,0 +1,312 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { api, artUrl, fmtClock, playUrl } from "../api";
+import { GlassButton } from "../components/liquid-glass/glass-button";
+import { toast } from "../shell/Toaster";
+import type { Playable, SearchItem } from "../types";
+
+type PlayerApi = {
+  queue: Playable[];
+  current: Playable | null;
+  playing: boolean;
+  time: number;
+  duration: number;
+  volume: number;
+  radioId: string | null;
+  play: (list: Playable[], at?: number) => boolean;
+  toggle: () => void;
+  next: () => Promise<void>;
+  prev: () => void;
+  seek: (t: number) => void;
+  setVolume: (v: number) => void;
+  startRadio: (id: string, name: string) => Promise<void>;
+};
+
+const Ctx = createContext<PlayerApi | null>(null);
+
+export function usePlayer(): PlayerApi {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("usePlayer outside provider");
+  return v;
+}
+
+function PlayIcon({ playing }: { playing: boolean }) {
+  return playing ? (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+  ) : (
+    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current"><path d="M8 5.5v13a1 1 0 0 0 1.5.87l10-6.5a1 1 0 0 0 0-1.74l-10-6.5A1 1 0 0 0 8 5.5Z" /></svg>
+  );
+}
+
+export function PlayerProvider({ children }: { children: ReactNode }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [queue, setQueue] = useState<Playable[]>([]);
+  const [index, setIndex] = useState(-1);
+  const [playing, setPlaying] = useState(false);
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolumeState] = useState(0.9);
+  const [radioId, setRadioId] = useState<string | null>(null);
+  const queueRef = useRef<Playable[]>([]);
+  const indexRef = useRef(-1);
+  const radioRef = useRef<string | null>(null);
+  const pending = useRef<SearchItem[]>([]);
+  const pendingFor = useRef<string | null>(null);
+  const current = index >= 0 ? queue[index] || null : null;
+
+  useEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
+  useEffect(() => {
+    radioRef.current = radioId;
+  }, [radioId]);
+
+  const loadAt = useCallback((list: Playable[], at: number): boolean => {
+    const item = list[at];
+    if (!item) return false;
+    const audio = audioRef.current;
+    if (!audio) return false;
+    const src = item.path ? playUrl(item.path) : item.url;
+    if (!src) return false;
+    queueRef.current = list;
+    indexRef.current = at;
+    setQueue(list);
+    setIndex(at);
+    audio.src = src;
+    setTime(0);
+    setDuration(0);
+    audio.play().then(
+      () => setPlaying(true),
+      (e: Error) => {
+        if (e.name !== "NotAllowedError") toast.error("无法播放", { description: e.message });
+        setPlaying(false);
+      }
+    );
+    return true;
+  }, []);
+
+  const play = useCallback(
+    (list: Playable[], at = 0) => {
+      if (!list.length) return false;
+      if (!radioRef.current) {
+        const cur = list[at];
+        if (cur && !cur.trackId) setRadioId(null);
+      }
+      return loadAt(list, at);
+    },
+    [loadAt]
+  );
+
+  const toPlayable = useCallback(async (t: SearchItem): Promise<Playable | null> => {
+    try {
+      const j = await api.prepareRadio(t.id, t.url || "");
+      if (j.path) return { key: t.id, path: j.path, song: t.name, artist: t.artistName, album: t.albumName, trackId: t.id, artwork: t.artwork };
+    } catch {
+      /* fall back to the 30 s preview */
+    }
+    if (t.previewUrl)
+      return { key: t.id, preview: true, url: t.previewUrl, song: t.name, artist: t.artistName, album: t.albumName, trackId: t.id, artwork: t.artwork };
+    return null;
+  }, []);
+
+  const radioPrepareOne = useCallback(
+    async (id: string): Promise<Playable | null> => {
+      if (pendingFor.current !== id) {
+        pending.current = [];
+        pendingFor.current = id;
+      }
+      if (pending.current.length === 0) {
+        try {
+          const last = queueRef.current[queueRef.current.length - 1];
+          const data = await api.stationNext(id, last?.trackId);
+          const seen = new Set(queueRef.current.map((q) => q.trackId).filter(Boolean));
+          for (const t of data.tracks || []) {
+            if (t.id && !seen.has(t.id) && !pending.current.some((p) => p.id === t.id)) pending.current.push(t);
+          }
+        } catch (e) {
+          toast.error("电台取不到曲目", { description: (e as Error).message });
+          return null;
+        }
+      }
+      const t = pending.current.shift();
+      if (!t) return null;
+      return toPlayable(t);
+    },
+    [toPlayable]
+  );
+
+  const next = useCallback(async () => {
+    const q = queueRef.current;
+    const i = indexRef.current;
+    if (i + 1 < q.length) {
+      loadAt(q, i + 1);
+      return;
+    }
+    const rid = radioRef.current;
+    if (rid) {
+      const item = await radioPrepareOne(rid);
+      if (!item) {
+        toast("这个电台暂时没有更多曲目");
+        setPlaying(false);
+        return;
+      }
+      const list = [...q, item];
+      loadAt(list, list.length - 1);
+      return;
+    }
+    setPlaying(false);
+  }, [loadAt, radioPrepareOne]);
+
+  const prev = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (indexRef.current > 0 && audio.currentTime < 4) loadAt(queueRef.current, indexRef.current - 1);
+    else audio.currentTime = 0;
+  }, [loadAt]);
+
+  const startRadio = useCallback(
+    async (id: string, name: string) => {
+      pending.current = [];
+      pendingFor.current = null;
+      setRadioId(id);
+      radioRef.current = id;
+      setQueue([]);
+      setIndex(-1);
+      queueRef.current = [];
+      const item = await radioPrepareOne(id);
+      if (!item) {
+        toast.error("这个电台暂时取不到曲目", { description: name });
+        setRadioId(null);
+        return;
+      }
+      loadAt([item], 0);
+    },
+    [loadAt, radioPrepareOne]
+  );
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = volume;
+  }, [volume]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onTime = () => setTime(audio.currentTime || 0);
+    const onMeta = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    const onEnded = () => {
+      const cur = queueRef.current[indexRef.current];
+      if (!radioRef.current && cur?.preview) {
+        setPlaying(false);
+        return;
+      }
+      void next();
+    };
+    const onError = () => {
+      setPlaying(false);
+      toast.error("这首歌无法播放");
+    };
+    audio.addEventListener("timeupdate", onTime);
+    audio.addEventListener("loadedmetadata", onMeta);
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("error", onError);
+    return () => {
+      audio.removeEventListener("timeupdate", onTime);
+      audio.removeEventListener("loadedmetadata", onMeta);
+      audio.removeEventListener("play", onPlay);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("error", onError);
+    };
+  }, [next]);
+
+  const apiValue: PlayerApi = {
+    queue,
+    current,
+    playing,
+    time,
+    duration,
+    volume,
+    radioId,
+    play,
+    toggle: () => {
+      const audio = audioRef.current;
+      if (!audio || !audio.src) return;
+      if (audio.paused) void audio.play();
+      else audio.pause();
+    },
+    next,
+    prev,
+    seek: (t: number) => {
+      const audio = audioRef.current;
+      if (audio && Number.isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(audio.duration, t));
+    },
+    setVolume: (v: number) => setVolumeState(v),
+    startRadio
+  };
+
+  return (
+    <Ctx.Provider value={apiValue}>
+      {children}
+      <audio ref={audioRef} preload="metadata" />
+      <PlayerBar />
+    </Ctx.Provider>
+  );
+}
+
+export function PlayerBar() {
+  const p = usePlayer();
+  const sub = [p.current?.artist, p.current?.album].filter(Boolean).join(" · ");
+  const art = p.current?.artwork ? artUrl(p.current.artwork, 120) : "";
+  return (
+    <div className={"player " + (p.current ? "is-on" : "")} aria-hidden={!p.current}>
+      <div className="mx-auto w-full max-w-[1560px] px-4 pb-3">
+        <div className="player-card">
+          <div className="player-art">
+            {art ? <img src={art} alt="" /> : <span>♪</span>}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13px] font-medium text-[var(--fg)]">{p.current?.song || "未知曲目"}</div>
+            <div className="truncate text-[11px] text-[var(--muted)]">{sub || "—"}</div>
+          </div>
+          <div className="flex items-center gap-2">
+            <GlassButton size="sm" className="hidden h-8 w-8 justify-center rounded-full !px-0 sm:inline-flex" aria-label="上一首" onClick={p.prev}>
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current"><path d="M7 5h2v14H7zM19 5.5v13a1 1 0 0 1-1.6.8l-8-6.5a1 1 0 0 1 0-1.6l8-6.5a1 1 0 0 1 1.6.8Z" /></svg>
+            </GlassButton>
+            <GlassButton size="sm" material="tinted" className="h-9 w-9 justify-center rounded-full !px-0 bg-[#2ee6ff] text-[#04121a]" aria-label={p.playing ? "暂停" : "播放"} onClick={p.toggle}>
+              <PlayIcon playing={p.playing} />
+            </GlassButton>
+            <GlassButton size="sm" className="hidden h-8 w-8 justify-center rounded-full !px-0 sm:inline-flex" aria-label="下一首" onClick={() => void p.next()}>
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current"><path d="M15 5h2v14h-2zM5 5.5v13a1 1 0 0 0 1.6.8l8-6.5a1 1 0 0 0 0-1.6l-8-6.5a1 1 0 0 0-1.6.8Z" /></svg>
+            </GlassButton>
+          </div>
+          <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex">
+            <span className="w-10 text-right font-mono text-[11px] text-[var(--muted)]">{fmtClock(p.time)}</span>
+            <input
+              type="range"
+              className="seek"
+              min={0}
+              max={p.duration || 1}
+              step={0.5}
+              value={Math.min(p.time, p.duration || 0)}
+              onChange={(e) => p.seek(Number(e.target.value))}
+              aria-label="播放进度"
+            />
+            <span className="w-10 font-mono text-[11px] text-[var(--muted)]">{fmtClock(p.duration)}</span>
+          </div>
+          <div className="hidden w-28 items-center gap-2 lg:flex">
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2 text-[var(--muted)]" aria-hidden><path d="M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <input type="range" className="vol" min={0} max={1} step={0.01} value={p.volume} onChange={(e) => p.setVolume(Number(e.target.value))} aria-label="音量" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

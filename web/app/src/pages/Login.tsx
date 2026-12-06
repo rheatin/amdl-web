@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { api } from "../api";
 import type { Boot } from "../boot";
+
+type LoginBoot = Extract<Boot, { path: "login" }>;
 import { GlassButton } from "../components/liquid-glass/glass-button";
 
-export function Login({ boot }: { boot: Boot }) {
+export function Login({ boot }: { boot: LoginBoot }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(boot.error || "");
@@ -17,7 +19,7 @@ export function Login({ boot }: { boot: Boot }) {
     try {
       if (firstRun) await api.setup(username, password);
       else await api.login(username, password);
-      window.location.assign(boot.base + "/");
+      window.location.assign(boot.base || "/");
     } catch (e) {
       setError(e instanceof Error ? e.message : "登录失败");
       setPending(false);

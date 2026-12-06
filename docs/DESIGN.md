@@ -95,6 +95,30 @@ Decrypted                                      ← 该曲完成
 已结束的任务没有实时事件，所以 `/api/jobs` 用 `job.log` 回填一次
 （`progressFromLog`），于是"刚刷新页面进度条就空了"不存在。
 
+## 1.1 前端渲染层（2026-12）
+
+页面不再由 EJS 拼装，而是：
+
+```
+GET /… ── Express 计算这一页的数据 ──► next.ejs（只含 <div id=root> + window.__BOOT__）
+                                              │
+                                              ▼
+                                    React SPA（web/app）
+                                    ├─ 渲染 boot 数据
+                                    ├─ 交互：现有 JSON / SSE / NDJSON 接口
+                                    └─ Liquid Glass 组件（WebGL2，失败时 CSS 回退）
+```
+
+- **数据仍由服务端给**：boot 只是一个 JSON 快照，避免客户端首屏再发一轮请求；
+  任务进度、搜索结果等实时内容仍走 SSE / NDJSON。
+- **boot 必须可 JSON 序列化**：不要把 `Job.log` 整份塞进任务列表（体积会随任务数线性膨胀）。
+  列表只给 `progress` 与 `tracksCount`，检视器的完整日志由 SSE 的 `hello` 提供。
+- **每条页面路由都渲染同一个外壳**：`/`、`/search`、`/jobs`、`/library`、`/settings`、`/item`、
+  `/jobs/:id/config`。`/next/*` 是同一套页面的别名，便于灰度对照。
+- **旧 EJS 页面仍留在 `views/`**：`/search/results/stream` 的 HTML 卡片与若干静态测试还依赖
+  `partials/result-item.ejs`、`partials/task-row.ejs` 与旧客户端脚本；它们**不再被页面路由加载**。
+- **部署参数没有变成网页开关**：端口、路径、并发仍在 `.env`；网页只写 `config.yaml` 白名单字段。
+
 ## 2. 关键机制
 
 ### 2.1 按任务覆盖引擎配置

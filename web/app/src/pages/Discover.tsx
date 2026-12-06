@@ -1,137 +1,149 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, artUrl, type ChartSection, type Shelf, type ShelfItem } from "../api";
 import type { Boot } from "../boot";
 import { GlassButton } from "../components/liquid-glass/glass-button";
+import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
-import { toast } from "../components/liquid-glass/glass-toast";
+import { usePlayer } from "../player/Player";
 
-const CHART_LABEL: Record<string, string> = {
-  song: "歌曲",
-  album: "专辑",
-  playlist: "播放列表",
-  "music-video": "MV"
-};
+type DiscoverBoot = Extract<Boot, { path: "discover" }>;
+const CHART_LABEL: Record<string, string> = { song: "歌曲", album: "专辑", playlist: "播放列表", "music-video": "MV" };
 
-export function Discover({ boot }: { boot: Boot }) {
+export function Discover({ boot }: { boot: DiscoverBoot }) {
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [sections, setSections] = useState<ChartSection[]>([]);
-  const [playingId, setPlayingId] = useState<string | null>(null);
-  const audio = useRef<HTMLAudioElement | null>(null);
+  const [note, setNote] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const player = usePlayer();
 
   useEffect(() => {
     let alive = true;
     Promise.allSettled([api.discover(), api.charts()]).then(([d, c]) => {
       if (!alive) return;
-      if (d.status === "fulfilled") setShelves(d.value.shelves || []);
-      else toast.error("获取推荐失败", { description: String(d.reason) });
-      if (c.status === "fulfilled") setSections(c.value.sections || []);
+      if (d.status === "fulfilled") {
+        setShelves(d.value.shelves || []);
+        if (d.value.reason) setNote(d.value.reason);
+      } else toast.error("获取推荐失败", { description: String(d.reason) });
+      if (c.status === "fulfilled") {
+        setSections(c.value.sections || []);
+        if (c.value.note) setNote(c.value.note);
+      } else toast.error("获取榜单失败", { description: String(c.reason) });
+      setLoaded(true);
     });
     return () => {
       alive = false;
     };
   }, []);
 
-  function togglePlay(item: ShelfItem) {
-    if (!item.previewUrl) return;
-    if (!audio.current) audio.current = new Audio();
-    if (playingId === item.id) {
-      audio.current.pause();
-      setPlayingId(null);
-      return;
-    }
-    audio.current.src = item.previewUrl;
-    audio.current.onended = () => setPlayingId(null);
-    void audio.current.play();
-    setPlayingId(item.id);
-  }
-
   return (
     <div className="shell">
-      <Nav base={boot.base} user={boot.user || ""} current="discover" hrefs={boot.hrefs || {}} />
+      <Nav base={boot.base} user={boot.user || ""} current="discover" />
       <main className="page">
-        <section className="mb-10 flex items-center justify-between gap-4">
-          <h1 className="text-[34px] font-semibold tracking-[-0.03em]">发现</h1>
-          <GlassButton size="md" onClick={() => window.location.assign(boot.hrefs?.search || "/search")}>
-            搜索
-          </GlassButton>
+        <section className="mb-10 flex items-end justify-between gap-4">
+          <div>
+            <h1 className="text-[34px] font-semibold tracking-[-0.03em]">发现</h1>
+            <p className="mt-1 text-[13px] text-[var(--muted)]">每日更新 · {boot.regionLabel}</p>
+          </div>
+          <GlassButton size="md" material="tinted" className="bg-sky-500 px-6 text-white" onClick={() => window.location.assign(`${boot.base}/search`)}>搜索</GlassButton>
         </section>
 
-        <section className="mb-12">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-semibold tracking-tight">为你推荐</h2>
-            <span className="text-[12px] text-[var(--dim)]">每日更新</span>
-          </div>
-          {shelves.length === 0 ? (
-            <p className="text-[13px] text-[var(--muted)]">正在读取推荐…</p>
-          ) : (
+        {shelves.length > 0 && (
+          <section className="mb-12">
+            <h2 className="mb-4 text-xl font-semibold tracking-tight">为你推荐</h2>
             <div className="flex flex-col gap-8">
               {shelves.map((shelf) => (
                 <div key={shelf.title}>
-                  <h3 className="mb-3 text-[15px] font-medium text-[var(--muted)]">{shelf.title}</h3>
-                  <div className="-mx-2 flex gap-4 overflow-x-auto px-2 pb-2 [scrollbar-width:thin]">
-                    {shelf.items.map((it) => (
-                      <Card key={it.id} item={it} playing={playingId === it.id} onPlay={() => togglePlay(it)} />
-                    ))}
+                  <h3 className="mb-3 text-[14px] font-medium text-[var(--muted)]">{shelf.title}</h3>
+                  <div className="shelf">
+                    {shelf.items.map((it) => <Card key={it.id} item={it} base={boot.base} />)}
                   </div>
                 </div>
               ))}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         <section>
-          <h2 className="mb-4 text-xl font-semibold tracking-tight">热门榜单</h2>
-          {sections.length === 0 ? (
-            <p className="text-[13px] text-[var(--muted)]">正在读取榜单…</p>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-xl font-semibold tracking-tight">热门榜单</h2>
+            {note && <span className="text-[12px] text-[var(--dim)]">{note}</span>}
+          </div>
+          {!loaded ? (
+            <p className="text-[13px] text-[var(--muted)]">正在读取…</p>
+          ) : sections.length === 0 ? (
+            <p className="text-[13px] text-[var(--muted)]">榜单暂时取不到。</p>
           ) : (
             <div className="flex flex-col gap-8">
               {sections.map((sec) => (
                 <div key={sec.type}>
-                  <h3 className="mb-3 text-[15px] font-medium text-[var(--muted)]">
-                    {CHART_LABEL[sec.type] || sec.type} · {sec.chartName}
-                  </h3>
-                  <div className="-mx-2 flex gap-4 overflow-x-auto px-2 pb-2 [scrollbar-width:thin]">
-                    {sec.items.map((it) => (
-                      <Card key={it.id} item={it} playing={playingId === it.id} onPlay={() => togglePlay(it)} />
-                    ))}
+                  <h3 className="mb-3 text-[14px] font-medium text-[var(--muted)]">{CHART_LABEL[sec.type] || sec.type} · {sec.chartName}</h3>
+                  <div className="shelf">
+                    {sec.items.map((it) => <Card key={it.id} item={it} base={boot.base} />)}
                   </div>
                 </div>
               ))}
             </div>
           )}
         </section>
+        <Toaster />
       </main>
-      <Toaster />
     </div>
   );
 }
 
-function Card({ item, playing, onPlay }: { item: ShelfItem; playing: boolean; onPlay: () => void }) {
-  const art = artUrl(item.artwork);
+const ITEM_KINDS = new Set(["album", "playlist", "song", "music-video", "artist"]);
+
+function Card({ item, base }: { item: ShelfItem; base: string }) {
+  const player = usePlayer();
+  const art = artUrl(item.artwork, 400);
+  const isStation = !ITEM_KINDS.has(item.type || "");
+  const playing = isStation ? player.radioId === item.id && player.playing : player.current?.key === item.id && player.playing;
+
+  function open() {
+    if (isStation) {
+      if (item.url) window.open(item.url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (!item.url) return;
+    const kind = item.type || "song";
+    window.location.assign(`${base}/item?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(item.id)}`);
+  }
+
+  function togglePreview(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (isStation) {
+      if (playing) player.toggle();
+      else void player.startRadio(item.id, item.name);
+      return;
+    }
+    if (!item.previewUrl) return;
+    if (playing) {
+      player.toggle();
+      return;
+    }
+    player.play([{ key: item.id, preview: true, url: item.previewUrl, song: item.name, artist: item.artistName, artwork: artUrl(item.artwork, 160) }], 0);
+  }
+
   return (
-    <article className="group w-[170px] flex-none">
-      <div className="relative aspect-square overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.03]">
-        {art ? (
-          <img src={art} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : (
-          <span className="grid h-full w-full place-items-center text-2xl text-[var(--dim)]">♪</span>
-        )}
-        {item.previewUrl && (
-          <div className="absolute right-2 top-2 opacity-0 transition group-hover:opacity-100">
+    <article className="shelf-card group">
+      <div className="shelf-art" onClick={open} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && open()}>
+        {art ? <img src={art} alt={`${item.name} 封面`} loading="lazy" /> : <span className="grid h-full place-items-center text-2xl text-[var(--dim)]">♪</span>}
+        {(item.previewUrl || isStation) && (
+          <div className="shelf-play absolute right-2 top-2 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
             <GlassButton
               size="sm"
               className="h-8 w-8 justify-center rounded-full !px-0"
-              aria-label={playing ? "暂停试听" : "试听 30 秒"}
-              onClick={onPlay}
+              aria-label={isStation ? (playing ? "暂停电台" : "连续播放这个电台") : playing ? "暂停试听" : "试听 30 秒"}
+              onClick={togglePreview}
             >
-              {playing ? "Ⅱ" : "▶"}
+              {playing ? "⏸" : "▶"}
             </GlassButton>
           </div>
         )}
       </div>
-      <div className="mt-2 truncate text-[13px] font-semibold">{item.name}</div>
-      <div className="truncate text-[12px] text-[var(--muted)]">{item.artistName}</div>
+      <div className="shelf-title" title={item.name}>{item.name}</div>
+      <div className="shelf-sub" title={item.artistName}>{item.artistName || "—"}</div>
     </article>
   );
 }

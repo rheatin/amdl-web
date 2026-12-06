@@ -43,7 +43,7 @@ COPY web/src ./src
 COPY web/app/package.json web/app/package-lock.json* ./app/
 RUN cd app && (npm ci --no-audit --no-fund || npm install --no-audit --no-fund)
 COPY web/app ./app
-RUN npm run build && cd app && npm run build
+RUN npm run build && cd app && npm run typecheck && npm run build
 RUN npm prune --omit=dev
 
 # --------------------------------------------------------------------- runtime

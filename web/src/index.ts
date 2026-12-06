@@ -175,15 +175,32 @@ app.use((_req: Request, res: Response, next) => {
 // 漏掉一个文件名就等于「改了它但版本号不变」——search.js 就正好踩过这个坑。
 // 文件名也参与哈希，这样增删文件同样会推动版本号。
 app.locals.assetVersion = ((): string => {
+    /*
+     * 递归哈希：前端构建产物在 public/app 下（含 chunks/），只算顶层文件会让
+     * app.js 改了、版本号却不变 —— 浏览器继续用旧包。相对路径也参与哈希，
+     * 这样新增/删除 chunk 同样会推动版本号。
+     */
     try {
-        const dir = path.join(here, "..", "public");
+        const root = path.join(here, "..", "public");
         const h = crypto.createHash("sha1");
-        for (const f of fs.readdirSync(dir).sort()) {
-            const abs = path.join(dir, f);
-            if (!fs.statSync(abs).isFile()) continue;
-            h.update(f);
-            h.update(fs.readFileSync(abs));
-        }
+        const walk = (dir: string, rel: string): void => {
+            for (const name of fs.readdirSync(dir).sort()) {
+                const abs = path.join(dir, name);
+                const key = rel ? `${rel}/${name}` : name;
+                try {
+                    const st = fs.statSync(abs);
+                    if (st.isDirectory()) {
+                        walk(abs, key);
+                    } else if (st.isFile()) {
+                        h.update(key);
+                        h.update(fs.readFileSync(abs));
+                    }
+                } catch {
+                    /* 不可读的文件跳过：版本号少一项，总比整个页面起不来强 */
+                }
+            }
+        };
+        walk(root, "");
         return h.digest("hex").slice(0, 8);
     } catch {
         return "dev";
@@ -352,7 +369,7 @@ function renderPartial(res: Response, name: string, locals: Record<string, unkno
  *
  * 客户端断开（按 Esc、关标签）时写会抛错，这里一律当成"提前收工"。
  */
-async function streamSearchResults(req: Request, res: Response, q: string, region: string): Promise<void> {
+async function streamSearchResults(req: Request, res: Response, q: string, region: string, mode: "html" | "json" = "html"): Promise<void> {
     res.writeHead(200, {
         "content-type": "application/x-ndjson; charset=utf-8",
         "cache-control": "no-store, no-transform",
@@ -427,21 +444,29 @@ async function streamSearchResults(req: Request, res: Response, q: string, regio
         for (const r of items) {
             if (!alive) return;
             let html = "";
-            try {
-                html = await renderPartial(res, "partials/result-item", {
-                    r: { ...r, formats: decorateFormats([r])[0].formats },
-                    region,
-                    formatsFill: false,
-                    ceilings
-                });
-            } catch {
-                html = "";
+            if (mode === "html") {
+                try {
+                    html = await renderPartial(res, "partials/result-item", {
+                        r: { ...r, formats: decorateFormats([r])[0].formats },
+                        region,
+                        formatsFill: false,
+                        ceilings
+                    });
+                } catch {
+                    html = "";
+                }
             }
             if (!alive) return;
+            if (mode === "json") {
+                const decorated = decorateFormats([r])[0];
+                write({ type: "item", item: { ...r, formats: decorated.formats } });
+                continue;
+            }
             if (html) write({ t: "card", id: String(r.id), html });
         }
 
-        write({ t: "done" });
+        if (mode === "json") write({ type: "done" });
+        else write({ t: "done" });
     } finally {
         clearInterval(beat);
         req.off("close", onClose);
@@ -460,16 +485,50 @@ app.get("/search/results/stream", requireAuth, async (req: Request, res: Respons
     await streamSearchResults(req, res, q, region);
 });
 
+/** 同一份流式搜索，JSON 版本（React 前端用；不渲染 EJS 卡片）。 */
+app.get("/api/search/stream", requireAuth, async (req: Request, res: Response) => {
+    const q = String(req.query["q"] ?? "").trim();
+    const region = normalizeRegion(req.query["region"]) ?? "";
+    if (!q) {
+        res.status(400).json({ error: "missing q" });
+        return;
+    }
+    await streamSearchResults(req, res, q, region, "json");
+});
+
 /* ------------------------------------------------------------------ pages */
 
 /*
- * React 前端迁移预览（/next）。
- *
- * 旧页面仍在原路径运行；这里只为已经迁移的页面提供外壳与 boot 数据，
- * 用于在不破坏现有界面的前提下验证组件与数据接线。全部页面迁完后，
- * 这些路由会接管原路径。
+ * 页面全部由 React 前端渲染（web/app），这里只负责把「这一页需要的数据」
+ * 以 boot 的形式注入 HTML 外壳。旧 EJS 页面仍保留在 views/ 里作为
+ * 无 JS 的降级参考与单测夹具，但**不再被页面路由使用**。
  */
 const NEXT_BASE = "/next";
+const NEXT_REGIONS = [
+    { value: "", label: "默认" },
+    { value: "jp", label: "日本 jp" },
+    { value: "us", label: "美国 us" },
+    { value: "gb", label: "英国 gb" },
+    { value: "kr", label: "韩国 kr" },
+    { value: "hk", label: "香港 hk" },
+    { value: "tw", label: "台湾 tw" },
+    { value: "sg", label: "新加坡 sg" },
+    { value: "de", label: "德国 de" },
+    { value: "fr", label: "法国 fr" },
+    { value: "ca", label: "加拿大 ca" },
+    { value: "au", label: "澳大利亚 au" }
+];
+
+type Boot = Record<string, unknown> & { path: string; base: string };
+
+function renderNext(res: Response, boot: Boot, status = 200): void {
+    if (status !== 200) res.status(status);
+    res.render("next", { boot });
+}
+
+function username(res: Response): string {
+    return (res.locals.user as { username: string }).username;
+}
 
 function requireNextAuth(req: Request, res: Response, next: NextFunction): void {
     if (!res.locals.user) {
@@ -479,56 +538,188 @@ function requireNextAuth(req: Request, res: Response, next: NextFunction): void 
     next();
 }
 
-app.get(NEXT_BASE + "/login", (req: Request, res: Response) => {
-    if (res.locals.user) {
-        res.redirect(NEXT_BASE);
-        return;
-    }
-    res.render("next", {
-        boot: {
-            path: "login",
-            base: NEXT_BASE,
-            firstRun: store.users().length === 0,
-            error: typeof req.query["error"] === "string" ? req.query["error"] : null
-        }
-    });
-});
+function bootLogin(base: string, req: Request): Boot {
+    return {
+        path: "login",
+        base,
+        firstRun: store.users().length === 0,
+        error: typeof req.query["error"] === "string" ? req.query["error"] : null
+    };
+}
 
-app.get(NEXT_BASE, requireNextAuth, (_req: Request, res: Response) => {
-    res.render("next", {
-        boot: {
-            path: "discover",
-            base: NEXT_BASE,
-            user: (res.locals.user as { username: string }).username,
-            storefront: storefront(),
-            regionLabel: regionLabel(storefront()),
-            hrefs: {
-                discover: NEXT_BASE,
-                jobs: "/jobs",
-                library: "/library",
-                settings: "/settings",
-                search: "/search"
-            }
+function bootDiscover(base: string, res: Response): Boot {
+    return {
+        path: "discover",
+        base,
+        user: username(res),
+        storefront: storefront(),
+        regionLabel: regionLabel(storefront())
+    };
+}
+
+function bootSearch(base: string, res: Response, req: Request): Boot {
+    const q = String(req.query["q"] ?? "").trim();
+    const region = normalizeRegion(req.query["region"]) ?? "";
+    return {
+        path: "search",
+        base,
+        user: username(res),
+        q,
+        region,
+        regionName: regionLabel(region || storefront()),
+        defaultRegionName: regionLabel(storefront()),
+        regions: NEXT_REGIONS,
+        ceilings: qualityCeilingsFromConfig()
+    };
+}
+
+function bootJobs(base: string, res: Response, req: Request): Boot {
+    const jobs = store.jobs().slice().reverse().map((j) => ({
+        id: j.id,
+        url: j.url,
+        codec: j.codec,
+        status: j.status,
+        createdAt: j.createdAt,
+        startedAt: j.startedAt ?? null,
+        finishedAt: j.finishedAt ?? null,
+        error: j.error ?? null,
+        summary: j.summary ?? null,
+        meta: j.meta ?? null,
+        region: j.region ?? null,
+        options: j.options ?? {},
+        tracksCount: j.tracks.length,
+        progress: progressFromLog(j.log)
+    }));
+    const selId = Number(req.query["job"]);
+    const selectedId = (Number.isFinite(selId) && jobs.some((j) => j.id === selId) ? selId : jobs[0]?.id) ?? null;
+    return {
+        path: "jobs",
+        base,
+        user: username(res),
+        jobs,
+        selectedId,
+        queue: queueDepth(),
+        opts: lyricOptionsFromConfig(),
+        ceilings: qualityCeilingsFromConfig(),
+        defaultRegionName: regionLabel(storefront()),
+        regions: NEXT_REGIONS,
+        concurrency: config.concurrency
+    };
+}
+
+function bootLibrary(base: string, res: Response): Boot {
+    return {
+        path: "library",
+        base,
+        user: username(res),
+        tracks: store.allTracks().map((t) => ({
+            path: t.path,
+            artist: t.artist,
+            album: t.album,
+            song: t.song,
+            size: t.size ?? null,
+            durationMs: t.durationMs ?? null,
+            artwork: t.artwork ?? "",
+            jobId: t.jobId,
+            at: t.at
+        })),
+        musicDir: config.musicDir
+    };
+}
+
+function bootSettings(base: string, res: Response): Boot {
+    const engine = tryLoadEngineConfig();
+    return {
+        path: "settings",
+        base,
+        user: username(res),
+        fields: editableFields(),
+        secrets: SECRET_KEYS.map((k) => ({ key: k, set: Boolean((engine?.values[k] ?? "").trim()) })),
+        engineFile: engine?.file ?? engineConfigPath(),
+        engineText: engine ? maskConfigText(engine.text) : null,
+        engineKeys: engine?.keys ?? [],
+        ceilings: qualityCeilingsFromConfig(),
+        storefront: storefront(),
+        language: language(),
+        queue: queueDepth(),
+        runtime: {
+            port: config.port,
+            dataDir: config.dataDir,
+            musicDir: config.musicDir,
+            engineDir: config.engineDir,
+            engineBin: config.engineBin,
+            liteServer: config.liteServer,
+            wrapperDataDir: config.wrapperDataDir,
+            concurrency: config.concurrency,
+            jobTimeoutSec: config.jobTimeoutSec,
+            logLines: config.logLines,
+            fileMode: config.fileMode === null ? "keep" : config.fileMode.toString(8),
+            sessionDays: config.sessionDays,
+            trustProxy: config.trustProxy,
+            proxy: config.httpsProxy || config.httpProxy || "",
+            tz: process.env["TZ"] ?? "",
+            puid: config.puid,
+            pgid: config.pgid
         }
-    });
-});
+    };
+}
+
+function bootJobConfig(base: string, res: Response, id: number): Boot | null {
+    const job = store.job(id);
+    if (!job) return null;
+    const file = path.join(jobConfigDir(id), "config.yaml");
+    let text = "";
+    try {
+        text = maskConfigText(fs.readFileSync(file, "utf8"));
+    } catch {
+        text = "# 这份配置还没有生成（任务尚未启动，或任务记录已被清理）。";
+    }
+    return {
+        path: "jobConfig",
+        base,
+        user: username(res),
+        job: { id: job.id, codec: job.codec, createdAt: job.createdAt, meta: job.meta ?? null, status: job.status },
+        file,
+        text,
+        ceilings: qualityCeilingsFromConfig()
+    };
+}
+
+async function bootItem(base: string, res: Response, kind: string, id: string, region: string): Promise<Boot> {
+    let detail: ItemDetail | null = null;
+    let error: string | null = null;
+    try {
+        detail = await itemDetail(kind, id, region || undefined);
+    } catch (err) {
+        error = err instanceof Error ? err.message : String(err);
+    }
+    return {
+        path: "item",
+        base,
+        user: username(res),
+        detail,
+        error,
+        kind,
+        id,
+        region,
+        regionName: regionLabel(region || storefront()),
+        ceilings: qualityCeilingsFromConfig()
+    };
+}
+
+/* ---------------------------------------------------------- clean routes */
 
 app.get("/login", (req: Request, res: Response) => {
     if (res.locals.user) {
         res.redirect("/");
         return;
     }
-    res.render("login", {
-        mainClass: "centered",
-        firstRun: store.users().length === 0,
-        error: typeof req.query["error"] === "string" ? req.query["error"] : null
-    });
+    renderNext(res, bootLogin("", req));
 });
 
 app.post("/login", (req: Request, res: Response) => {
-    const username = String(req.body?.username ?? "").trim();
+    const user = store.userByName(String(req.body?.username ?? "").trim());
     const password = String(req.body?.password ?? "");
-    const user = store.userByName(username);
     if (!user || !verifyPassword(user, password)) {
         res.redirect("/login?error=invalid+credentials");
         return;
@@ -537,189 +728,95 @@ app.post("/login", (req: Request, res: Response) => {
     res.redirect("/");
 });
 
-app.post("/logout", (req: Request, res: Response) => {
+app.post("/logout", (_req: Request, res: Response) => {
     clearSession(res);
     res.redirect("/login");
 });
 
-/*
- * 任务页（/jobs）—— 单屏完成「输入 → 排队 → 看进度 → 看详情」。
- *
- * 不再是默认首页：首页现在是发现页（榜单 + 个性化推荐），见 app.get("/")。
- *
- * 每条任务都带上 progress：运行中的会由 SSE 实时推进，
- * 已结束的用 job.log 回填（见 progressFromLog），所以首次加载也有进度条。
- *
- * 队列默认**全部展开且不限条数**：这是一台自托管的下载机，
- * 任务总数在两位数量级；真正的筛选交给前端的页签（客户端过滤，见 app.js），
- * 服务端不截断 —— 否则"我明明有 102 个任务，列表里只有 8 个"会很困惑。
- */
-app.get("/jobs", requireAuth, (req: Request, res: Response) => {
-    const jobs = store.jobs().slice().reverse().map((j) => ({ ...j, progress: progressFromLog(j.log) }));
-    const activeCount = jobs.filter((j) => j.status === "queued" || j.status === "running").length;
-    const finishedCount = jobs.length - activeCount;
-    const selId = Number(req.query["job"]);
-    const selected = (Number.isFinite(selId) ? store.job(selId) : undefined) ?? jobs[0] ?? null;
-    res.render("workbench", {
-        jobs,
-        selected,
-        activeCount,
-        finishedCount,
-        defaultRegionName: regionLabel(storefront()),
-        statusText: { queued: "等待", running: "进行中", done: "完成", partial: "部分完成", failed: "失败", cancelled: "已取消" },
-        ceilings: qualityCeilingsFromConfig(),
-        opts: lyricOptionsFromConfig(),
-        config
-    });
-});
-
-/**
- * 搜索页：**按商店搜索**（与概览页共用同一个地区选择器）。
- *
- * 为什么搜索也需要选商店：Apple 的目录分商店，同一首歌在不同商店的元数据写法不同
- * （`Hanabira` / `はなびら`）。只搜默认商店，就永远搜不到日文原名那一条记录 ——
- * 而这正是「想要日文名」时最该先做的事。搜索结果里的链接自带该商店的地区段，
- * 所以点下载时服务端只会判定「与链接一致」，不会多一次改写或探测。
- */
-app.get("/search", requireAuth, async (req: Request, res: Response) => {
-    const q = String(req.query["q"] ?? "").trim();
-    const region = normalizeRegion(req.query["region"]) ?? "";
-    let results: Awaited<ReturnType<typeof searchCatalog>> = [];
-    let error: string | null = null;
-    if (q) {
-        try {
-            // music-videos 一起搜：目录把它当独立类型，不显式请求就不会出现在结果里。
-            // 排序仍由 searchCatalog 保证（song → album → artist → music-video）。
-            results = await searchCatalog(q, SEARCH_TYPES, 12, region || undefined);
-        } catch (err) {
-            error = err instanceof Error ? err.message : String(err);
-        }
-    }
-
-    // 每条结果挂上音质明细（位深/采样率/Hi-Res/Atmos）。
-    // 这是本页唯一会"变慢"的地方：并发限 3、专辑只探前 2 首、songFormats 自带 10 分钟缓存。
-    // 首次搜索大约多等几秒，之后同一曲目基本不再打 wrapper。
-    //
-    // `stream=1` 表示"客户端会自己去 /search/results/stream 取"（见 public/search.js），
-    // 这条路径必须立刻返回：否则用户还是要等这十几秒才看得到页面，等于白做流式。
-    // 代价是这一次渲染没有结果 —— 客户端在首帧之后马上把流接上，观感上就是"先出页面，再出结果"。
-    // 没有 JS 的客户端不带这个参数，走的仍是原来那套完整服务端渲染。
-    const streaming = req.query["stream"] === "1";
-    /*
-     * 首屏：无论是否流式，都从 traits 出芯片。
-     * 流式只是把后续逐条推送出来，不是"首屏空"——那样非流式首屏就会说"音质未取到"。
-     */
-    const withQuality = decorateSearchResults(results);
-
-    res.render("search", {
-        q,
-        results: withQuality,
-        error,
-        region,
-        // 两个都是**字符串**（视图直接显示，不要再当函数调）：
-        // regionName = 本次实际搜索的商店，defaultRegionName = 配置里的默认商店
-        regionName: regionLabel(region || storefront()),
-        defaultRegionName: regionLabel(storefront()),
-        ceilings: qualityCeilingsFromConfig(),
-        config
-    });
-});
-
-/**
- * 发现页（首页）—— 榜单为主，搜索收在按钮后面。
- *
- * 为什么不在这里渲染队列：队列是"我正在做什么"，榜单是"有什么可听"。
- * 两者放同一屏时，队列一长就把榜单挤到折叠线以下 —— 而没有任务时
- * 首屏又是空的一大片。拆成两个页签之后各自都能占满屏。
- */
 app.get("/", requireAuth, (_req: Request, res: Response) => {
-    res.render("discover", {
-        defaultRegionLabel: regionLabel(storefront()),
-        config
-    });
+    renderNext(res, bootDiscover("", res));
 });
 
-/**
- * 详情页：一条记录 + 它的曲目列表。
- *
- * 用查询参数而不是路径段（`/item?kind=album&id=…`）：kind 与 id 都是
- * 外部输入，路径段要做更细的转义与冲突处理（id 可能含 `pl.` 前缀），
- * 而这条路由不承担 SEO 职责 —— 这是个需要登录的自托管工具。
- *
- * region 只影响**元数据取数**的商店（封面、曲名写法），与下载权限无关。
- */
+app.get("/search", requireAuth, (req: Request, res: Response) => {
+    renderNext(res, bootSearch("", res, req));
+});
+
+app.get("/jobs", requireAuth, (req: Request, res: Response) => {
+    renderNext(res, bootJobs("", res, req));
+});
+
+app.get("/library", requireAuth, (_req: Request, res: Response) => {
+    renderNext(res, bootLibrary("", res));
+});
+
+app.get("/settings", requireAuth, (_req: Request, res: Response) => {
+    renderNext(res, bootSettings("", res));
+});
+
 app.get("/item", requireAuth, async (req: Request, res: Response) => {
     const kind = String(req.query["kind"] ?? "album").trim();
     const id = String(req.query["id"] ?? "").trim();
     const region = normalizeRegion(req.query["region"]) ?? "";
-
     if (!id) {
         res.redirect("/");
         return;
     }
-    let detail: ItemDetail | null = null;
-    let error: string | null = null;
-    try {
-        detail = await itemDetail(kind, id, region || undefined);
-    } catch (err) {
-        error = err instanceof Error ? err.message : String(err);
-    }
-
-    res.render("item", {
-        detail,
-        error,
-        kind,
-        id,
-        region,
-        regionName: regionLabel(region || storefront()),
-        ceilings: qualityCeilingsFromConfig(),
-        statusText: { queued: "等待", running: "进行中", done: "完成", partial: "部分完成", failed: "失败", cancelled: "已取消" },
-        config
-    });
-});
-
-app.get("/library", requireAuth, (_req: Request, res: Response) => {
-    res.render("library", { tracks: store.allTracks(), musicDir: config.musicDir, config });
+    renderNext(res, await bootItem("", res, kind, id, region));
 });
 
 /**
- * 「设置」页：可编辑的引擎配置 + 只读的运行信息。
- *
- * ## 改过的设计决定（2026-10-20）
- *
- * 此前这里**刻意只读**，理由是"避免两份真相"。那个担心是对的，但结论下错了：
- *
- *   · 真正的风险不是"网页能写"，而是**同时有两处能写同一件事**。这里写的就是
- *     `config.yaml` 本身 —— 文件的 bind mount 让容器内外是同一个文件，不存在第二份。
- *     写回也是原地改（保 inode），所以改完**立即生效**，不需要重启。
- *   · 只读的代价更实际：手机上看完某个设置想改，得开 SSH 上 NAS 改文件。
- *
- * 保留的护栏：
- *   · 白名单（engineconf.EDITABLE_KEYS）：凭据、落盘路径、代理一律不可写；
- *   · 每项取值校验，换行直接拒绝（否则会破坏 YAML 单行结构）；
- *   · 写前自动备份 `config.yaml.bak`；
- *   · 页面底部仍然显示打码后的全文，用户随时能核对文件真实内容。
- *
- * 部署类参数（端口、并发、路径）仍然只在 `.env` —— 那些改了必须重建容器，
- * 网页上给个假开关只会误导。
+ * 批量清空已结束的任务（done/partial/failed/cancelled）。
+ * 只动任务记录：音乐库里的文件一个都不碰。
  */
-app.get("/settings", requireAuth, (_req: Request, res: Response) => {
-    const engine = tryLoadEngineConfig();
-    res.render("settings", {
-        config,
-        queue: queueDepth(),
-        storefront: storefront(),
-        ceilings: qualityCeilingsFromConfig(),
-        language: language(),
-        fields: editableFields(),
-        engineFile: engine?.file ?? engineConfigPath(),
-        engineText: engine ? maskConfigText(engine.text) : null,
-        engineKeys: engine?.keys ?? [],
-        secrets: SECRET_KEYS.map((k) => ({
-            key: k,
-            set: Boolean((engine?.values[k] ?? "").trim())
-        }))
-    });
+
+app.get("/jobs/:id/config", requireAuth, (req: Request, res: Response) => {
+    const boot = bootJobConfig("", res, Number(req.params.id));
+    if (!boot) {
+        renderNext(res, { path: "notFound", base: "", user: username(res), message: "没有这个任务。它可能已经被清理，或者这个 id 属于另一台机器。", backHref: "/jobs", backLabel: "回到任务" }, 404);
+        return;
+    }
+    renderNext(res, boot);
+});
+
+/* --------------------------------------------------- /next (same pages) */
+
+app.get(NEXT_BASE + "/login", (req: Request, res: Response) => {
+    if (res.locals.user) { res.redirect(NEXT_BASE); return; }
+    renderNext(res, bootLogin(NEXT_BASE, req));
+});
+
+app.get(NEXT_BASE, requireNextAuth, (_req: Request, res: Response) => {
+    renderNext(res, bootDiscover(NEXT_BASE, res));
+});
+
+app.get(NEXT_BASE + "/search", requireNextAuth, (req: Request, res: Response) => {
+    renderNext(res, bootSearch(NEXT_BASE, res, req));
+});
+
+app.get(NEXT_BASE + "/jobs", requireNextAuth, (req: Request, res: Response) => {
+    renderNext(res, bootJobs(NEXT_BASE, res, req));
+});
+
+app.get(NEXT_BASE + "/jobs/:id/config", requireNextAuth, (req: Request, res: Response) => {
+    const boot = bootJobConfig(NEXT_BASE, res, Number(req.params.id));
+    if (!boot) { renderNext(res, { path: "notFound", base: NEXT_BASE, message: "没有这个任务。", backHref: NEXT_BASE + "/jobs", backLabel: "回到任务" }, 404); return; }
+    renderNext(res, boot);
+});
+
+app.get(NEXT_BASE + "/library", requireNextAuth, (_req: Request, res: Response) => {
+    renderNext(res, bootLibrary(NEXT_BASE, res));
+});
+
+app.get(NEXT_BASE + "/item", requireNextAuth, async (req: Request, res: Response) => {
+    const kind = String(req.query["kind"] ?? "album").trim();
+    const id = String(req.query["id"] ?? "").trim();
+    const region = normalizeRegion(req.query["region"]) ?? "";
+    if (!id) { res.redirect(NEXT_BASE); return; }
+    renderNext(res, await bootItem(NEXT_BASE, res, kind, id, region));
+});
+
+app.get(NEXT_BASE + "/settings", requireNextAuth, (_req: Request, res: Response) => {
+    renderNext(res, bootSettings(NEXT_BASE, res));
 });
 
 /* -------------------------------------------------------------------- api */
@@ -1439,29 +1536,6 @@ app.delete("/api/jobs/:id", requireAuth, (req: Request, res: Response) => {
  * 只读，且只读这一个固定文件名：路径由 jobConfigDir 拼出，不接受任何用户输入。
  * 凭据照常打码（引擎配置里有 Apple 媒体 token）。
  */
-app.get("/jobs/:id/config", requireAuth, (req: Request, res: Response) => {
-    const id = Number(req.params.id);
-    const job = store.job(id);
-    if (!job) {
-        res.status(404).render("not-found", {
-            mainClass: "centered",
-            message: "没有这个任务。它可能已经被清理，或者这个 id 属于另一台机器。",
-            backHref: "/jobs",
-            backLabel: "回到任务"
-        });
-        return;
-    }
-    const file = path.join(jobConfigDir(id), "config.yaml");
-    let text = "";
-    try {
-        text = maskConfigText(fs.readFileSync(file, "utf8"));
-    } catch {
-        // 任务刚建完还没起进程、或记录已被清理：明确说"还没有"，不要假装配置是空的。
-        text = "# 这份配置还没有生成（任务尚未启动，或任务记录已被清理）。";
-    }
-    res.render("job-config", { job, file, text, ceilings: qualityCeilingsFromConfig(), config });
-});
-
 /**
  * 批量清空已结束的任务（done/partial/failed/cancelled）。
  * 只动任务记录：音乐库里的文件一个都不碰。
@@ -1528,12 +1602,8 @@ app.use((req: Request, res: Response) => {
         res.status(404).json({ error: "not found" });
         return;
     }
-    res.status(404).render("not-found", {
-        mainClass: "centered",
-        message: "这个地址不存在，或者它指向的内容已经被删除了。",
-        backHref: "/",
-        backLabel: "回到发现"
-    });
+    const inNext = req.path.startsWith(NEXT_BASE);
+    renderNext(res, { path: "notFound", base: inNext ? NEXT_BASE : "", user: res.locals.user ? username(res) : undefined, message: "这个地址不存在，或者它指向的内容已经被删除了。", backHref: inNext ? NEXT_BASE : "/", backLabel: "回到发现" }, 404);
 });
 
 /* ---------------------------------------------------------------- startup */

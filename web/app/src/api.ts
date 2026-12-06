@@ -1,3 +1,5 @@
+import type { Ceilings, Field, Job, JobRow, QueueState, SearchItem } from "./types";
+
 export type ShelfItem = {
   id: string;
   type: string;
@@ -9,12 +11,7 @@ export type ShelfItem = {
 };
 
 export type Shelf = { title: string; items: ShelfItem[]; nextUpdate?: string };
-
-export type ChartSection = {
-  type: string;
-  chartName: string;
-  items: ShelfItem[];
-};
+export type ChartSection = { type: string; chartName: string; items: ShelfItem[] };
 
 const ART_SIZE = 400;
 
@@ -28,28 +25,100 @@ export function artUrl(tpl: string | undefined, size = ART_SIZE): string {
     .replace(/(\d+x\d+)(?=\?|$)/, "$1bb.jpg");
 }
 
-async function getJson<T>(url: string): Promise<T> {
+export function coverUrl(path: string | undefined, size = 400): string {
+  if (!path) return "";
+  if (path.startsWith("/")) return `/api/cover?path=${encodeURIComponent(path)}&w=${size}`;
+  return artUrl(path, size);
+}
+
+export function playUrl(path: string): string {
+  return `/api/play?path=${encodeURIComponent(path)}`;
+}
+
+export function fmtDuration(ms: number | null | undefined): string {
+  if (!ms || ms <= 0) return "";
+  return `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+}
+
+export function fmtBytes(bytes: number | null | undefined): string {
+  if (!bytes || bytes <= 0) return "";
+  return `${(bytes / 1048576).toFixed(0)} MB`;
+}
+
+export function fmtClock(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return "0:00";
+  return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+}
+
+function authFail(res: Response, url: string): void {
+  if (res.status !== 401 || url.startsWith("/api/login") || url.startsWith("/api/setup")) return;
+  const base = (window as { __BOOT__?: { base?: string } }).__BOOT__?.base || "";
+  window.location.assign(base + "/login");
+}
+
+export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { credentials: "same-origin" });
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+  authFail(res, url);
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+  }
   return (await res.json()) as T;
 }
 
-export const api = {
-  discover: () => getJson<{ shelves: Shelf[]; nextUpdate?: string; reason?: string }>("/api/discover"),
-  charts: () => getJson<{ sections: ChartSection[] }>("/api/charts"),
-  login: (username: string, password: string) => post("/api/login", { username, password }),
-  setup: (username: string, password: string) => post("/api/setup", { username, password }),
-  logout: () => post("/api/logout", {})
-};
-
-async function post(url: string, body: unknown): Promise<unknown> {
+export async function post<T = unknown>(url: string, body: unknown = {}): Promise<T> {
   const res = await fetch(url, {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body)
   });
+  authFail(res, url);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
-  return data;
+  return data as T;
 }
+
+export async function delJson<T = unknown>(url: string): Promise<T> {
+  const res = await fetch(url, { method: "DELETE", credentials: "same-origin" });
+  authFail(res, url);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+  return data as T;
+}
+
+export type JobList = { jobs: Job[]; queue: QueueState };
+
+export type SearchStreamEvent =
+  | { t?: "meta"; type?: "meta"; q: string; region: string; regionName: string }
+  | { type: "total"; total: number }
+  | { type: "item"; item: SearchItem }
+  | { type: "done" }
+  | { type: "error"; message: string };
+
+export const api = {
+  discover: () => getJson<{ shelves: Shelf[]; nextUpdate?: string; reason?: string }>("/api/discover"),
+  charts: () => getJson<{ sections: ChartSection[]; note?: string }>("/api/charts"),
+  login: (username: string, password: string) => post("/api/login", { username, password }),
+  setup: (username: string, password: string) => post("/api/setup", { username, password }),
+  logout: () => post("/api/logout", {}),
+  jobs: () => getJson<JobList>("/api/jobs"),
+  createJob: (body: Record<string, unknown>) => post<{ job: Job }>("/api/jobs", body),
+  retryJob: (id: number) => post<{ job: Job }>(`/api/jobs/${id}/retry`, {}),
+  cancelJob: (id: number) => post<{ ok: true; job: Job }>(`/api/jobs/${id}/cancel`, {}),
+  deleteJob: (id: number) => delJson<{ ok: true }>(`/api/jobs/${id}`),
+  clearFinished: () => post<{ ok: true; removed: number }>("/api/jobs/clear-finished", {}),
+  saveConfig: (fields: Record<string, string>) =>
+    post<{ ok: true; file: string; backup: string; written: string[]; changed: string[]; fields: Field[] }>("/api/config", {
+      fields
+    }),
+  submit2fa: (code: string) => post<{ ok: true; file: string; hint: string }>("/api/apple/2fa", { code }),
+  format: (id: string, hls?: string) =>
+    getJson<{ formats: SearchItem["formats"] }>(`/api/format?id=${encodeURIComponent(id)}${hls ? `&hls=${encodeURIComponent(hls)}` : ""}`),
+  prepareRadio: (trackId: string, url: string) => post<{ path: string; cached: boolean }>("/api/radio/prepare", { trackId, url }),
+  stationNext: (id: string, from?: string) =>
+    getJson<{ tracks: SearchItem[]; hasUserToken: boolean; note?: string }>(
+      `/api/station/next/${encodeURIComponent(id)}${from ? `?from=${encodeURIComponent(from)}` : ""}`
+    ),
+  ceilings: async (): Promise<Ceilings> => (await getJson<{ ceilings: Ceilings }>("/api/config")).ceilings
+};

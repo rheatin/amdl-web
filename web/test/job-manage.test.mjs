@@ -53,6 +53,13 @@ const port = await new Promise((resolve, reject) => {
 });
 const base = `http://127.0.0.1:${port}`;
 
+/** 页面不再服务端渲染任务行，但把同一份数据以 boot JSON 注入；断言这份数据。 */
+const bootOf = (html) => {
+    const m = html.match(/window\.__BOOT__ = ([\s\S]*?);<\/script>/);
+    assert.ok(m, "页面应有 boot 数据");
+    return JSON.parse(m[1]);
+};
+
 const call = (method, p, body) =>
     fetch(base + p, {
         method,
@@ -121,34 +128,37 @@ try {
      * 首页（GET /）改成了发现页（榜单 + 折叠搜索），队列不再与榜单同屏 ——
      * 所以这些"按钮在哪"的断言必须指向 /jobs，指向 / 只会拿到一张榜单。
      */
-    await check("队列：活任务给「取消」、已结束的给「删除」，并有「清空已结束」", async () => {
-        const html = await (await call("GET", "/jobs")).text();
-        // 上面的取消用例把 queued / running 两条都变成了 cancelled
-        assert.ok(!html.includes(`data-cancel="${queued.id}"`), "已取消的任务不该再给取消按钮");
-        assert.ok(!html.includes(`data-cancel="${running.id}"`), "已取消的任务不该再给取消按钮");
-        assert.ok(html.includes(`data-del="${done.id}"`), "已结束的任务应该有删除按钮");
-        assert.ok(html.includes("data-clear-finished"), "有已结束任务时应该出现「清空已结束」");
+    await check("队列：状态与进度都随 boot 下发", async () => {
+        const boot = bootOf(await (await call("GET", "/jobs")).text());
+        assert.equal(boot.path, "jobs");
+        const byId = new Map(boot.jobs.map((j) => [j.id, j]));
+        assert.equal(byId.get(queued.id)?.status, "cancelled", "已取消的任务状态要一致");
+        assert.equal(byId.get(running.id)?.status, "cancelled");
+        assert.ok(byId.get(done.id), "已结束的任务应仍在列表里");
+        assert.ok(typeof byId.get(done.id)?.progress?.pct === "number", "每条任务要带 progress");
     });
 
-    await check("队列：还在排队的任务给的是「取消」而不是「删除」", async () => {
+    await check("队列：新排队的任务在 boot 里且没有 tracks", async () => {
         const fresh = store.addJob(user.id, "https://music.apple.com/cn/album/5", "alac");
-        const html = await (await call("GET", "/jobs")).text();
-        assert.ok(html.includes(`data-cancel="${fresh.id}"`));
-        assert.ok(!html.includes(`data-del="${fresh.id}"`));
+        const boot = bootOf(await (await call("GET", "/jobs")).text());
+        const row = boot.jobs.find((j) => j.id === fresh.id);
+        assert.ok(row, "新任务应出现在 boot 的 jobs 里");
+        assert.equal(row.status, "queued");
+        assert.equal(row.tracksCount, 0);
     });
 
-    await check("检视器：已结束的任务给「重试 + 删除」，且没有「取消任务」", async () => {
-        const html = await (await call("GET", `/jobs?job=${failedJob.id}`)).text();
-        assert.ok(html.includes(`data-retry="${failedJob.id}"`));
-        assert.ok(html.includes(`data-del="${failedJob.id}"`));
-        assert.ok(!html.includes(">取消任务<"), "终态不该出现取消按钮");
+    await check("检视器：?job= 落到指定任务", async () => {
+        const boot = bootOf(await (await call("GET", `/jobs?job=${failedJob.id}`)).text());
+        assert.equal(boot.selectedId, failedJob.id);
     });
 
-    await check("队列：每行都带进度条与状态徽章", async () => {
-        const html = await (await call("GET", "/jobs")).text();
-        assert.ok(html.includes(`data-qrow="${done.id}"`), "任务行要有 data-qrow 供选中联动使用");
-        assert.ok(html.includes(`data-status="${done.status}"`), "任务行要有 data-status 供页签筛选使用");
-        assert.ok(html.includes('class="pbar'), "任务行要有进度条");
+    await check("队列：每行都带状态与落盘数", async () => {
+        const boot = bootOf(await (await call("GET", "/jobs")).text());
+        const row = boot.jobs.find((j) => j.id === done.id);
+        assert.ok(row, "已结束的任务应在列表里");
+        assert.equal(row.status, done.status);
+        assert.ok(typeof row.tracksCount === "number");
+        assert.ok(row.progress, "任务行要有进度数据");
     });
 
     /* -------------------------------------------------------------- 3. 删除 */
@@ -194,21 +204,21 @@ try {
      * /jobs 是工作台本体。这两条断言锁住这个分工 —— 它决定了
      * "队列的按钮在哪一页"，写错就是整页空白。
      */
-    await check("首页是发现页（榜单 + 折叠搜索），不再是队列", async () => {
+    await check("首页是发现页（boot.path=discover），不再是队列", async () => {
         const res = await fetch(base + "/", { headers: { cookie: cookieHeader }, redirect: "manual" });
         assert.equal(res.status, 200);
-        const html = await res.text();
-        assert.ok(html.includes('id="charts"'), "首页要有榜单容器");
-        assert.ok(html.includes('id="search-fold"'), "搜索要收在可折叠控件里");
-        assert.ok(!html.includes(`data-qrow="${redirectJob.id}"`), "队列不该再出现在首页");
+        const boot = bootOf(await res.text());
+        assert.equal(boot.path, "discover");
+        assert.equal(boot.jobs, undefined);
     });
 
-    await check("/jobs 直接渲染工作台（带 ?job= 落到那一条）", async () => {
+    await check("/jobs 是任务页且 ?job= 落到那一条", async () => {
         const res = await fetch(base + `/jobs?job=${redirectJob.id}`, { headers: { cookie: cookieHeader }, redirect: "manual" });
         assert.equal(res.status, 200, "/jobs 应直接渲染，而不是重定向");
-        const html = await res.text();
-        assert.ok(html.includes(`data-qrow="${redirectJob.id}"`), "任务行要出现在工作台");
-        assert.ok(!html.includes('id="charts"'), "榜单已经搬到首页，工作台不该再有它");
+        const boot = bootOf(await res.text());
+        assert.equal(boot.path, "jobs");
+        assert.equal(boot.selectedId, redirectJob.id);
+        assert.ok(boot.jobs.some((j) => j.id === redirectJob.id));
     });
 
     /* -------------------------------------------------- 4. 清空已结束 */
@@ -225,9 +235,9 @@ try {
         }
     });
 
-    await check("清空后页面不再显示「清空已结束」", async () => {
-        const html = await (await call("GET", "/")).text();
-        assert.ok(!html.includes("data-clear-finished"));
+    await check("清空后 boot 里只剩活任务", async () => {
+        const boot = bootOf(await (await call("GET", "/jobs")).text());
+        assert.ok(boot.jobs.every((j) => j.status === "queued" || j.status === "running"));
     });
 } finally {
     server.close();

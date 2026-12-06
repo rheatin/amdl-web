@@ -29,7 +29,8 @@
   它转成**等价的 FLAC**（两者都是无损，只是熵编码不同，不损失任何信息；实测约 1 秒），
   缓存后再次播放是瞬时的。缓存上限由 `PLAYCACHE_GB` 控制，超了按最近最少使用淘汰。
 - **网页内提交 Apple 2FA 验证码**，无需登录 NAS 改文件。
-- 前端轻量：Express + EJS + 单个 CSS 文件，无前端框架依赖。
+- **前端是 React SPA**：Vite + React 19 + Tailwind v4，控件使用 Liquid Glass 组件包（真实 WebGL2 玻璃）；
+  Express 只渲染一个带 `window.__BOOT__` 的外壳，页面数据仍由服务端注入，交互走现有 JSON / SSE / NDJSON 接口。
 
 ## 🏗 架构
 
@@ -37,7 +38,7 @@
 浏览器（登录 / 解析链接 / 任务实时日志 / 音乐库）
    │ HTTP + SSE
    ▼
-amdl-web 容器 ── 前端（Node + Express + EJS）
+amdl-web 容器 ── 前端（Node + Express 外壳 + React SPA）
    │  spawn 子进程（每个任务一份私有 config.yaml）
    ▼
 apple-music-dl ── ripper（Go；内含 Temari 完成 FairPlay 解密）
@@ -63,15 +64,35 @@ wrapper-lite ── 解密后端（Apple Music 账号会话 + /m3u8 /key /lyrics
 ├── config.example.yaml       # 引擎配置模板（exit-on-error / 落盘目录 / 歌词项）
 ├── web/                      # 前端源码
 │   ├── src/                  #   Express 服务、认证、Apple 目录客户端、ripper 适配器、队列
-│   ├── views/                #   EJS 模板
-│   ├── public/               #   样式与前端脚本（零框架）
-│   └── test/                 #   单元测试（引擎输出解析 / 链接解析）
+│   ├── app/                  #   React SPA（Vite + Tailwind + Liquid Glass 组件包）
+│   ├── views/                #   外壳 next.ejs；旧 EJS 页面保留给 HTML 流式接口与测试
+│   ├── public/               #   构建产物 public/app；旧样式与脚本仅测试引用
+│   └── test/                 #   单元测试（含页面 boot 契约）
 ├── smoke-wrapper.sh          # 无凭据冒烟测试（验证启动链路与 /status）
 ├── verify-stack.sh           # 部署验证脚本
 └── docs/
     ├── DESIGN.md             # 设计说明与「构建能过、运行才炸」的坑
     └── DEPENDENCIES.md       # 依赖清单、当前版本、检查与升级步骤
 ```
+
+## 🧑‍💻 前端开发
+
+页面由 `web/app` 的 React 应用渲染，`web/src` 只提供外壳与 API。
+
+```bash
+# 构建 SPA 到 web/public/app（Docker 构建也会做这一步）
+cd web/app
+npm ci
+npm run typecheck
+npm run build
+
+# 服务端
+cd ../..
+cd web && npm run build && npm start
+```
+
+Liquid Glass 组件包需要 WebGL2；浏览器不支持时会自动退回 CSS 毛玻璃。
+新增页面时，服务端在 boot 里注入数据，组件只用 `getJson` / `post` / `EventSource` 与现有接口通信。
 
 ## 🚀 快速开始
 

@@ -1,6 +1,6 @@
-export function Brand() {
+export function Brand({ href = "/" }: { href?: string }) {
   return (
-    <a className="flex items-center gap-2" href="/">
+    <a className="flex items-center gap-2" href={href || "/"}>
       <span
         aria-hidden
         className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-indigo-400 to-violet-600 shadow-[inset_0_1px_0_rgba(255,255,255,.35)]"
@@ -10,7 +10,7 @@ export function Brand() {
           <path d="M11 17V6l7 2" />
         </svg>
       </span>
-      <span className="text-[15px] font-semibold tracking-tight">amdl-web</span>
+      <span className="hidden text-[15px] font-semibold tracking-tight sm:block">amdl-web</span>
     </a>
   );
 }

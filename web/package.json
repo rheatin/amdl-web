@@ -9,7 +9,9 @@
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node test/css-lint.mjs && node test/workbench-no-reload.test.mjs && node test/search-client.test.mjs && node test/config-write.test.mjs && node test/playback.test.mjs && node test/preview.test.mjs && node test/charts-tabs.test.mjs && node test/progress.test.mjs && node test/cover.test.mjs && node test/result-card.test.mjs && node test/search-stream.test.mjs && node test/job-manage.test.mjs",
-    "lint:css": "node test/css-lint.mjs"
+    "lint:css": "node test/css-lint.mjs",
+    "app:typecheck": "npm --prefix app run typecheck",
+    "app:build": "npm --prefix app run build"
   },
   "dependencies": {
     "ejs": "^7.0.2",

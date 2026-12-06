@@ -1,0 +1,42 @@
+import { useRef, useState, type ReactNode } from "react";
+import { GlassButton } from "../components/liquid-glass/glass-button";
+import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from "../components/liquid-glass/glass-dialog";
+
+type ConfirmOptions = { title: string; body?: ReactNode; confirmLabel?: string; destructive?: boolean };
+type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
+
+export function useConfirm() {
+  const [pending, setPending] = useState<Pending | null>(null);
+  const ref = useRef<((ok: boolean) => void) | null>(null);
+
+  const confirm = (options: ConfirmOptions): Promise<boolean> =>
+    new Promise((resolve) => {
+      ref.current = resolve;
+      setPending({ ...options, resolve });
+    });
+
+  const close = (ok: boolean) => {
+    ref.current?.(ok);
+    ref.current = null;
+    setPending(null);
+  };
+
+  const node = (
+    <GlassDialog open={pending !== null} onOpenChange={(open: boolean) => !open && close(false)}>
+      <GlassDialogContent>
+        <div className="flex flex-col gap-5 p-6">
+          <GlassDialogTitle className="text-lg font-semibold">{pending?.title}</GlassDialogTitle>
+          {pending?.body && <GlassDialogDescription className="text-sm text-[var(--muted)]">{pending.body}</GlassDialogDescription>}
+          <div className="flex justify-end gap-2">
+            <GlassButton size="sm" onClick={() => close(false)}>取消</GlassButton>
+            <GlassButton size="sm" material="tinted" className={pending?.destructive ? "bg-red-600 text-white" : "bg-sky-500 text-white"} onClick={() => close(true)}>
+              {pending?.confirmLabel || "确定"}
+            </GlassButton>
+          </div>
+        </div>
+      </GlassDialogContent>
+    </GlassDialog>
+  );
+
+  return { confirm, node };
+}
