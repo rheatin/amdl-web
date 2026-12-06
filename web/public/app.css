@@ -4895,3 +4895,16 @@ main > .card:first-child .card-title {
         padding-right: max(var(--space-4), calc((100vw - var(--page-w)) / 2 + var(--space-8)));
     }
 }
+
+/* ---- 28. 横向货架：右边缘淡出，暗示还有内容 ----
+ *
+ * 货架是横向滚动条（overflow-x:auto），在 1440 / 1920 下最后一张卡总是被
+ * 齐边切断 —— 看起来像布局溢出而不是「可以继续滑」。
+ *
+ * 只在内容真的到达右边缘时才可见：条目少的货架（5 张 240px）最后一张离右边
+ * 还有 100 多像素，遮罩覆盖的是空白区域，视觉上没有任何变化。
+ */
+.chart-strip {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent 100%);
+}
