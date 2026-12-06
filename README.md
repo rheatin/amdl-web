@@ -65,8 +65,8 @@ wrapper-lite ── 解密后端（Apple Music 账号会话 + /m3u8 /key /lyrics
 ├── web/                      # 前端源码
 │   ├── src/                  #   Express 服务、认证、Apple 目录客户端、ripper 适配器、队列
 │   ├── app/                  #   React SPA（Vite + Tailwind + Liquid Glass 组件包）
-│   ├── views/                #   外壳 next.ejs；旧 EJS 页面保留给 HTML 流式接口与测试
-│   ├── public/               #   构建产物 public/app；旧样式与脚本仅测试引用
+│   ├── views/                #   唯一模板 next.ejs（React 外壳）
+│   ├── public/app/           #   SPA 构建产物（vite build 生成，不入库）
 │   └── test/                 #   单元测试（含页面 boot 契约）
 ├── smoke-wrapper.sh          # 无凭据冒烟测试（验证启动链路与 /status）
 ├── verify-stack.sh           # 部署验证脚本

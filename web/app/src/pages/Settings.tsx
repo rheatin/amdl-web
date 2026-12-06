@@ -3,10 +3,12 @@ import type { Boot } from "../boot";
 import { api } from "../api";
 import type { Field } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
+import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from "../components/liquid-glass/glass-dialog";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
 import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
+import { Panel } from "../shell/Panel";
 
 type SettingsBoot = Extract<Boot, { path: "settings" }>;
 
@@ -49,20 +51,21 @@ function valuesOf(fields: Field[]): Record<string, string> {
 export function Settings({ boot }: { boot: SettingsBoot }) {
   const [fields, setFields] = useState<Field[]>(boot.fields);
   const [values, setValues] = useState<Record<string, string>>(() => valuesOf(boot.fields));
-  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [code, setCode] = useState("");
   const [tfa, setTfa] = useState("");
+  const [fileOpen, setFileOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const dirty = useMemo(() => fields.filter((f) => values[f.name] !== f.value), [fields, values]);
   const byName = useMemo(() => new Map(fields.map((f) => [f.name, f])), [fields]);
 
-  async function save() {
+  async function save(): Promise<void> {
     if (dirty.length === 0) {
       setMessage("没有变化");
       return;
     }
-    setBusy(true);
+    setSaving(true);
     setMessage("");
     try {
       const payload = Object.fromEntries(dirty.map((f) => [f.name, values[f.name] ?? ""]));
@@ -75,7 +78,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
       setMessage((e as Error).message);
       toast.error("保存失败", { description: (e as Error).message });
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   }
 
@@ -134,7 +137,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
           </p>
         </header>
 
-        <section className="panel mb-6 p-5 sm:p-6">
+        <Panel className="mb-6 p-5 sm:p-6">
           <div className="mb-5 flex items-center justify-between">
             <h2 className="text-[16px] font-semibold">下载设置</h2>
             <span className="font-mono text-[11px] text-[var(--dim)]">{boot.engineFile}</span>
@@ -164,8 +167,8 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                 );
               })}
               <div className="flex flex-wrap items-center gap-3">
-                <GlassButton material="tinted" className="bg-sky-500 text-white" onClick={() => void save()} disabled={busy}>
-                  {busy ? "保存中…" : "保存"}
+                <GlassButton material="tinted" className="bg-sky-500 text-white" onClick={() => void save()} disabled={saving}>
+                  {saving ? "保存中…" : "保存"}
                 </GlassButton>
                 <GlassButton onClick={revert} disabled={dirty.length === 0}>放弃修改</GlassButton>
                 {dirty.length > 0 && <span className="text-[12px] text-[var(--muted)]">{dirty.length} 项未保存</span>}
@@ -173,10 +176,10 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               </div>
             </>
           )}
-        </section>
+        </Panel>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <section className="panel p-5 sm:p-6">
+          <Panel className="p-5 sm:p-6">
             <h2 className="mb-4 text-[16px] font-semibold">运行信息</h2>
             <dl className="kv">
               <Row k="wrapper-lite 后端" v={rt.liteServer} note="LITE_SERVER" />
@@ -195,9 +198,9 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               <Row k="时区" v={rt.tz || "（未设置 TZ，容器默认 UTC）"} note="TZ" />
               <Row k="队列" v={`进行中 ${boot.queue.running} · 等待 ${boot.queue.pending}`} />
             </dl>
-          </section>
+          </Panel>
 
-          <section className="panel p-5 sm:p-6">
+          <Panel className="p-5 sm:p-6">
             <h2 className="mb-4 text-[16px] font-semibold">音质与画质上限</h2>
             <dl className="kv">
               <Row k="ALAC 采样率上限" v={c.alacMaxHz ? `${c.alacMaxHz} Hz` : "未设置（引擎用自身默认值）"} note="alac-max" />
@@ -214,35 +217,44 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               <Row k="店铺地区" v={boot.storefront} note="storefront" />
               <Row k="元数据语言" v={boot.language} note="language" />
             </dl>
-          </section>
+          </Panel>
         </div>
 
-        <section className="panel mt-6 p-5 sm:p-6">
-          <h2 className="mb-3 text-[16px] font-semibold">引擎配置 config.yaml</h2>
+        <Panel className="mt-6 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[16px] font-semibold">引擎配置 config.yaml</h2>
+            {boot.engineText !== null && (
+              <GlassButton size="sm" onClick={() => setFileOpen(true)}>查看完整文件</GlassButton>
+            )}
+          </div>
           {boot.engineText === null ? (
-            <p className="text-[13px] leading-6 text-[var(--muted)]">
+            <p className="mt-3 text-[13px] leading-6 text-[var(--muted)]">
               读不到 <code>{boot.engineFile}</code>。如果这个路径在宿主上是一个目录，说明单文件 bind mount 在文件不存在时被创建成了目录——先 <code>cp config.example.yaml config.yaml</code>，再重启容器。
             </p>
           ) : (
-            <details className="fold">
-              <summary className="cursor-pointer text-[13px] text-[var(--muted)]">
-                凭据状态与完整文件 · {boot.engineKeys.length} 个键 · {boot.engineText.split("\n").length} 行
-              </summary>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <GlassButton size="sm" onClick={() => void copyText()}>复制全文</GlassButton>
-                {boot.secrets.map((s) => (
-                  <span key={s.key} className={"chip " + (s.set ? "ok" : "bad")}>{s.key} · {s.set ? "已配置" : "未配置"}</span>
-                ))}
-              </div>
-              <pre className="console mt-3 max-h-[420px]">{boot.engineText}</pre>
-              <p className="mt-3 text-[12px] leading-6 text-[var(--muted)]">
-                凭据在渲染时已打码；写入只发生在白名单字段上，凭据、落盘路径与代理不可通过网页修改。
-              </p>
-            </details>
+            <p className="mt-3 text-[12px] leading-6 text-[var(--muted)]">
+              凭据在展示时打码 · {boot.engineKeys.length} 个键 · {boot.engineText.split("\n").length} 行。写入只发生在白名单字段上。
+            </p>
           )}
-        </section>
+          <GlassDialog open={fileOpen} onOpenChange={setFileOpen}>
+            <GlassDialogContent>
+              <div className="flex max-h-[78vh] flex-col gap-3 p-6">
+                <GlassDialogTitle className="text-lg font-semibold">引擎配置 config.yaml</GlassDialogTitle>
+                <GlassDialogDescription className="break-all font-mono text-[11px] text-[var(--muted)]">{boot.engineFile}</GlassDialogDescription>
+                <div className="flex flex-wrap items-center gap-2">
+                  <GlassButton size="sm" onClick={() => void copyText()}>复制全文</GlassButton>
+                  {boot.secrets.map((s) => (
+                    <span key={s.key} className={"chip " + (s.set ? "ok" : "bad")}>{s.key} · {s.set ? "已配置" : "未配置"}</span>
+                  ))}
+                </div>
+                <pre className="console max-h-[52vh] overflow-auto">{boot.engineText}</pre>
+                <p className="text-[12px] leading-6 text-[var(--muted)]">凭据、落盘路径与代理不可通过网页修改。</p>
+              </div>
+            </GlassDialogContent>
+          </GlassDialog>
+        </Panel>
 
-        <section className="panel mt-6 p-5 sm:p-6">
+        <Panel className="mt-6 p-5 sm:p-6">
           <h2 className="mb-2 text-[16px] font-semibold">提交 Apple 2FA 验证码</h2>
           <p className="mb-4 text-[12px] leading-6 text-[var(--muted)]">
             wrapper-lite 需要重新验证 Apple 账号时，在这里填入手机上收到的验证码即可，无需登录 NAS 改文件。
@@ -255,7 +267,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
             <GlassButton type="submit" material="tinted" className="h-11 bg-sky-500 px-5 text-white">提交</GlassButton>
             {tfa && <span className="text-[12px] text-[var(--muted)]">{tfa}</span>}
           </form>
-        </section>
+        </Panel>
 
         <footer className="mt-8 flex flex-wrap gap-5 text-[12px] text-[var(--muted)]">
           <a href="https://github.com/WorldObservationLog/wrapper" target="_blank" rel="noreferrer" className="hover:text-[var(--fg)]">wrapper-lite</a>

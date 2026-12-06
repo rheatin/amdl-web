@@ -5,11 +5,14 @@ import type { Job, JobOptions, JobRow, JobStatus, JobSummary, Progress } from ".
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
 import { GlassTabs } from "../components/liquid-glass/glass-tabs";
+import { GlassButtonGroup, GlassButtonGroupItem } from "../components/liquid-glass/glass-button-group";
 import { Checkbox } from "../components/liquid-glass/controls/Checkbox";
 import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { useConfirm } from "../shell/Confirm";
+import { Panel } from "../shell/Panel";
+import { Disclosure } from "../shell/Disclosure";
 
 type JobsBoot = Extract<Boot, { path: "jobs" }>;
 type Tab = "all" | "active" | "done";
@@ -264,7 +267,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
           <p className="mt-1 text-[13px] text-[var(--muted)]">粘贴链接直接下载；输入歌名则去搜索。</p>
         </header>
 
-        <section className="panel mb-7 p-5 sm:p-6">
+        <Panel className="mb-7 p-5 sm:p-6">
           <form onSubmit={submit} className="flex flex-col gap-3">
             <div className="flex flex-col gap-3 sm:flex-row">
               <input
@@ -302,7 +305,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
             )}
             {formError && <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-300">{formError}</p>}
           </form>
-        </section>
+        </Panel>
 
         <div className="bench">
           <section className="min-w-0">
@@ -315,7 +318,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
               )}
             </div>
             {visible.length === 0 ? (
-              <div className="panel p-10 text-center text-[13px] text-[var(--muted)]">队列是空的。把上面的链接或歌名加进来。</div>
+              <Panel className="p-10 text-center text-[13px] text-[var(--muted)]">队列是空的。把上面的链接或歌名加进来。</Panel>
             ) : (
               <ul className="job-list" role="listbox" aria-label="下载队列">
                 {visible.map((r) => (
@@ -326,7 +329,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
           </section>
 
           <aside className="inspector">
-            <div className="panel p-5">
+            <Panel className="p-5">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-[15px] font-semibold">检视器</h2>
                 <span className="text-[11px] text-[var(--muted)]">{selectedRow ? INSPECT_TEXT[selectedRow.status] : ""}</span>
@@ -361,9 +364,8 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
 
                   {selectedRow.error && <p className={"mt-3 text-[12px] " + (selectedRow.status === "partial" || selectedRow.status === "cancelled" ? "text-amber-300" : "text-red-300")}>{selectedRow.error}</p>}
 
-                  <details className="mt-4 border-t border-white/[0.07] pt-4">
-                    <summary className="cursor-pointer text-[12px] text-[var(--muted)]">元数据地区与选项</summary>
-                    <div className="mt-3 space-y-2 text-[12px] text-[var(--muted)]">
+                  <Disclosure title="元数据地区与选项" className="mt-4">
+<div className="mt-3 space-y-2 text-[12px] text-[var(--muted)]">
                       {selectedRow.region ? (
                         <>
                           <div>
@@ -378,13 +380,13 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
                       <div>本次覆盖：{Object.keys(selectedRow.options || {}).join(" · ") || "无（按 config.yaml）"}</div>
                       <a className="inline-block text-[var(--accent)]" href={`${boot.base}/jobs/${selectedRow.id}/config`}>查看本任务的 config.yaml</a>
                     </div>
-                  </details>
+                  </Disclosure>
 
                   <h3 className="mt-5 mb-2 text-[13px] font-medium">引擎输出</h3>
                   <pre ref={consoleRef} className="console">{lines.length ? lines.join("\n") : "（还没有输出）"}</pre>
                 </>
               )}
-            </div>
+            </Panel>
           </aside>
         </div>
         <Toaster />
@@ -443,16 +445,18 @@ function JobRowView({ row, selected, onSelect, onCancel, onRetry, onDelete }: {
             {!active && warnings ? ` · 警告 ${warnings}` : ""}
             {!active && errors ? ` · 错误 ${errors}` : ""}
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-2">
             {active && row.progress?.rate ? <span className="text-[var(--dim)]">{row.progress.rate}</span> : null}
-            {active ? (
-              <button className="mini" onClick={(e) => { e.stopPropagation(); onCancel(); }}>取消</button>
-            ) : (
-              <>
-                <button className="mini" onClick={(e) => { e.stopPropagation(); onRetry(); }}>重试</button>
-                <button className="mini danger" aria-label={`删除任务记录 ${row.id}`} onClick={(e) => { e.stopPropagation(); onDelete(); }}>×</button>
-              </>
-            )}
+            <GlassButtonGroup aria-label={`任务 #${row.id} 操作`} size="sm" material="tinted" className="bg-[#0b0e16]/85 text-white [&_button]:h-7 [&_button]:px-2 [&_button]:text-[11px]">
+              {active ? (
+                <GlassButtonGroupItem onClick={(e) => { e.stopPropagation(); onCancel(); }}>取消</GlassButtonGroupItem>
+              ) : (
+                <>
+                  <GlassButtonGroupItem onClick={(e) => { e.stopPropagation(); onRetry(); }}>重试</GlassButtonGroupItem>
+                  <GlassButtonGroupItem aria-label={`删除任务记录 ${row.id}`} onClick={(e) => { e.stopPropagation(); onDelete(); }}>×</GlassButtonGroupItem>
+                </>
+              )}
+            </GlassButtonGroup>
           </span>
         </div>
       </div>

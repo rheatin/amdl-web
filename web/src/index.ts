@@ -46,7 +46,6 @@ import {
     seedAdmin,
     verifyPassword
 } from "./auth.js";
-import { artworkAt, artworkSrcset } from "./artwork.js";
 import { clearLocaleCache, config, language, storefront } from "./config.js";
 import { isRadioPlayable, prepareRadioTrack, radioTrackFile } from "./radio.js";
 import { explicitJobOptions } from "./jobopts.js";
@@ -171,7 +170,7 @@ app.use((_req: Request, res: Response, next) => {
 // 静态资源版本号：内容一变就变 —— 否则浏览器会继续用缓存里的旧 app.js
 // （曾导致「新功能已部署但界面上看不到」）。模板里以 ?v= 引用。
 //
-// 把 public/ 下**所有**文件都算进去，而不是写死 ["app.js","app.css"]：
+// 把 public/ 下**所有**文件都算进去，而不是写死入口文件名：
 // 漏掉一个文件名就等于「改了它但版本号不变」——search.js 就正好踩过这个坑。
 // 文件名也参与哈希，这样增删文件同样会推动版本号。
 app.locals.assetVersion = ((): string => {
@@ -271,38 +270,6 @@ async function attachFormats(cap: TrackCapability, storefrontOverride?: string):
 
 /* ------------------------------------------------------------ 视图辅助函数 */
 
-/**
- * 封面模板展开（视图里叫 `art`）。
- *
- * 为什么由服务端注入、而不是做成一个 EJS partial 让各视图 include：
- * EJS 把每个模板编译成**独立函数**，`const` 声明不会带回调用方
- * （实测连往 locals 上赋值也带不回来，include 只单向向下可见），
- * 所以"抽一个 partial 出来共享"在 EJS 里根本做不到。
- * 而这个项目刻意不引入构建步骤把视图与 TS 拼在一起。
- * 于是规则**只存在这一处**，视图通过局部量拿到它 —— 没有第二份，也就没有漂移。
- *
- * 模板形状实测**五种**（见 ampmusic.ts 的 artworkAt）：除了 `{f}` / `bb.jpg` / `.jpg`，
- * 播放列表是 `SC.DN01.jpg`、MV 是 `mv.jpg`。只认 bb/dd/cc 会拼出
- * `…/200x200bb.jpgSC.DN01.jpg`（mzstatic 返回 400），
- * 而 <img> 加载失败**不报任何错**，界面上只是少了张图。
- * 这条正则**必须与 ampmusic.artworkAt 完全一致** —— 有单测逐字比对两者输出。
- */
-const art = (tpl: string, size: number): string => artworkAt(tpl, size);
-/*
- * 多倍率候选：卡片的显示宽度是布局决定的，而图源只能按档位取。
- * 固定一档在 2x 屏上必然发虚（实测 179 张里有 120 张如此），
- * 交给浏览器按屏幕密度挑，1x 屏拿到的仍是原来那一档，没有回归。
- */
-const artSet = (tpl: string, size: number): string => artworkSrcset(tpl, size);
-
-/*
- * 挂到 app 级 locals，让**所有视图**都能拿到。
- * 逐个 render 传是不可靠的：漏一处，那张封面就是 404，
- * 而 <img> 加载失败不会在控制台报错，只是图不见了。
- */
-app.locals.art = art;
-app.locals.artSet = artSet;
-
 /*
  * 把 Apple 链接变成一句人能读的标签：`周杰伦-muliebritty · 677907037`。
  *
@@ -331,27 +298,6 @@ app.locals.linkLabel = (u: string): string => {
 /* ------------------------------------------------------------ 流式搜索结果 */
 
 /**
- * 渲染一个 EJS 片段（partial）为字符串。
- *
- * 为什么要 `res.render` 的路径而不是另一套模板引擎：流式接口必须产出与搜索页**同一种**
- * 标记（见 views/partials/result-item.ejs 的注释）。用别的渲染方式就等于把「一行结果长什么样」
- * 抄第二遍，改一处漏一处。
- */
-function renderPartial(res: Response, name: string, locals: Record<string, unknown>): Promise<string> {
-    const { promise, resolve, reject } = Promise.withResolvers<string>();
-    /*
-     * art / artSet 必须显式传：视图里的 <img> 直接调它们，而 EJS 拿不到模块作用域里的函数。
-     * 漏掉 artSet 的后果很隐蔽 —— 流式卡片会**静默**失去 srcset（仍能显示，只是高分屏发虚），
-     * 而首帧渲染的卡片有 srcset。同一页两种清晰度，肉眼很难归因。
-     */
-    res.render(name, { ...locals, config, art, artSet }, (err: Error | null, html?: string) => {
-        if (err) reject(err);
-        else resolve(html ?? "");
-    });
-    return promise;
-}
-
-/**
  * 把搜索结果**流式**推给浏览器（NDJSON，一行一个事件）。
  *
  * 用户的原始抱怨是「没有任何状态显示，一定是请求完才显示结果」——
@@ -369,7 +315,7 @@ function renderPartial(res: Response, name: string, locals: Record<string, unkno
  *
  * 客户端断开（按 Esc、关标签）时写会抛错，这里一律当成"提前收工"。
  */
-async function streamSearchResults(req: Request, res: Response, q: string, region: string, mode: "html" | "json" = "html"): Promise<void> {
+async function streamSearchResults(req: Request, res: Response, q: string, region: string): Promise<void> {
     res.writeHead(200, {
         "content-type": "application/x-ndjson; charset=utf-8",
         "cache-control": "no-store, no-transform",
@@ -417,7 +363,7 @@ async function streamSearchResults(req: Request, res: Response, q: string, regio
     }, 15_000);
 
     try {
-        write({ t: "meta", q, region: region || "", regionName: regionLabel(region || storefront()) });
+        write({ type: "meta", q, region: region || "", regionName: regionLabel(region || storefront()) });
 
         let items: Awaited<ReturnType<typeof searchCatalog>> = [];
         try {
@@ -429,44 +375,12 @@ async function streamSearchResults(req: Request, res: Response, q: string, regio
         if (!alive) return;
         write({ type: "total", total: items.length });
 
-        // ceilings 要一起传：卡片要用它判断"Apple 有 Hi-Res 但引擎封顶更低"，
-        // 流式回填的卡片与首屏渲染的卡片必须给出同一个结论。
-        const ceilings = qualityCeilingsFromConfig();
-        const fillHtml = async (r: (typeof items)[number], formats: AudioFormatView[]): Promise<string> =>
-            renderPartial(res, "partials/result-item", {
-                r: { ...r, formats },
-                region,
-                formatsFill: false,
-                ceilings
-            });
-
-        // 一趟到位：card 里就是最终内容（音质档位来自目录自带的 traits）
         for (const r of items) {
             if (!alive) return;
-            let html = "";
-            if (mode === "html") {
-                try {
-                    html = await renderPartial(res, "partials/result-item", {
-                        r: { ...r, formats: decorateFormats([r])[0].formats },
-                        region,
-                        formatsFill: false,
-                        ceilings
-                    });
-                } catch {
-                    html = "";
-                }
-            }
-            if (!alive) return;
-            if (mode === "json") {
-                const decorated = decorateFormats([r])[0];
-                write({ type: "item", item: { ...r, formats: decorated.formats } });
-                continue;
-            }
-            if (html) write({ t: "card", id: String(r.id), html });
+            const decorated = decorateFormats([r])[0];
+            write({ type: "item", item: { ...r, formats: decorated.formats } });
         }
-
-        if (mode === "json") write({ type: "done" });
-        else write({ t: "done" });
+        write({ type: "done" });
     } finally {
         clearInterval(beat);
         req.off("close", onClose);
@@ -475,16 +389,6 @@ async function streamSearchResults(req: Request, res: Response, q: string, regio
 }
 
 /** 搜索结果的流式接口：搜索页在有 JS 时走这条；没有 JS 仍是 /search 的服务端渲染。 */
-app.get("/search/results/stream", requireAuth, async (req: Request, res: Response) => {
-    const q = String(req.query["q"] ?? "").trim();
-    const region = normalizeRegion(req.query["region"]) ?? "";
-    if (!q) {
-        res.status(400).json({ error: "missing q" });
-        return;
-    }
-    await streamSearchResults(req, res, q, region);
-});
-
 /** 同一份流式搜索，JSON 版本（React 前端用；不渲染 EJS 卡片）。 */
 app.get("/api/search/stream", requireAuth, async (req: Request, res: Response) => {
     const q = String(req.query["q"] ?? "").trim();
@@ -493,7 +397,7 @@ app.get("/api/search/stream", requireAuth, async (req: Request, res: Response) =
         res.status(400).json({ error: "missing q" });
         return;
     }
-    await streamSearchResults(req, res, q, region, "json");
+    await streamSearchResults(req, res, q, region);
 });
 
 /* ------------------------------------------------------------------ pages */

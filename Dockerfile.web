@@ -80,7 +80,7 @@ COPY config.example.yaml /engine/config.example.yaml
 COPY --from=web-build /app/node_modules ./node_modules
 COPY --from=web-build /app/dist ./dist
 COPY web/views ./views
-COPY web/public ./public
+# public/ 在源码里只剩构建产物（不入库）：只从构建阶段拿。
 COPY --from=web-build /app/public ./public
 COPY web/package.json ./package.json
 

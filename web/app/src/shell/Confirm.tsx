@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from "../components/liquid-glass/glass-dialog";
+import { GlassSlideToConfirm } from "../components/liquid-glass/glass-slide-to-confirm";
 
 type ConfirmOptions = { title: string; body?: ReactNode; confirmLabel?: string; destructive?: boolean };
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
@@ -27,12 +28,31 @@ export function useConfirm() {
         <div className="flex flex-col gap-5 p-6">
           <GlassDialogTitle className="text-lg font-semibold">{pending?.title}</GlassDialogTitle>
           {pending?.body && <GlassDialogDescription className="text-sm text-[var(--muted)]">{pending.body}</GlassDialogDescription>}
-          <div className="flex justify-end gap-2">
-            <GlassButton size="sm" onClick={() => close(false)}>取消</GlassButton>
-            <GlassButton size="sm" material="tinted" className={pending?.destructive ? "bg-red-600 text-white" : "bg-sky-500 text-white"} onClick={() => close(true)}>
-              {pending?.confirmLabel || "确定"}
-            </GlassButton>
-          </div>
+          {pending?.destructive ? (
+            <div className="flex flex-col gap-3">
+              <GlassSlideToConfirm
+                size="md"
+                className="w-full"
+                fillClassName="bg-red-600 text-white"
+                onConfirm={() => close(true)}
+                pendingLabel="确认中"
+                successLabel="已确认"
+                hint
+              >
+                {`滑动${pending.confirmLabel || "确认"}：${pending.title}`}
+              </GlassSlideToConfirm>
+              <div className="flex justify-end">
+                <GlassButton size="sm" onClick={() => close(false)}>取消</GlassButton>
+              </div>
+            </div>
+          ) : (
+            <div className="flex justify-end gap-2">
+              <GlassButton size="sm" onClick={() => close(false)}>取消</GlassButton>
+              <GlassButton size="sm" material="tinted" className="bg-sky-500 text-white" onClick={() => close(true)}>
+                {pending?.confirmLabel || "确定"}
+              </GlassButton>
+            </div>
+          )}
         </div>
       </GlassDialogContent>
     </GlassDialog>

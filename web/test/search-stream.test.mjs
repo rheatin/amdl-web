@@ -44,27 +44,46 @@ const check = async (name, fn) => {
     catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.message}`); }
 };
 
-/* ---- 单趟搜索 ---- */
+/* ---- 单趟搜索（JSON NDJSON） ---- */
 {
     const t0 = Date.now();
-    const r = await fetch(`${base}/search/results/stream?q=%E5%91%A8%E6%9D%B0%E4%BC%A6`, { headers: { cookie: cookieHeader } });
+    const r = await fetch(`${base}/api/search/stream?q=%E5%91%A8%E6%9D%B0%E4%BC%A6`, { headers: { cookie: cookieHeader } });
     const ms = Date.now() - t0;
-    const html = await r.text();
-    
+    const raw = await r.text();
+    const events = raw
+        .split("\n")
+        .filter((line) => line.trim() && !line.startsWith(":"))
+        .map((line) => JSON.parse(line));
+    const meta = events.find((e) => e.type === "meta");
+    const items = events.filter((e) => e.type === "item").map((e) => e.item);
+    const errors = events.filter((e) => e.type === "error");
+
     check("流式搜索不阻塞（<15s）", () => {
-        // traits 驱动，应该几乎瞬时（目录查询 + 模板渲染）
-        assert.ok(ms < 15000, `耗时 ${ms}ms，应该 <15s（旧版阻塞十几秒）`);
+        assert.ok(ms < 15000, `耗时 ${ms}ms，应该 <15s`);
     });
-    
-    check("卡片包含芯片（不含 kHz 明细）", () => {
-        assert.ok(html.includes("q-chip"), "应有芯片");
-        // 具体 kHz/位深是解析预览的事，搜索页只显示档位标签（Hi-Res Lossless / Lossless 等）
-        // 芯片文本可能是 "Lossless" / "Dolby Atmos"，不含 kHz
+
+    check("先发 meta/total，再逐条 item，最后 done", () => {
+        assert.equal(events[0]?.type, "meta");
+        assert.ok(events.some((e) => e.type === "total"));
+        assert.ok(items.length > 0, "应有结果");
+        assert.equal(events[events.length - 1]?.type, "done");
+        assert.equal(meta.region, "", "未传 region 时应跟随默认商店");
+        assert.ok(meta.regionName, "应给出本次搜索的商店名");
     });
-    
+
+    check("每条结果带目录 traits 生成的 formats（零 wrapper 请求）", () => {
+        for (const item of items) {
+            assert.ok(Array.isArray(item.formats), `${item.id} 应有 formats`);
+        }
+        const song = items.find((i) => i.type === "song");
+        assert.ok(song, "应至少有一条单曲");
+        assert.ok(song.formats.length > 0, "单曲应至少有一档编码");
+        assert.ok(song.formats.every((f) => typeof f.label === "string"), "format 应带展示字段");
+    });
+
     check("不应问 wrapper（wrapper 不可达也不报错）", () => {
-        // LITE_SERVER 指向 99999（不存在），如果搜索还问 wrapper，应会超时或报错
-        assert.ok(!html.includes("错误") && !html.includes("Error"), "wrapper 不可达不应打断搜索");
+        // LITE_SERVER 指向 99999（不存在），搜索只查目录 + traits，不该产生 error 事件
+        assert.deepEqual(errors, []);
     });
 }
 

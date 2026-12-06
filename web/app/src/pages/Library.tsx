@@ -6,6 +6,7 @@ import { GlassButton } from "../components/liquid-glass/glass-button";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
+import { Panel } from "../shell/Panel";
 
 type LibraryBoot = Extract<Boot, { path: "library" }>;
 
@@ -85,9 +86,9 @@ export function Library({ boot }: { boot: LibraryBoot }) {
         </header>
 
         {visible.length === 0 ? (
-          <div className="panel p-10 text-center text-[14px] text-[var(--muted)]">
+          <Panel className="p-10 text-center text-[14px] text-[var(--muted)]">
             {groups.length === 0 ? "音乐库还是空的。下载完成的专辑会自动出现在这里。" : "没有匹配的专辑。"}
-          </div>
+          </Panel>
         ) : (
           <div className="album-grid">
             {visible.map((g) => (

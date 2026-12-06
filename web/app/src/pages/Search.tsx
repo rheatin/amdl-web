@@ -9,6 +9,7 @@ import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
+import { Panel } from "../shell/Panel";
 
 type SearchBoot = Extract<Boot, { path: "search" }>;
 type Cat = "all" | "song" | "album" | "artist" | "music-video";
@@ -186,8 +187,8 @@ export function Search({ boot }: { boot: SearchBoot }) {
           </form>
         </header>
 
-        {state === "idle" && <div className="panel p-10 text-center text-[14px] text-[var(--muted)]">输入关键词，或者粘贴一个 Apple Music 链接到任务页。</div>}
-        {state === "error" && <div className="panel border-red-500/30 p-6 text-[14px] text-red-300">搜索失败：{error}</div>}
+        {state === "idle" && <Panel className="p-10 text-center text-[14px] text-[var(--muted)]">输入关键词，或者粘贴一个 Apple Music 链接到任务页。</Panel>}
+        {state === "error" && <Panel className="border-red-500/30 p-6 text-[14px] text-red-300">搜索失败：{error}</Panel>}
 
         {state !== "idle" && state !== "error" && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -197,9 +198,9 @@ export function Search({ boot }: { boot: SearchBoot }) {
         )}
 
         {state !== "idle" && state !== "error" && visible.length === 0 && (
-          <div className="panel p-10 text-center text-[14px] text-[var(--muted)]">
+          <Panel className="p-10 text-center text-[14px] text-[var(--muted)]">
             {state === "streaming" ? "正在搜索…" : "没有结果。换个关键词，或者换一个商店再试。"}
-          </div>
+          </Panel>
         )}
 
         <div className="cover-wall">

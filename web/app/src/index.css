@@ -78,12 +78,6 @@ a {
 }
 
 /* ---------------------------------------------------------------- common */
-.panel {
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: rgba(10, 13, 20, 0.78);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-}
 .glass-input {
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -308,11 +302,11 @@ a {
   padding: 11px 13px;
   border: 1px solid transparent;
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(10, 13, 20, 0.55);
   cursor: pointer;
   transition: background-color 0.12s, border-color 0.12s;
 }
-.job-row:hover { background: rgba(255, 255, 255, 0.045); }
+.job-row:hover { background: rgba(22, 28, 40, 0.75); }
 .job-row.is-selected {
   border-color: rgba(46, 230, 255, 0.35);
   background: rgba(46, 230, 255, 0.06);
@@ -356,17 +350,6 @@ a {
 .pbar.ok i { background: #34d399; }
 .pbar.bad i { background: linear-gradient(90deg, #f87171, #fb7185); }
 .pbar.idle i { background: rgba(255, 255, 255, 0.28); }
-.mini {
-  border: 0;
-  border-radius: 7px;
-  padding: 1px 7px;
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--muted);
-  font-size: 10.5px;
-  cursor: pointer;
-}
-.mini:hover { background: rgba(255, 255, 255, 0.13); color: var(--fg); }
-.mini.danger:hover { background: rgba(248, 113, 113, 0.18); color: #fca5a5; }
 .inspector {
   position: sticky;
   top: 78px;
@@ -517,10 +500,6 @@ a {
 .kv dd { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 .kv code { border-radius: 5px; background: rgba(255, 255, 255, 0.05); padding: 1px 5px; font-size: 11px; }
 .kv .note { display: block; margin-top: 1px; font-size: 10px; color: var(--dim); font-family: ui-monospace, monospace; }
-.fold summary { list-style: none; display: flex; align-items: center; gap: 7px; }
-.fold summary::before { content: "▸"; font-size: 10px; color: var(--dim); transition: transform 0.15s; }
-.fold[open] summary::before { content: "▾"; }
-.fold summary::-webkit-details-marker { display: none; }
 .field { position: relative; }
 .field.is-dirty { border-left: 2px solid var(--accent); padding-left: 10px; margin-left: -12px; }
 .field-dirty { position: absolute; right: 0; top: 0; font-size: 10px; color: var(--accent); }

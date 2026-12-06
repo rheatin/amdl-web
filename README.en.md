@@ -30,7 +30,7 @@ open-source components credited below.
 - **Per-job metadata region**: pick “Japan jp” and the link is rewritten to that storefront, so file names
   and tags get the native titles; missing records **fall back** to the link's region with a visible notice,
   and an optional "auto-find an equivalent record" mode requires a matching artist *and* duration (with risk noted).
-- Lightweight frontend: Express + EJS + a single CSS file, no frontend framework.
+- **React SPA frontend**: Vite + React 19 + Tailwind v4, with Liquid Glass components (real WebGL2 glass). Express only renders the shell and injects `window.__BOOT__`.
 
 ## 🏗 Architecture
 
@@ -38,7 +38,7 @@ open-source components credited below.
 Browser (login / link resolution / live job log / library)
    │ HTTP + SSE
    ▼
-amdl-web container ── frontend (Node + Express + EJS)
+amdl-web container ── frontend (Node + Express shell + React SPA)
    │  spawns a child process (one private config.yaml per job)
    ▼
 apple-music-dl ── ripper (Go; uses Temari to perform FairPlay decryption)
@@ -64,7 +64,8 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for design notes.
 ├── config.example.yaml       # engine config template (exit-on-error / output dirs / lyrics)
 ├── web/                      # frontend source
 │   ├── src/                  #   Express app, auth, Apple catalog client, ripper adapter, queue
-│   ├── views/                #   EJS templates
+│   ├── app/                  #   React SPA (Vite + Tailwind + Liquid Glass)
+│   ├── views/                #   next.ejs shell only
 │   ├── public/               #   stylesheet and browser script (no framework)
 │   └── test/                 #   unit tests (engine output parsing / link parsing)
 ├── smoke-wrapper.sh          # credential-free smoke test (startup path and /status)

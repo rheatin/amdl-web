@@ -4,6 +4,7 @@ import type { Boot } from "../boot";
 
 type LoginBoot = Extract<Boot, { path: "login" }>;
 import { GlassButton } from "../components/liquid-glass/glass-button";
+import { Panel } from "../shell/Panel";
 
 export function Login({ boot }: { boot: LoginBoot }) {
   const [username, setUsername] = useState("");
@@ -28,7 +29,7 @@ export function Login({ boot }: { boot: LoginBoot }) {
 
   return (
     <div className="flex min-h-screen items-center justify-center px-6 py-16">
-      <div className="w-full max-w-[400px] rounded-3xl border border-white/10 bg-white/[0.045] p-10 shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_50px_90px_-50px_rgba(0,0,0,.95)] backdrop-blur-2xl">
+      <Panel className="w-full max-w-[400px] p-10">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
           <span
             aria-hidden
@@ -89,7 +90,7 @@ export function Login({ boot }: { boot: LoginBoot }) {
             {pending ? "请稍候…" : firstRun ? "创建并登录" : "登录"}
           </GlassButton>
         </form>
-      </div>
+      </Panel>
     </div>
   );
 }

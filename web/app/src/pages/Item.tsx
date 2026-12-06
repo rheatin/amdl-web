@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Boot } from "../boot";
 import { api, artUrl, fmtDuration } from "../api";
 import type { ItemTrack } from "../types";
@@ -6,6 +7,7 @@ import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
+import { Panel } from "../shell/Panel";
 
 type ItemBoot = Extract<Boot, { path: "item" }>;
 const KIND_LABEL: Record<string, string> = { album: "专辑", playlist: "播放列表", song: "单曲", artist: "艺人", "music-video": "音乐视频" };
@@ -13,6 +15,7 @@ const KIND_LABEL: Record<string, string> = { album: "专辑", playlist: "播放�
 export function Item({ boot }: { boot: ItemBoot }) {
   const d = boot.detail;
   const player = usePlayer();
+  const [dlPending, setDlPending] = useState(false);
 
   async function download(body: Record<string, unknown>, label: string) {
     try {
@@ -24,24 +27,30 @@ export function Item({ boot }: { boot: ItemBoot }) {
     }
   }
 
-  function downloadAll() {
+  async function downloadAll(): Promise<void> {
     if (!d) return;
+    setDlPending(true);
     const codec = d.kind === "music-video" ? "mv" : "alac";
-    void download(
-      {
-        url: d.url,
-        codec,
-        ...(boot.region ? { region: boot.region } : {}),
-        meta: {
-          title: d.name,
-          artistName: d.artistName,
-          albumName: d.kind === "album" ? d.name : "",
-          artwork: d.artwork,
-          expectedTracks: d.trackCount
-        }
-      },
-      d.name
-    );
+    const body: Record<string, unknown> = {
+      url: d.url,
+      codec,
+      meta: {
+        title: d.name,
+        artistName: d.artistName,
+        albumName: d.kind === "album" ? d.name : "",
+        artwork: d.artwork,
+        expectedTracks: d.trackCount
+      }
+    };
+    if (boot.region) body.region = boot.region;
+    try {
+      const { job } = await api.createJob(body);
+      toast.success(`已加入队列 #${job.id}`, { description: d.name });
+      window.setTimeout(() => window.location.assign(`${boot.base}/jobs?job=${job.id}`), 500);
+    } catch (e) {
+      toast.error("加入队列失败", { description: (e as Error).message });
+      setDlPending(false);
+    }
   }
 
   function downloadTrack(t: ItemTrack) {
@@ -76,12 +85,12 @@ export function Item({ boot }: { boot: ItemBoot }) {
       <Nav base={boot.base} user={boot.user || ""} current="discover" />
       <main className="page">
         {boot.error ? (
-          <div className="panel p-8 text-[14px] text-red-300">取不到这条记录：{boot.error}</div>
+          <Panel className="p-8 text-[14px] text-red-300">取不到这条记录：{boot.error}</Panel>
         ) : !d ? (
-          <div className="panel p-8 text-[14px] text-[var(--muted)]">这条记录不存在，或者当前商店没有它。</div>
+          <Panel className="p-8 text-[14px] text-[var(--muted)]">这条记录不存在，或者当前商店没有它。</Panel>
         ) : (
           <>
-            <section className="panel mb-7 overflow-hidden">
+            <Panel className="mb-7 overflow-hidden">
               <div className="item-hero">
                 {d.artwork ? <img src={artUrl(d.artwork, 600)} alt={`${d.name} 封面`} className="item-art" /> : <div className="item-art no-art">♪</div>}
                 <div className="min-w-0">
@@ -96,16 +105,22 @@ export function Item({ boot }: { boot: ItemBoot }) {
                   </div>
                   {d.description && <p className="mt-4 max-w-3xl text-[13px] leading-6 text-[var(--muted)]">{d.description}</p>}
                   {(d.kind === "album" || d.kind === "playlist" || d.kind === "song" || d.kind === "music-video") && d.url && (
-                    <GlassButton material="tinted" className="mt-5 bg-sky-500 px-5 text-white" onClick={downloadAll}>
-                      {d.kind === "album" ? "下载整张专辑" : d.kind === "playlist" ? "下载整个播放列表" : d.kind === "music-video" ? "下载 MV" : "下载"}
+                    <GlassButton
+                      size="lg"
+                      material="tinted"
+                      className="mt-5 bg-sky-500 px-6 text-white"
+                      disabled={dlPending}
+                      onClick={() => void downloadAll()}
+                    >
+                      {dlPending ? "加入队列…" : "下载"}
                     </GlassButton>
                   )}
                 </div>
               </div>
-            </section>
+            </Panel>
 
             {(d.tracks.length > 0 || d.kind === "album" || d.kind === "playlist") && (
-            <section className="panel mb-7 p-5 sm:p-6">
+            <Panel className="mb-7 p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-[15px] font-semibold">曲目</h2>
                 <span className="text-[12px] text-[var(--muted)]">
@@ -143,7 +158,7 @@ export function Item({ boot }: { boot: ItemBoot }) {
                   ))}
                 </ul>
               )}
-            </section>
+            </Panel>
             )}
 
             <div className="flex items-center gap-5 text-[13px] text-[var(--muted)]">
