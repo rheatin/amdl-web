@@ -466,6 +466,7 @@ app.get("/login", (req: Request, res: Response) => {
         return;
     }
     res.render("login", {
+        mainClass: "centered",
         firstRun: store.users().length === 0,
         error: typeof req.query["error"] === "string" ? req.query["error"] : null
     });

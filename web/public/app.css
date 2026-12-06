@@ -4908,3 +4908,317 @@ main > .card:first-child .card-title {
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent 100%);
     mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent 100%);
 }
+
+/* ==========================================================================
+   29. Liquid Glass 材质
+   ==========================================================================
+ *
+ * 参考 https://liquidglass.onemorethink.dev（React + Tailwind + WebGL 组件库）。
+ * 本站是服务端渲染 + 原生 CSS，不引入它的 React 包与 WebGL 引擎；
+ * 按它的布局规则复刻材质：
+ *
+ *   · 玻璃只用在「控件」上 —— 导航、页签、播放条、输入、按钮、提示条；
+ *     承载内容的盒子（.card / 队列 / 货架）仍是普通面板，否则文字对比度失控。
+ *   · 透明玻璃要有东西可折射。所以先给 body 铺一层极淡的环境色，
+ *     backdrop-filter 才有可模糊的内容；铺在纯色上只会得到一块灰。
+ *   · 对比度优先：玻璃上的正文一律用 --fg / --fg-muted，不用半透明文字。
+ */
+:root {
+    --glass-fill: rgba(255, 255, 255, 0.045);
+    --glass-fill-strong: rgba(255, 255, 255, 0.085);
+    --glass-edge: rgba(255, 255, 255, 0.09);
+    --glass-edge-hi: rgba(255, 255, 255, 0.18);
+    --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.38);
+    --glass-drop: 0 26px 60px -36px rgba(0, 0, 0, 0.9);
+}
+
+/* 环境色：两块很淡的青/紫光，固定在视口上；导航与播放条从它们上面滑过时才有折射感 */
+body {
+    background-color: var(--bg);
+    background-image:
+        radial-gradient(46% 40% at 14% -6%, rgba(0, 242, 255, 0.10), transparent 70%),
+        radial-gradient(40% 36% at 94% 4%, rgba(138, 43, 226, 0.12), transparent 72%),
+        radial-gradient(48% 42% at 56% 106%, rgba(0, 242, 255, 0.045), transparent 70%);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+}
+
+/* --- 导航：透明玻璃条 ------------------------------------------------ */
+.nav {
+    background: color-mix(in srgb, var(--bg) 55%, transparent);
+    backdrop-filter: blur(26px) saturate(1.7);
+    -webkit-backdrop-filter: blur(26px) saturate(1.7);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 18px 40px -28px rgba(0, 0, 0, 0.9);
+}
+
+/* --- 面板：普通底，但加一道上缘高光，避免"纯色块"的平 ---------------- */
+.card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012));
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    box-shadow: var(--glass-drop), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* --- 页签：玻璃分段控件 ---------------------------------------------- */
+.tabs {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 4px;
+    box-shadow: var(--glass-rim);
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+
+/*
+ * 选中项是一枚「玻璃透镜」：上缘高光 + 下落阴影。
+ * 注意字体：JetBrains Mono 没有 CJK 字形，「全部 / 进行中 / 已结束」
+ * 会落到系统回退字体，与数字的等宽字形混排 —— 这正是用户看到的"回退字体"。
+ */
+.tab {
+    font-family: var(--font);
+    letter-spacing: 0;
+    color: var(--fg-muted);
+    border-radius: 10px;
+    padding: 7px 13px;
+}
+
+.tab:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--fg);
+}
+
+.tab[aria-selected="true"] {
+    color: var(--accent);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.045));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px -8px rgba(0, 0, 0, 0.7);
+}
+
+/* 不可用的页签不再叠一层透明度 —— 那会把文字压到看不太清 */
+.tab:disabled {
+    color: var(--fg-dim);
+    opacity: 1;
+    cursor: default;
+}
+
+.tab .n {
+    opacity: 0.85;
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- 播放条：更强的玻璃 ---------------------------------------------- */
+.player {
+    background: color-mix(in srgb, var(--bg) 52%, transparent);
+    backdrop-filter: blur(28px) saturate(1.8);
+    -webkit-backdrop-filter: blur(28px) saturate(1.8);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 -22px 44px -32px rgba(0, 0, 0, 0.9);
+}
+
+/* --- 控件：输入框与次级按钮也用玻璃，主按钮加一道顶光 ---------------- */
+input:not([type="radio"]):not([type="checkbox"]),
+select,
+textarea {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+input:not([type="radio"]):not([type="checkbox"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 3px var(--accent-soft), inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.ghost,
+button.ghost {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.ghost:hover:not(:disabled),
+button.ghost:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.075);
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+.hero-go,
+.dl-primary-inline,
+button[type="submit"]:not(.ghost) {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 12px 30px -14px rgba(0, 242, 255, 0.55);
+}
+
+/* --- 提示条 ---------------------------------------------------------- */
+.toast {
+    background: color-mix(in srgb, var(--surface) 62%, transparent);
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), var(--glass-drop);
+}
+
+/* --- 队列选中态：左侧一枚圆头短条，代替整条 2px 描边 -----------------
+ *
+ * 之前是 inset 2px 0 0 accent：从行顶部拉到行底部、没有圆角，
+ * 看起来像一条没画完的进度条，而不是"当前选中"。
+ */
+.qrow {
+    position: relative;
+}
+
+.qrow[aria-selected="true"] {
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+    box-shadow: none;
+}
+
+.qrow[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 35%, transparent));
+    pointer-events: none;
+}
+
+/* ==========================================================================
+   30. 含中文的界面文字不要走等宽
+   ==========================================================================
+ *
+ * JetBrains Mono 只覆盖 Latin。凡是可能出现汉字/假名的位置，一旦指定等宽，
+ * 那些字就落到系统回退字体 —— 与旁边的数字、拉丁字母不是同一套字形，
+ * 字重和字距都对不上，看起来就是"虚"和"回退字体"。
+ *
+ * 等宽只保留给：代码块、纯数字（时间/序号/体积）、全大写的仪表盘标签。
+ */
+.tab,
+.bar-actions button,
+.hero-field input,
+.tracklist .dl,
+.pv-tr,
+#shelves-state,
+.fold-block > summary .fold-hint,
+.spec-k,
+.q-chip,
+.dl-spec,
+.qrow-meta,
+.q-detail {
+    font-family: var(--font);
+}
+
+.qrow-meta,
+.dl-spec,
+.q-detail {
+    font-variant-numeric: tabular-nums;
+}
+
+/* 仪表盘标签里的中文（详情页的「专辑」）也不用等宽 */
+.item-info .label {
+    font-family: var(--font);
+    letter-spacing: 0.04em;
+}
+
+/* ---- 31. 页签的字重与对比：中文不再"发虚" ----
+ *
+ * 13px 的系统中文字体在 550 字重下会落到 Regular，而旁边的数字走 Inter 550 ——
+ * 同一行里汉字比数字细一档，视觉上就是"糊"。
+ * 600 让 CJK 拿到 Semibold（雅黑 UI / 苹方都有），同时把次级页签提亮一档。
+ */
+.tab {
+    font-weight: 600;
+    color: #aeb8c7;
+}
+
+.tab:disabled {
+    color: #707c8c;
+}
+
+/* ---- 32. 队列：失败进度条要有可见的轨道 ----
+ *
+ * 0/1 时填充只有 2%（一个 6px 的短横），轨道原本是深色、几乎看不见，
+ * 于是那截短横孤立地悬在艺人名下面，像一条误画的线。
+ * 轨道染上极淡的红色，短横才有"这是进度"的语境。
+ */
+.pbar.bad {
+    background: rgba(255, 92, 92, 0.12);
+    border-color: rgba(255, 92, 92, 0.22);
+}
+
+/* ---- 33. 主操作区与导航的玻璃收口 ----
+ *
+ * hero 是每页最大的控件容器（粘贴链接 / 搜索），此前是一块纯色的 --surface。
+ * 给它同一套材质：上缘高光 + 下落阴影，边框压到 8% 白。
+ * 导航的 active 下划线改成两端渐隐，避免在玻璃条上出现一段生硬的实色短线。
+ */
+.hero {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+    border-color: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), var(--glass-drop);
+}
+
+.nav nav a.active::after {
+    background: linear-gradient(90deg, transparent, var(--accent) 18%, var(--accent) 82%, transparent);
+    box-shadow: 0 0 10px var(--accent-glow);
+}
+
+/* ---- 34. 进度条不要拉成一整行的分隔线 ----
+ *
+ * 队列行很宽（约 900px），3px 的进度条铺满后就是一条横线：
+ * 失败时整行看起来像被红线划开。只给单曲进度需要的长度，左对齐。
+ */
+.pbar {
+    max-width: 320px;
+}
+
+/* ---- 35. 登录页：恢复它的玻璃卡 ----
+ *
+ * 「页首不再套盒子」那条规则是 main > .card:first-child，
+ * 登录页的唯一一张卡也命中了它 —— 于是表单直接落在画布上，
+ * 没有边框、没有内边距，看起来像一张没写完的页面。
+ * 登录页是独立场景（main.centered），给它一张真正的玻璃卡。
+ */
+main.centered {
+    padding: var(--space-10) var(--space-6);
+}
+
+main.centered > .card {
+    width: min(400px, 100%);
+    max-width: 400px;
+    padding: var(--space-10) var(--space-8);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.02));
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 24px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 50px 90px -50px rgba(0, 0, 0, 0.95);
+    backdrop-filter: blur(34px) saturate(1.7);
+    -webkit-backdrop-filter: blur(34px) saturate(1.7);
+}
+
+main.centered .brand-block {
+    margin-bottom: var(--space-8);
+}
+
+main.centered .brand-block .mark {
+    width: 58px;
+    height: 58px;
+    border-radius: 18px;
+    box-shadow: 0 18px 44px -18px rgba(0, 242, 255, 0.45);
+}
+
+main.centered form.stack {
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+}
+
+main.centered form input,
+main.centered form button[type="submit"] {
+    height: 48px;
+}
+
+main.centered form button[type="submit"] {
+    font-size: var(--text-md);
+    letter-spacing: 0.02em;
+}

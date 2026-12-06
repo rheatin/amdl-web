@@ -44,6 +44,7 @@ const TAG_CLASS = { done: "ok", partial: "hires", failed: "", cancelled: "", que
             <span class="qrow-title" title="<%= j.url %>"><%= rowTitle %></span>
             <span class="tag <%= TAG_CLASS[j.status] || "" %>"><%= statusText[j.status] || j.status %></span>
             <% if (active && p.spec) { %><span class="q-chip"><%= p.spec %></span><% } %>
+            <span class="q-chip"><%= j.codec %></span>
         </div>
 
         <div class="qrow-sub">
@@ -64,7 +65,6 @@ const TAG_CLASS = { done: "ok", partial: "hires", failed: "", cancelled: "", que
             <% } %>
             <span class="grow"></span>
             <% if (active && p.rate) { %><span class="muted"><%= p.rate %></span><% } %>
-            <span class="q-chip"><%= j.codec %></span>
         </div>
     </div>
 
