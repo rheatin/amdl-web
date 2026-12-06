@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GlassActionButton } from "../components/liquid-glass/glass-action-button";
 import type { Boot } from "../boot";
 import { api, artUrl, fmtDuration } from "../api";
 import type { ItemTrack } from "../types";
@@ -15,7 +16,6 @@ const KIND_LABEL: Record<string, string> = { album: "专辑", playlist: "播放�
 export function Item({ boot }: { boot: ItemBoot }) {
   const d = boot.detail;
   const player = usePlayer();
-  const [dlPending, setDlPending] = useState(false);
 
   async function download(body: Record<string, unknown>, label: string) {
     try {
@@ -29,7 +29,6 @@ export function Item({ boot }: { boot: ItemBoot }) {
 
   async function downloadAll(): Promise<void> {
     if (!d) return;
-    setDlPending(true);
     const codec = d.kind === "music-video" ? "mv" : "alac";
     const body: Record<string, unknown> = {
       url: d.url,
@@ -43,14 +42,9 @@ export function Item({ boot }: { boot: ItemBoot }) {
       }
     };
     if (boot.region) body.region = boot.region;
-    try {
-      const { job } = await api.createJob(body);
-      toast.success(`已加入队列 #${job.id}`, { description: d.name });
-      window.setTimeout(() => window.location.assign(`${boot.base}/jobs?job=${job.id}`), 500);
-    } catch (e) {
-      toast.error("加入队列失败", { description: (e as Error).message });
-      setDlPending(false);
-    }
+    const { job } = await api.createJob(body);
+    toast.success(`已加入队列 #${job.id}`, { description: d.name });
+    window.setTimeout(() => window.location.assign(`${boot.base}/jobs?job=${job.id}`), 800);
   }
 
   function downloadTrack(t: ItemTrack) {
@@ -105,15 +99,17 @@ export function Item({ boot }: { boot: ItemBoot }) {
                   </div>
                   {d.description && <p className="mt-4 max-w-3xl text-[13px] leading-6 text-[var(--muted)]">{d.description}</p>}
                   {(d.kind === "album" || d.kind === "playlist" || d.kind === "song" || d.kind === "music-video") && d.url && (
-                    <GlassButton
+                    <GlassActionButton
                       size="lg"
                       material="tinted"
-                      className="mt-5 bg-sky-500 px-6 text-white"
-                      disabled={dlPending}
-                      onClick={() => void downloadAll()}
+                      className="mt-5 bg-sky-500 text-white"
+                      pendingLabel="加入中"
+                      successLabel="已加入"
+                      onAction={downloadAll}
+                      onActionError={(e) => toast.error("加入队列失败", { description: (e as Error).message })}
                     >
-                      {dlPending ? "加入队列…" : "下载"}
-                    </GlassButton>
+                      下载
+                    </GlassActionButton>
                   )}
                 </div>
               </div>

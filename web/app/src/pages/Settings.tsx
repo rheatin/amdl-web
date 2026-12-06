@@ -4,6 +4,7 @@ import { api } from "../api";
 import type { Field } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from "../components/liquid-glass/glass-dialog";
+import { GlassActionButton } from "../components/liquid-glass/glass-action-button";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
 import { Switch } from "../components/liquid-glass/controls/Switch";
 import { RangeSlider } from "../components/liquid-glass/controls/RangeSlider";
@@ -59,7 +60,6 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
   const [code, setCode] = useState("");
   const [tfa, setTfa] = useState("");
   const [fileOpen, setFileOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
 
   const dirty = useMemo(() => fields.filter((f) => values[f.name] !== f.value), [fields, values]);
   const byName = useMemo(() => new Map(fields.map((f) => [f.name, f])), [fields]);
@@ -69,21 +69,13 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
       setMessage("没有变化");
       return;
     }
-    setSaving(true);
     setMessage("");
-    try {
-      const payload = Object.fromEntries(dirty.map((f) => [f.name, values[f.name] ?? ""]));
-      const res = await api.saveConfig(payload);
-      setFields(res.fields);
-      setValues(valuesOf(res.fields));
-      setMessage(res.written.length ? `已写入 ${res.written.length} 项，立即生效（备份 config.yaml.bak）` : "写入完成，但值没有变化");
-      toast.success("已保存");
-    } catch (e) {
-      setMessage((e as Error).message);
-      toast.error("保存失败", { description: (e as Error).message });
-    } finally {
-      setSaving(false);
-    }
+    const payload = Object.fromEntries(dirty.map((f) => [f.name, values[f.name] ?? ""]));
+    const res = await api.saveConfig(payload);
+    setFields(res.fields);
+    setValues(valuesOf(res.fields));
+    setMessage(res.written.length ? `已写入 ${res.written.length} 项，立即生效（备份 config.yaml.bak）` : "写入完成，但值没有变化");
+    toast.success("已保存");
   }
 
   function revert() {
@@ -171,9 +163,21 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                 );
               })}
               <div className="flex flex-wrap items-center gap-3">
-                <GlassButton material="tinted" className="bg-sky-500 text-white" onClick={() => void save()} disabled={saving}>
-                  {saving ? "保存中…" : "保存"}
-                </GlassButton>
+                <GlassActionButton
+                  material="tinted"
+                  className="bg-sky-500 text-white"
+                  pendingLabel="保存中"
+                  successLabel="已保存"
+                  errorLabel="保存失败"
+                  resetAfter={1800}
+                  onAction={save}
+                  onActionError={(e) => {
+                    setMessage((e as Error).message);
+                    toast.error("保存失败", { description: (e as Error).message });
+                  }}
+                >
+                  保存
+                </GlassActionButton>
                 <GlassButton onClick={revert} disabled={dirty.length === 0}>放弃修改</GlassButton>
                 {dirty.length > 0 && <span className="text-[12px] text-[var(--muted)]">{dirty.length} 项未保存</span>}
                 {message && <span className="text-[12px] text-[var(--muted)]">{message}</span>}

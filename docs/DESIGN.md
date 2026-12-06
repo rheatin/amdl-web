@@ -231,10 +231,12 @@ wrapper 给出 96 kHz / 24-bit，目录只给 48 kHz / 24-bit。兜底只用于 
   GlassPopover、GlassDropdownMenu、GlassSearch、GlassBadge、GlassToaster。
 - **导航命令面板**：`Ctrl/Cmd+K` 打开 GlassDialog + GlassSearch，按页面/账号分两层；
   用户菜单用 GlassDropdownMenu；队列计数用 GlassBadge。
-- **有意不用**：GlassActionButton 的标签在当前环境里会被裁成首字（CJK 度量问题，
-  已试过 `scrollWidth` 与 `max-content` 仍无效），因此用 GlassButton + 局部 pending 状态；
-  GlassSweep 需要同文档的 view transition，而本站导航是整页加载，硬接会在中途丢页。
-  内容卡片统一 GlassCard，列表行与封面卡片不套第二层玻璃。
+- **GlassActionButton**：用在详情页「下载」与设置页「保存」。此前中文标签被裁成首字，
+  根因不是组件度量，而是 `index.css` 里未分层的 `* { box-sizing: border-box }` 覆盖了
+  Tailwind utilities 层的 `.box-content`，标签盒把 16px 内边距算进文字宽度。删掉那条全局规则后
+  组件原样工作（组件包源码未改）。
+- **仍未使用 GlassSweep**：它需要同文档的 view transition，而本站导航是整页加载，
+  硬接会在扫过中途丢页。内容卡片统一 GlassCard，列表行与封面卡片不套第二层玻璃。
 - **字体**：Inter Variable 由 `@fontsource-variable/inter` 自托管，不发外部请求；
   等宽走系统 `ui-monospace`。整站固定 `class="dark"`，让组件包的 `dark:` 变体走 class
   而不是系统偏好。
