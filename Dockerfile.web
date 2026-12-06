@@ -34,7 +34,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 go build -o /out/apple-music-dl main.go
 
 # ------------------------------------------------------------- frontend (Node)
-FROM node:24-bookworm AS web-build
+FROM node:25-bookworm AS web-build
 WORKDIR /app
 COPY web/package.json web/package-lock.json* ./
 RUN npm ci --no-audit --no-fund || npm install --no-audit --no-fund
@@ -47,7 +47,7 @@ RUN npm run build && cd app && npm run typecheck && npm run build
 RUN npm prune --omit=dev
 
 # --------------------------------------------------------------------- runtime
-FROM node:24-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 
 # Go 运行时需要【系统 CA 证书库】来验证 TLS，而 node:*-slim 不带 ca-certificates。
 # 症状极具迷惑性：前端 fetch（Node 自带 CA）一切正常，引擎却报
