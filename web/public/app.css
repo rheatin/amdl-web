@@ -4881,3 +4881,17 @@ main > .card:first-child .card-title {
 .wall {
     margin: var(--space-5) 0 0;
 }
+
+/* ---- 27. 播放条与页面同一条边线 ----
+ *
+ * 播放条是 position:fixed 的整宽容器，内容贴着视口边（16px）；
+ * 而导航与正文是 max-width: var(--page-w) 居中的（1440 屏内边距 32px，
+ * 1920 屏两侧各留 180px 白边）。宽屏下播放按钮因此比导航左移一截。
+ * 用同一套算式把内边距推到页面内容的边线上。
+ */
+@media (min-width: 641px) {
+    .player {
+        padding-left: max(var(--space-4), calc((100vw - var(--page-w)) / 2 + var(--space-8)));
+        padding-right: max(var(--space-4), calc((100vw - var(--page-w)) / 2 + var(--space-8)));
+    }
+}
