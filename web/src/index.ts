@@ -1,4 +1,4 @@
-import express, { type Request, type Response } from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { coverBeside, saveDirs } from "./landed.js";
@@ -78,6 +78,8 @@ app.disable("x-powered-by");
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json({ limit: "64kb" }));
 app.use("/static", express.static(path.join(here, "..", "public")));
+/* React 前端（迁移预览）：/app 提供构建产物，/next 提供带 boot 数据的 HTML 外壳。 */
+app.use("/app", express.static(path.join(here, "..", "public", "app")));
 
 app.use(attachUser);
 
@@ -459,6 +461,57 @@ app.get("/search/results/stream", requireAuth, async (req: Request, res: Respons
 });
 
 /* ------------------------------------------------------------------ pages */
+
+/*
+ * React 前端迁移预览（/next）。
+ *
+ * 旧页面仍在原路径运行；这里只为已经迁移的页面提供外壳与 boot 数据，
+ * 用于在不破坏现有界面的前提下验证组件与数据接线。全部页面迁完后，
+ * 这些路由会接管原路径。
+ */
+const NEXT_BASE = "/next";
+
+function requireNextAuth(req: Request, res: Response, next: NextFunction): void {
+    if (!res.locals.user) {
+        res.redirect(NEXT_BASE + "/login");
+        return;
+    }
+    next();
+}
+
+app.get(NEXT_BASE + "/login", (req: Request, res: Response) => {
+    if (res.locals.user) {
+        res.redirect(NEXT_BASE);
+        return;
+    }
+    res.render("next", {
+        boot: {
+            path: "login",
+            base: NEXT_BASE,
+            firstRun: store.users().length === 0,
+            error: typeof req.query["error"] === "string" ? req.query["error"] : null
+        }
+    });
+});
+
+app.get(NEXT_BASE, requireNextAuth, (_req: Request, res: Response) => {
+    res.render("next", {
+        boot: {
+            path: "discover",
+            base: NEXT_BASE,
+            user: (res.locals.user as { username: string }).username,
+            storefront: storefront(),
+            regionLabel: regionLabel(storefront()),
+            hrefs: {
+                discover: NEXT_BASE,
+                jobs: "/jobs",
+                library: "/library",
+                settings: "/settings",
+                search: "/search"
+            }
+        }
+    });
+});
 
 app.get("/login", (req: Request, res: Response) => {
     if (res.locals.user) {

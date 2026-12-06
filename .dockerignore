@@ -7,3 +7,8 @@
 !engine/**
 !config.yaml
 !config.example.yaml
+
+# React 前端：依赖与产物由镜像内的构建阶段生成
+web/app/node_modules
+web/app/dist
+web/public/app

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>amdl-web</title>
+    <meta name="description" content="自托管 Apple Music 下载站点 —— wrapper-lite + apple-music-dl">
+    <link rel="stylesheet" href="/app/app.css?v=<%= assetVersion %>">
+</head>
+<body>
+<div id="root"></div>
+<script>window.__BOOT__ = <%- JSON.stringify(boot).replace(/</g, "\\u003c") %>;</script>
+<script type="module" src="/app/app.js?v=<%= assetVersion %>"></script>
+</body>
+</html>

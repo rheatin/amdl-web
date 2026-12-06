@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg: #05070c;
+  --fg: #e7ecf5;
+  --muted: #a6b1c1;
+  --dim: #7b8797;
+  --line: rgba(255, 255, 255, 0.1);
+  --accent: #2ee6ff;
+  --accent-fg: #04121a;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(58% 46% at 8% -10%, rgba(56, 189, 248, 0.22), transparent 66%),
+    radial-gradient(46% 40% at 92% -4%, rgba(139, 92, 246, 0.24), transparent 68%),
+    radial-gradient(64% 50% at 50% 108%, rgba(20, 184, 166, 0.1), transparent 70%),
+    linear-gradient(180deg, #0a0f1a 0%, #06080e 42%, #05070c 100%);
+  background-attachment: fixed;
+  color: var(--fg);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.page {
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 40px 32px 96px;
+  flex: 1;
+}
+
+.muted {
+  color: var(--muted);
+}
+.dim {
+  color: var(--dim);
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 24px 16px 64px;
+  }
+}
