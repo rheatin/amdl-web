@@ -4610,3 +4610,274 @@ main > .card:first-child .card-title {
         margin-left: 0;
     }
 }
+
+/* ---- 18. 配置页：并把排障信息收起来 ----
+ *
+ * 设置页原本一路往下排 7 张卡，最后一张把整份 config.yaml 常驻展开，
+ * 页面实测 5510 CSS px —— 找「音质上限」要滚三屏。
+ *
+ * 两处改动：
+ *   1. 「音质与画质上限」「地区与语言」都是短卡，并排放；
+ *   2. 凭据状态 + 完整文件是排障时才看的，收进 <details>。
+ */
+.settings-duo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .settings-duo {
+        grid-template-columns: 1fr;
+    }
+}
+
+.fold-block {
+    margin-top: var(--space-3);
+    border-top: 1px solid var(--line-soft);
+}
+
+.fold-block > summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+    list-style: none;
+    cursor: pointer;
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+    transition: color var(--dur-fast) var(--ease-out);
+}
+
+.fold-block > summary:hover {
+    color: var(--fg);
+}
+
+.fold-block > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* 折叠标记：两条边拼出的箭头，展开时转 90° */
+.fold-block > summary::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.fold-block[open] > summary::before {
+    transform: rotate(45deg);
+}
+
+.fold-block > summary .fold-hint {
+    margin-left: auto;
+    color: var(--fg-dim);
+    font-family: var(--mono);
+    font-size: var(--text-xs);
+}
+
+/* ---- 19. 队列：完成的任务不再画一条满格进度条 ----
+ *
+ * 12 条完成的任务 = 12 条青色横线，进度信息早就由「完成」徽章与 1/1 说清楚了，
+ * 满条只剩装饰，还和行分隔线抢注意力。运行中 / 失败 / 部分完成仍然要画。
+ */
+.pbar.ok {
+    display: none;
+}
+
+/* ---- 20. 无封面的货架卡：给一个占位音符 ----
+ *
+ * 之前 .chart-art.no-art 只有一层几乎看不出来的渐变，实测像一块坏图。
+ * 占位图形统一由第 21 节画在容器上，这里只保证它是居中容器。
+ */
+.chart-art.no-art {
+    display: grid;
+    place-items: center;
+}
+
+/* ---- 21. 封面取不到时也要有「这是封面位」的说明 ----
+ *
+ * 货架上 2022年3月 那张卡实测是一块近黑的空方框：artwork URL 存在但取失败，
+ * <img> 加载不出来，alt="" 又不显示任何替代内容。之前只为「根本没有 artwork」
+ * 加了 .no-art，覆盖不到「URL 有、图挂了」这种情况。
+ *
+ * 做法：把占位图形画在封面容器上（z-index:0），图片盖在上面（z-index:1）。
+ * 图正常时看不到它；图挂了，容器背景 + 音符就露出来。两种情况一套规则。
+ */
+.chart-art::after,
+.cover-art::after {
+    content: "♪";
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: var(--text-2xl);
+    line-height: 1;
+    color: var(--fg-dim);
+    opacity: 0.4;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.chart-art img,
+.cover-art img {
+    position: relative;
+    z-index: 1;
+}
+
+/* 详情页页首的说明行：与按钮保持一档间距，不再用内联 style */
+.item-note {
+    margin-top: var(--space-3);
+}
+
+/* ---- 22. 配置页的两处横向对齐 ----
+ *
+ * 1. 2FA 输入框：全局 input{width:100%} 让它独占一行，按钮被挤到下一行左侧。
+ *    验证码是 6 位数字，不需要 900px；给个固定宽度，按钮才能跟在右边。
+ * 2. 「复制全文」原本挂在说明段落的末尾，跟着文字折行。挪进折叠区顶部，
+ *    右对齐 —— 它是折叠内容的动作，不是说明文字的一部分。
+ */
+#tfa-form input {
+    flex: 0 1 220px;
+    width: auto;
+}
+
+.fold-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--space-2);
+}
+
+/* ---- 23. 详情页页首：把主操作贴到右边界 ----
+ *
+ * 页首原本是 flex：封面 + 一段文字，主按钮压在文字下面。
+ * 内容只有左半边，右侧 700px 全空，整页看起来像没铺满。
+ *
+ * 改成三栏网格：封面 | 信息 | 主操作。按钮贴右边界并与封面垂直居中，
+ * 与下方曲目卡的右边界对齐。
+ */
+.item-hero {
+    display: grid;
+    grid-template-columns: 176px minmax(0, 1fr) auto;
+    gap: var(--space-6);
+    align-items: start;
+}
+
+.item-cta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-2);
+    align-self: center;
+}
+
+@media (max-width: 860px) {
+    .item-hero {
+        grid-template-columns: 1fr;
+    }
+
+    .item-cta {
+        align-self: stretch;
+        align-items: stretch;
+    }
+
+    .item-cta .dl-primary-inline {
+        justify-content: center;
+    }
+}
+
+/* ---- 24. 窄屏的三处实际错位 ----
+ *
+ * 1. 导航链接高度写死 64px，而手机上 --nav-h 是 52px：链接比导航条高 12px，
+ *    active 下划线从导航条底下露出来，看起来像一条浮空的青色短线。
+ * 2. 音乐库的 .album-grid 用 minmax(200px, 1fr)，390px 宽只能放一列，
+ *    封面被拉到 342px —— 一屏一张专辑。窄屏固定两列。
+ * 3. 曲目行：序号列 + 「下载」+「▶ 试听」把曲名挤到只剩三个字。
+ *    窄屏去掉序号，试听只留图标；曲名拿回宽度。
+ */
+@media (max-width: 640px) {
+    .nav nav a {
+        height: var(--nav-h);
+    }
+
+    .album-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-4);
+    }
+
+    .tracklist li {
+        gap: var(--space-2);
+    }
+
+    .tr-no {
+        display: none;
+    }
+
+    .pv-tr-text {
+        display: none;
+    }
+
+    .pv-tr {
+        padding: 0 var(--space-3);
+    }
+}
+
+/* ---- 25. 搜索结果网格左侧多出 40px ----
+ *
+ * .wall 是 <ul>：浏览器默认给它 padding-inline-start: 40px（还有上下 margin）。
+ * 桌面端表现为整个封面墙比「结果」标题缩进 40px，窄屏更糟 ——
+ * 308px 的可用宽度里 40px 被这条默认缩进吃掉，auto-fill 只算出一列 128px，
+ * 于是每张专辑占满整行、封面被拉到 268px。清掉列表默认值。
+ */
+.wall {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+/* ---- 26. 窄屏：搜索条换行、页签横滑 ----
+ *
+ * 搜索页的 hero-bar 是 nowrap 的：390px 宽下输入框只剩 73px，
+ * 连「周杰伦」都显示不全。
+ * 页签 6 个挤在 308px 里，每个 68px 宽，中文被逐字折成竖排。
+ */
+@media (max-width: 640px) {
+    .hero-bar {
+        flex-wrap: wrap;
+    }
+
+    .hero-bar .hero-field {
+        flex: 1 1 100%;
+    }
+
+    .hero-bar .inline-field {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+    .tabs .tab {
+        flex: none;
+        white-space: nowrap;
+    }
+}
+
+/* .wall 的上下 margin 原本由 <ul> 的默认值提供，第 25 节清零时把它一并拿掉了 ——
+   页签条与第一行封面之间因此贴在一起（实测重叠 17px）。只补回上方间距。 */
+.wall {
+    margin: var(--space-5) 0 0;
+}

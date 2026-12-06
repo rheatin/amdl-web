@@ -121,3 +121,45 @@ if (tfaForm) {
         }
     });
 }
+
+/* ------------------------------------------------------------------ 复制 */
+
+/*
+ * 「复制全文」按钮（引擎配置折叠区里）此前没有任何处理器 —— 点了什么都不会发生。
+ *
+ * navigator.clipboard 只在安全上下文可用（https 或 localhost）。这套东西通常
+ * 部署在局域网 http://…:2000，那里 clipboard 是 undefined，所以要留一条
+ * execCommand 的退路，而不是让按钮静默失败。
+ */
+document.addEventListener("click", async (ev) => {
+    const btn = ev.target.closest("[data-copy]");
+    if (!btn) return;
+    const sel = btn.getAttribute("data-copy");
+    const el = sel ? document.querySelector(sel) : null;
+    if (!el) return;
+
+    const text = el.textContent || "";
+    try {
+        await navigator.clipboard.writeText(text);
+        toast("已复制到剪贴板", "ok");
+        return;
+    } catch {
+        /* 继续走退路 */
+    }
+
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "-1000px";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+        ok = document.execCommand("copy");
+    } catch {
+        ok = false;
+    }
+    ta.remove();
+    toast(ok ? "已复制到剪贴板" : "复制失败，请在展开的文件里手动选择", ok ? "ok" : "err");
+});

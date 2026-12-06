@@ -126,12 +126,12 @@ function shelfCard(it, region) {
             })
             .join("");
 
-        /* 刷新时间：让"每天会变"这件事对用户可见 */
+        /* 刷新时间：让"每天会变"这件事对用户可见。
+           精确到秒的下次时间对用户没有意义，放在 title 里给想查的人看。 */
         if (state) {
             const at = data.nextUpdate ? new Date(data.nextUpdate) : null;
-            state.textContent = at && !Number.isNaN(at.getTime())
-                ? "每日更新 · 下次 " + at.toLocaleString()
-                : "每日更新";
+            state.textContent = "每日更新";
+            if (at && !Number.isNaN(at.getTime())) state.title = "下次刷新：" + at.toLocaleString();
         }
         wrap.hidden = false;
     })();

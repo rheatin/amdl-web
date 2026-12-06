@@ -158,6 +158,7 @@
     </table>
 </section>
 
+<div class="settings-duo">
 <section class="card">
     <h2 class="card-title">音质与画质上限（来自 <code>config.yaml</code>）</h2>
     <p class="muted small">
@@ -211,6 +212,7 @@
         </tbody>
     </table>
 </section>
+</div>
 
 <section class="card">
     <h2>引擎配置 <code>config.yaml</code>（凭据已打码）</h2>
@@ -224,21 +226,33 @@
         <p class="muted small">
             共 <b><%= engineKeys.length %></b> 个生效键。每个任务的私有配置都由这份文件复制而来，
             只额外写入 <code>lite-server</code>、<code>exit-on-error</code> 和你在任务页勾选的临时覆盖项。
-            <button type="button" class="ghost" data-copy="#engine-config">复制全文</button>
         </p>
-        <dl class="kv">
-            <% secrets.forEach(function (s) { %>
-                <dt><code><%= s.key %></code></dt>
-                <%# 这里必须用不转义的输出标签：注入的是下面这两个固定串，用转义标签会把标记本身当文本显示 %>
-                <dd><%- s.set ? '<span class="badge done">已配置</span>' : '<span class="badge failed">未配置</span>' %></dd>
-            <% }); %>
-        </dl>
-        <pre class="code" id="engine-config"><%= engineText %></pre>
-        <p class="muted small">
-            <code>media-user-token</code> 用于歌词 / 电台；留空则只能下载公开内容。
-            <code>authorization-token</code> 留空时引擎会自行抓取 dev token（失败时先看容器能否出网）。
-            本服务<strong>不保存、不代持</strong>你的 Apple 账号口令 —— 账号登录由 wrapper-lite 负责。
-        </p>
+        <%#
+          凭据状态 + 完整文件默认收起：这一段是排障用的，展开后光 config.yaml
+          就有几屏高，把它常驻展开会把整页拉到 5500px 以上，设置项反而找不到。
+        %>
+        <details class="fold-block">
+            <summary>
+                <span>凭据状态与完整文件</span>
+                <span class="fold-hint"><%= engineKeys.length %> 个键 · <%= engineText.split("\n").length %> 行</span>
+            </summary>
+            <div class="fold-actions">
+                <button type="button" class="ghost tiny" data-copy="#engine-config">复制全文</button>
+            </div>
+            <dl class="kv">
+                <% secrets.forEach(function (s) { %>
+                    <dt><code><%= s.key %></code></dt>
+                    <%# 这里必须用不转义的输出标签：注入的是下面这两个固定串，用转义标签会把标记本身当文本显示 %>
+                    <dd><%- s.set ? '<span class="badge done">已配置</span>' : '<span class="badge failed">未配置</span>' %></dd>
+                <% }); %>
+            </dl>
+            <pre class="code" id="engine-config"><%= engineText %></pre>
+            <p class="muted small">
+                <code>media-user-token</code> 用于歌词 / 电台；留空则只能下载公开内容。
+                <code>authorization-token</code> 留空时引擎会自行抓取 dev token（失败时先看容器能否出网）。
+                本服务<strong>不保存、不代持</strong>你的 Apple 账号口令 —— 账号登录由 wrapper-lite 负责。
+            </p>
+        </details>
     <% } %>
 </section>
 
