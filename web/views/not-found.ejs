@@ -1,0 +1,12 @@
+<%- include("partials/head") %>
+
+<section class="card narrow standalone">
+    <div class="label">404</div>
+    <h1 class="not-found-title">没找到这个页面</h1>
+    <p class="muted"><%= message %></p>
+    <p class="row">
+        <a class="ghost" href="<%= backHref %>">← <%= backLabel %></a>
+    </p>
+</section>
+
+<%- include("partials/foot") %>

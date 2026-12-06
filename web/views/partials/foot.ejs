@@ -12,6 +12,7 @@
 <div class="ambient ambient-b" aria-hidden="true"></div>
 <div class="ambient ambient-c" aria-hidden="true"></div>
 <script src="/static/app.js?v=<%= assetVersion %>"></script>
+<script src="/static/glass.js?v=<%= assetVersion %>" defer></script>
 <%#
   电台的"每次只备一首"逻辑单独一个文件：它的控制流容易写错
   （曾经把 station 给的两首都 await 完才返回，于是按播放要等约 50 秒才出声）。

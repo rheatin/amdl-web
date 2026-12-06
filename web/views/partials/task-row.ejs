@@ -51,7 +51,13 @@ const TAG_CLASS = { done: "ok", partial: "hires", failed: "", cancelled: "", que
             <% if (m && (m.artistName || m.albumName)) { %><%= m.artistName || "—" %><% if (m.albumName) { %> · <%= m.albumName %><% } %><% } else { %>#<%= j.id %> · <%= new Date(j.createdAt || Date.now()).toLocaleDateString() %><% } %>
         </div>
 
-        <div class="pbar <%= barState %>"><i style="width:<%= Math.max(2, barPct) %>%"></i></div>
+        <%#
+          失败且一首都没落盘时没有"进度"可言：0/1 已经在下面写清楚了。
+          画一条 320px 的红线只会像分隔线，还比文字更抢眼。
+        %>
+        <% if (!(barState === "bad" && landed === 0)) { %>
+            <div class="pbar <%= barState %>"><i style="width:<%= Math.max(2, barPct) %>%"></i></div>
+        <% } %>
 
         <div class="qrow-meta">
             <span class="qrow-pct <%= barState === "run" ? "live" : (barState === "ok" ? "ok" : (barState === "bad" ? "bad" : "")) %>">

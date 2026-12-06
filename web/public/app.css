@@ -378,26 +378,6 @@ pre code {
     padding: var(--space-2) var(--space-3);
 }
 
-.cover-mini {
-    width: 32px;
-    height: 32px;
-    flex: none;
-    border-radius: var(--radius-xs);
-    overflow: hidden;
-    background: var(--surface-2);
-}
-
-.cover-mini img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.cover-mini.no-art {
-    background: linear-gradient(135deg, var(--surface-2), var(--surface-3));
-}
-
 .inline-field {
     display: flex;
     align-items: center;
@@ -1883,26 +1863,6 @@ button.link {
     font-variant-numeric: tabular-nums;
 }
 
-/* 状态计数：用数字而非标签，"1 进行中" 读起来快过一串词 */
-.stat {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-}
-
-.stat b {
-    font-size: var(--text-2xl);
-    font-weight: 650;
-    letter-spacing: var(--tracking-tight);
-    font-variant-numeric: tabular-nums;
-    color: var(--fg);
-}
-
-.stat span {
-    font-size: var(--text-base);
-    color: var(--fg-muted);
-}
-
 /* 解释性内容：默认折叠成一个小问号，hover / 聚焦才展开。
    过去这些说明是常驻大段文字，占走了页面上最宽的位置。 */
 .why {
@@ -2048,40 +2008,6 @@ button.link {
 /* ==========================================================================
    7. 数据展示
    ========================================================================== */
-
-.list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-}
-
-.list li {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    font-size: var(--text-base);
-    transition: background var(--dur-fast) var(--ease-out);
-}
-
-.list li:hover {
-    background: var(--surface-2);
-}
-
-.list li.sel {
-    background: var(--accent-soft);
-    border-color: var(--accent-line);
-}
-
-.list li > .grow {
-    flex: 1;
-    min-width: 0;
-}
 
 .icon-btn {
     display: inline-grid;

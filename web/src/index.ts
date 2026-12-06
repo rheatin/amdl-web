@@ -1390,7 +1390,12 @@ app.get("/jobs/:id/config", requireAuth, (req: Request, res: Response) => {
     const id = Number(req.params.id);
     const job = store.job(id);
     if (!job) {
-        res.status(404).send("没有这个任务");
+        res.status(404).render("not-found", {
+            mainClass: "centered",
+            message: "没有这个任务。它可能已经被清理，或者这个 id 属于另一台机器。",
+            backHref: "/jobs",
+            backLabel: "回到任务"
+        });
         return;
     }
     const file = path.join(jobConfigDir(id), "config.yaml");
@@ -1456,6 +1461,25 @@ app.get("/api/jobs/:id/events", requireAuth, (req: Request, res: Response) => {
         clearInterval(heartbeat);
         unsubscribe();
         res.end();
+    });
+});
+
+/*
+ * 兜底 404。
+ *
+ * Express 的默认响应是**没有 HTML 外壳的纯文本**：浏览器用浅色画一页
+ * "Cannot GET /nope"，与整套深色界面完全脱节。API 路径继续返回 JSON。
+ */
+app.use((req: Request, res: Response) => {
+    if (req.path.startsWith("/api/")) {
+        res.status(404).json({ error: "not found" });
+        return;
+    }
+    res.status(404).render("not-found", {
+        mainClass: "centered",
+        message: "这个地址不存在，或者它指向的内容已经被删除了。",
+        backHref: "/",
+        backLabel: "回到发现"
     });
 });
 
