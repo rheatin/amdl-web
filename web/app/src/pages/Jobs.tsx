@@ -4,6 +4,7 @@ import { api, artUrl, fmtDuration } from "../api";
 import type { Job, JobOptions, JobRow, JobStatus, JobSummary, Progress } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
+import { GlassInput } from "../components/liquid-glass/glass-input";
 import { GlassTabs } from "../components/liquid-glass/glass-tabs";
 import { GlassButtonGroup, GlassButtonGroupItem } from "../components/liquid-glass/glass-button-group";
 import { GlassPopover, GlassPopoverClose, GlassPopoverContent, GlassPopoverDescription, GlassPopoverTitle, GlassPopoverTrigger } from "../components/liquid-glass/glass-popover";
@@ -13,6 +14,7 @@ import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { useConfirm } from "../shell/Confirm";
 import { Panel } from "../shell/Panel";
+import { GlassProgress } from "../shell/Progress";
 import { Disclosure } from "../shell/Disclosure";
 
 type JobsBoot = Extract<Boot, { path: "jobs" }>;
@@ -271,13 +273,21 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
         <Panel className="mb-7 p-5 sm:p-6">
           <form onSubmit={submit} className="flex flex-col gap-3">
             <div className="flex flex-col gap-3 sm:flex-row">
-              <input
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="粘贴 music.apple.com 链接，或输入歌名 / 艺人 / 专辑…"
-                autoComplete="off"
-                className="glass-input h-12 min-w-0 flex-1"
-              />
+              <div className="min-w-0 flex-1">
+                <GlassInput
+                  size="lg"
+                  className="w-full"
+                  value={url}
+                  onValueChange={setUrl}
+                  placeholder="粘贴 music.apple.com 链接，或输入歌名 / 艺人 / 专辑…"
+                  autoComplete="off"
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    (e.currentTarget as HTMLInputElement).form?.requestSubmit();
+                  }}
+                />
+              </div>
               <GlassSelect
                 label=""
                 value={region || "__default"}
@@ -333,11 +343,13 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
             {visible.length === 0 ? (
               <Panel className="p-10 text-center text-[13px] text-[var(--muted)]">队列是空的。把上面的链接或歌名加进来。</Panel>
             ) : (
-              <ul className="job-list" role="listbox" aria-label="下载队列">
-                {visible.map((r) => (
-                  <JobRowView key={r.id} row={r} selected={r.id === selectedId} onSelect={() => select(r.id)} onCancel={() => void cancel(r.id)} onRetry={() => void retry(r.id)} onDelete={() => void remove(r.id)} />
-                ))}
-              </ul>
+              <Panel className="p-2">
+                <ul className="job-list" role="listbox" aria-label="下载队列">
+                  {visible.map((r) => (
+                    <JobRowView key={r.id} row={r} selected={r.id === selectedId} onSelect={() => select(r.id)} onCancel={() => void cancel(r.id)} onRetry={() => void retry(r.id)} onDelete={() => void remove(r.id)} />
+                  ))}
+                </ul>
+              </Panel>
             )}
           </section>
 
@@ -446,11 +458,7 @@ function JobRowView({ row, selected, onSelect, onCancel, onRetry, onDelete }: {
         <div className="truncate text-[11px] text-[var(--muted)]">
           {row.meta ? [row.meta.artistName, row.meta.albumName].filter(Boolean).join(" · ") || `#${row.id}` : `#${row.id} · ${new Date(row.createdAt).toLocaleDateString()}`}
         </div>
-        {!(bs === "bad" && landed === 0) && (
-          <div className={"pbar " + bs}>
-            <i style={{ width: `${Math.max(2, pct)}%` }} />
-          </div>
-        )}
+        {!(bs === "bad" && landed === 0) && <GlassProgress pct={pct} state={bs} />}
         <div className="mt-1 flex items-center justify-between text-[11px]">
           <span className={active ? "text-[var(--accent)]" : bs === "bad" ? "text-red-300" : "text-[var(--muted)]"}>
             {active ? `${Math.round(pct)}%` : `${landed} / ${expected}`}

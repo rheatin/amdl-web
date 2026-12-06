@@ -4,6 +4,7 @@ import type { Boot } from "../boot";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
+import { Panel } from "../shell/Panel";
 import { Toaster } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
 
@@ -55,9 +56,11 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
               {shelves.map((shelf) => (
                 <div key={shelf.title}>
                   <h3 className="mb-3 text-[14px] font-medium text-[var(--muted)]">{shelf.title}</h3>
-                  <div className="shelf">
-                    {shelf.items.map((it) => <Card key={it.id} item={it} base={boot.base} />)}
-                  </div>
+                  <Panel className="p-3">
+                    <div className="shelf">
+                      {shelf.items.map((it) => <Card key={it.id} item={it} base={boot.base} />)}
+                    </div>
+                  </Panel>
                 </div>
               ))}
             </div>
@@ -78,9 +81,11 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
               {sections.map((sec) => (
                 <div key={sec.type}>
                   <h3 className="mb-3 text-[14px] font-medium text-[var(--muted)]">{CHART_LABEL[sec.type] || sec.type} · {sec.chartName}</h3>
-                  <div className="shelf">
-                    {sec.items.map((it) => <Card key={it.id} item={it} base={boot.base} />)}
-                  </div>
+                  <Panel className="p-3">
+                    <div className="shelf">
+                      {sec.items.map((it) => <Card key={it.id} item={it} base={boot.base} />)}
+                    </div>
+                  </Panel>
                 </div>
               ))}
             </div>

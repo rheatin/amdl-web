@@ -74,23 +74,6 @@ a {
 }
 
 /* ---------------------------------------------------------------- common */
-.glass-input {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.24);
-  padding: 0 16px;
-  font-size: 14px;
-  color: var(--fg);
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.glass-input::placeholder {
-  color: var(--dim);
-}
-.glass-input:focus {
-  border-color: rgba(46, 230, 255, 0.5);
-  box-shadow: 0 0 0 3px rgba(46, 230, 255, 0.1);
-}
 .chip {
   display: inline-flex;
   align-items: center;
@@ -334,18 +317,26 @@ a {
   font-size: 10px;
   font-style: normal;
 }
-.pbar {
+.progress-track {
+  position: relative;
   margin-top: 7px;
-  height: 4px;
+  height: 6px;
   overflow: hidden;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
 }
-.pbar i { display: block; height: 100%; border-radius: inherit; transition: width 0.4s; }
-.pbar.run i { background: linear-gradient(90deg, #2ee6ff, #60a5fa); }
-.pbar.ok i { background: #34d399; }
-.pbar.bad i { background: linear-gradient(90deg, #f87171, #fb7185); }
-.pbar.idle i { background: rgba(255, 255, 255, 0.28); }
+.progress-fill {
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.4s;
+}
+.progress-fill.run { background: linear-gradient(90deg, #2ee6ff, #60a5fa); }
+.progress-fill.ok { background: #34d399; }
+.progress-fill.bad { background: linear-gradient(90deg, #f87171, #fb7185); }
+.progress-fill.idle { background: rgba(255, 255, 255, 0.28); }
 .inspector {
   position: sticky;
   top: 78px;

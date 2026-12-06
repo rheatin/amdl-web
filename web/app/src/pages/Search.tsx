@@ -4,6 +4,7 @@ import { api, artUrl } from "../api";
 import type { Format, SearchItem } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
+import { GlassInput } from "../components/liquid-glass/glass-input";
 import { GlassTabs } from "../components/liquid-glass/glass-tabs";
 import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
@@ -165,13 +166,20 @@ export function Search({ boot }: { boot: SearchBoot }) {
           <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <label className="min-w-0 flex-1">
               <span className="mb-2 block text-[12px] text-[var(--muted)]">关键词</span>
-              <input
+              <GlassInput
+                size="lg"
+                className="w-full"
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
+                onValueChange={setQ}
                 autoFocus
                 autoComplete="off"
                 placeholder="歌名 / 艺人 / 专辑…"
-                className="glass-input h-12 w-full"
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  const keyword = q.trim();
+                  if (keyword) void run(keyword, region);
+                }}
               />
             </label>
             <GlassSelect
@@ -203,11 +211,13 @@ export function Search({ boot }: { boot: SearchBoot }) {
           </Panel>
         )}
 
-        <div className="cover-wall">
-          {visible.map((item) => (
-            <ResultCard key={item.id} item={item} boot={boot} formats={formatsOf(item)} player={player} onHover={() => void hydrate(item)} />
-          ))}
-        </div>
+        <Panel className="p-4">
+          <div className="cover-wall">
+            {visible.map((item) => (
+              <ResultCard key={item.id} item={item} boot={boot} formats={formatsOf(item)} player={player} onHover={() => void hydrate(item)} />
+            ))}
+          </div>
+        </Panel>
         <Toaster />
       </main>
     </div>

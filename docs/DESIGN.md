@@ -226,9 +226,14 @@ wrapper 给出 96 kHz / 24-bit，目录只给 48 kHz / 24-bit。兜底只用于 
 
 - **组件**：`web/app/src/components/liquid-glass/` 是官方 Liquid Glass 组件的原样副本，
   由 WebGL2 绘制；浏览器不支持 WebGL2 时组件自带 CSS 毛玻璃回退。
-- **当前使用**：GlassButton、GlassCard、GlassTabs、GlassSelect、Checkbox、Switch、
-  RangeSlider、GlassButtonGroup、GlassAccordion、GlassDialog、GlassSlideToConfirm、
-  GlassPopover、GlassDropdownMenu、GlassSearch、GlassBadge、GlassToaster。
+- **当前使用**：GlassButton、GlassActionButton、GlassCard、GlassTabs、GlassSelect、
+  GlassInput、Checkbox、Switch、RangeSlider、GlassButtonGroup、GlassAccordion、GlassDialog、
+  GlassSlideToConfirm、GlassPopover、GlassDropdownMenu、GlassMenu、GlassSearch、GlassBadge、GlassToaster。
+- **导航 tab**：GlassButtonGroup + `GlassButtonGroupItem asChild` 包 `<a>`；当前页有青色底与下划线。
+- **列表与进度**：组件包没有 List / Progress 组件。任务队列、搜索结果墙、音乐库专辑网格、
+  发现货架各用**一块** GlassCard 包住；行与封面卡本身保持普通元素，不逐行叠玻璃
+  （一页少量玻璃，避免几十个 canvas）。进度条用 `GlassLayer` 画玻璃轨道 + 彩色填充。
+  官方 layout 建议面板用普通元素，这里为统一视觉做了折中。
 - **导航命令面板**：`Ctrl/Cmd+K` 打开 GlassDialog + GlassSearch，按页面/账号分两层；
   用户菜单用 GlassDropdownMenu；队列计数用 GlassBadge。
 - **GlassActionButton**：用在详情页「下载」与设置页「保存」。此前中文标签被裁成首字，

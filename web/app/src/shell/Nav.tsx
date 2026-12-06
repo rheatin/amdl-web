@@ -1,4 +1,5 @@
 import { GlassBadge } from "../components/liquid-glass/glass-badge";
+import { GlassButtonGroup, GlassButtonGroupItem } from "../components/liquid-glass/glass-button-group";
 import {
   GlassDropdownMenu,
   GlassDropdownMenuContent,
@@ -35,31 +36,29 @@ const HREF: Record<string, string> = {
 export function Nav({ base, user, current, queue }: NavProps) {
   const q = queue || { pending: 0, running: 0 };
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#0b0e16]/60 backdrop-blur-2xl backdrop-saturate-150">
-      <div className="mx-auto flex min-h-[60px] w-full max-w-[1560px] items-center gap-6 px-5 sm:px-8">
+    <header className="sticky top-0 z-30 overflow-x-clip border-b border-white/[0.07] bg-[#0b0e16]/60 backdrop-blur-2xl backdrop-saturate-150">
+      <div className="mx-auto flex min-h-[60px] w-full max-w-[1560px] items-center gap-3 px-4 sm:gap-6 sm:px-8">
         <Brand href={base || "/"} />
-        <nav className="flex items-center gap-1 sm:gap-4">
+        <GlassButtonGroup aria-label="主导航" size="sm" material="tinted" className="bg-white/[0.04]">
           {ITEMS.map((it) => {
             const active = it.key === current;
             return (
-              <a
+              <GlassButtonGroupItem
                 key={it.key}
-                href={(base + HREF[it.key]) || "/"}
-                className={
-                  "relative flex h-[60px] items-center gap-2 rounded-lg px-2 text-[13px] transition-colors sm:px-1 sm:text-[14px] " +
-                  (active ? "text-[var(--fg)]" : "text-[var(--muted)] hover:text-[var(--fg)]")
-                }
-                aria-current={active ? "page" : undefined}
+                asChild
+                className={active ? "relative bg-[#2ee6ff]/15 text-white" : "relative text-[var(--muted)]"}
               >
-                <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round">
-                  <path d={it.icon} />
-                </svg>
-                <span className="hidden sm:inline">{it.label}</span>
-                {active && <span className="absolute inset-x-1 bottom-0 h-0.5 rounded-t bg-[var(--accent)] shadow-[0_0_12px_var(--accent)]" />}
-              </a>
+                <a href={(base + HREF[it.key]) || "/"} aria-current={active ? "page" : undefined}>
+                  <svg viewBox="0 0 24 24" className="h-[16px] w-[16px] fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={it.icon} />
+                  </svg>
+                  <span className="hidden sm:inline">{it.label}</span>
+                  {active && <span className="absolute inset-x-2 bottom-0.5 h-0.5 rounded-full bg-[#2ee6ff] shadow-[0_0_10px_#2ee6ff]" />}
+                </a>
+              </GlassButtonGroupItem>
             );
           })}
-        </nav>
+        </GlassButtonGroup>
         <div className="ml-auto flex items-center gap-3">
           <CommandPalette base={base} />
           <a href={(base + "/jobs") || "/jobs"} className="hidden items-center gap-2 text-[10px] tracking-[0.12em] text-[var(--dim)] sm:flex" title="进行中 / 等待">

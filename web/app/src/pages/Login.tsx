@@ -5,6 +5,7 @@ import type { Boot } from "../boot";
 type LoginBoot = Extract<Boot, { path: "login" }>;
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { Panel } from "../shell/Panel";
+import { GlassInput } from "../components/liquid-glass/glass-input";
 
 export function Login({ boot }: { boot: LoginBoot }) {
   const [username, setUsername] = useState("");
@@ -64,22 +65,34 @@ export function Login({ boot }: { boot: LoginBoot }) {
             void submit();
           }}
         >
-          <input
-            className="h-12 rounded-xl border border-white/10 bg-black/20 px-4 text-[14px] outline-none transition focus:border-[var(--accent)] focus:ring-4 focus:ring-[rgba(46,230,255,.14)]"
+          <GlassInput
+            size="lg"
+            className="w-full"
             placeholder="用户名"
             autoComplete="username"
             value={username}
-            onChange={(e) => setUsername(e.target.value)}
+            onValueChange={setUsername}
             required
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              (e.currentTarget as HTMLInputElement).form?.requestSubmit();
+            }}
           />
-          <input
-            className="h-12 rounded-xl border border-white/10 bg-black/20 px-4 text-[14px] outline-none transition focus:border-[var(--accent)] focus:ring-4 focus:ring-[rgba(46,230,255,.14)]"
+          <GlassInput
+            size="lg"
+            className="w-full"
             placeholder="密码"
             type="password"
             autoComplete={firstRun ? "new-password" : "current-password"}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onValueChange={setPassword}
             required
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              (e.currentTarget as HTMLInputElement).form?.requestSubmit();
+            }}
           />
           <GlassButton
             material="tinted"

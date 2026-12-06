@@ -33,6 +33,8 @@
   Express 只渲染一个带 `window.__BOOT__` 的外壳，页面数据仍由服务端注入，交互走现有 JSON / SSE / NDJSON 接口。
 - **导航命令面板**：`Ctrl/Cmd+K` 搜索并跳转页面；设置里的开关/滑杆、任务行的操作组、
   删除的滑动确认、完整配置的弹窗也都是同一套组件。
+- **组件覆盖**：导航 tab 用 GlassButtonGroup，所有文本输入用 GlassInput，筛选排序用 GlassMenu，
+  任务进度是 GlassLayer 玻璃轨道；列表/网格外层各用一块 GlassCard，行本身保持轻量。
 
 ## 🏗 架构
 

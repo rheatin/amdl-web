@@ -6,6 +6,7 @@ import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from "../components/liquid-glass/glass-dialog";
 import { GlassActionButton } from "../components/liquid-glass/glass-action-button";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
+import { GlassInput } from "../components/liquid-glass/glass-input";
 import { Switch } from "../components/liquid-glass/controls/Switch";
 import { RangeSlider } from "../components/liquid-glass/controls/RangeSlider";
 import { usePlayer } from "../player/Player";
@@ -275,7 +276,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
           <form onSubmit={submit2fa} className="flex flex-wrap items-end gap-3">
             <label className="w-full sm:w-52">
               <span className="mb-2 block text-[12px] text-[var(--muted)]">验证码</span>
-              <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码" className="glass-input h-12 w-full" />
+              <GlassInput size="lg" className="w-full" value={code} onValueChange={setCode} inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码" />
             </label>
             <GlassButton type="submit" material="tinted" className="h-11 bg-sky-500 px-5 text-white">提交</GlassButton>
             {tfa && <span className="text-[12px] text-[var(--muted)]">{tfa}</span>}
@@ -335,12 +336,13 @@ function FieldControl({ field, value, onChange, dirty }: { field: Field; value: 
   return (
     <label className={dirty ? "field is-dirty" : "field"}>
       <span className="mb-2 block text-[12px] text-[var(--muted)]">{meta.label}{meta.unit ? `（${meta.unit}）` : ""}</span>
-      <input
+      <GlassInput
+        size="lg"
+        className="w-full"
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onValueChange={onChange}
         inputMode={field.numeric ? "numeric" : undefined}
         placeholder={meta.hint || "未设置（引擎用默认值）"}
-        className="glass-input h-12 w-full"
       />
       {dirty && <span className="field-dirty">未保存</span>}
     </label>

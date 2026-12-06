@@ -3,6 +3,14 @@ import type { Boot } from "../boot";
 import { coverUrl, fmtBytes, fmtDuration } from "../api";
 import type { Track } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
+import { GlassInput } from "../components/liquid-glass/glass-input";
+import {
+  GlassMenu,
+  GlassMenuContent,
+  GlassMenuRadioGroup,
+  GlassMenuRadioItem,
+  GlassMenuTrigger
+} from "../components/liquid-glass/glass-menu";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
@@ -41,8 +49,16 @@ function groupTracks(tracks: Track[]): Group[] {
   return [...map.values()].sort((a, b) => b.latest - a.latest);
 }
 
+type Sort = "recent" | "album" | "artist";
+
 export function Library({ boot }: { boot: LibraryBoot }) {
-  const groups = useMemo(() => groupTracks(boot.tracks), [boot.tracks]);
+  const [sort, setSort] = useState<Sort>("recent");
+  const groups = useMemo(() => {
+    const list = groupTracks(boot.tracks);
+    if (sort === "album") return list.sort((a, b) => a.album.localeCompare(b.album, "zh"));
+    if (sort === "artist") return list.sort((a, b) => a.artist.localeCompare(b.artist, "zh"));
+    return list;
+  }, [boot.tracks, sort]);
   const [filter, setFilter] = useState("");
   const player = usePlayer();
 
@@ -79,9 +95,23 @@ export function Library({ boot }: { boot: LibraryBoot }) {
                 <span className="ml-3 font-mono text-[11px] text-[var(--dim)]">{boot.musicDir}</span>
               </p>
             </div>
-            <label className="w-full sm:w-72">
-              <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="筛选歌名 / 艺人 / 专辑…" className="glass-input h-11 w-full" />
-            </label>
+            <div className="flex w-full items-end gap-2 sm:w-auto">
+              <GlassMenu>
+                <GlassMenuTrigger className="h-12 px-4 text-[12px]">
+                  排序 · {sort === "recent" ? "最近" : sort === "album" ? "专辑" : "艺人"}
+                </GlassMenuTrigger>
+                <GlassMenuContent align="end">
+                  <GlassMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}>
+                    <GlassMenuRadioItem value="recent">最近添加</GlassMenuRadioItem>
+                    <GlassMenuRadioItem value="album">按专辑名</GlassMenuRadioItem>
+                    <GlassMenuRadioItem value="artist">按艺人</GlassMenuRadioItem>
+                  </GlassMenuRadioGroup>
+                </GlassMenuContent>
+              </GlassMenu>
+              <div className="w-full sm:w-72">
+                <GlassInput size="lg" className="w-full" value={filter} onValueChange={setFilter} placeholder="筛选歌名 / 艺人 / 专辑…" />
+              </div>
+            </div>
           </div>
         </header>
 
@@ -90,11 +120,13 @@ export function Library({ boot }: { boot: LibraryBoot }) {
             {groups.length === 0 ? "音乐库还是空的。下载完成的专辑会自动出现在这里。" : "没有匹配的专辑。"}
           </Panel>
         ) : (
-          <div className="album-grid">
-            {visible.map((g) => (
-              <AlbumCard key={g.key} group={g} base={boot.base} onPlay={(at) => playGroup(g, at)} player={player} />
-            ))}
-          </div>
+          <Panel className="p-4">
+            <div className="album-grid">
+              {visible.map((g) => (
+                <AlbumCard key={g.key} group={g} base={boot.base} onPlay={(at) => playGroup(g, at)} player={player} />
+              ))}
+            </div>
+          </Panel>
         )}
         <Toaster />
       </main>
