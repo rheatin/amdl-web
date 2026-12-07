@@ -17,6 +17,22 @@ type NavApi = {
 
 const Ctx = createContext<NavApi | null>(null);
 
+const TITLES: Record<string, string> = {
+  login: "登录",
+  discover: "发现",
+  search: "搜索",
+  jobs: "任务",
+  library: "音乐库",
+  settings: "配置",
+  item: "专辑详情",
+  jobConfig: "任务配置",
+  notFound: "未找到"
+};
+
+export function pageTitle(boot: Boot): string {
+  return `${TITLES[boot.path] ?? "amdl-web"} · amdl-web`;
+}
+
 /*
  * 给「不在 React 事件里的跳转」用的入口（下载成功去任务页、打开专辑详情）。
  * 有软导航就软跳，没有（登录页/异常）就整页跳，功能不依赖优化是否生效。
@@ -79,7 +95,7 @@ export function NavProvider({
           if (opts?.replace) window.history.replaceState(null, "", target.href);
           else window.history.pushState(null, "", target.href);
           window.__BOOT__ = next;
-          document.title = "amdl-web";
+          document.title = pageTitle(next);
           setBoot(next);
           window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
         })
@@ -92,6 +108,10 @@ export function NavProvider({
     },
     []
   );
+
+  useEffect(() => {
+    document.title = pageTitle(boot);
+  }, [boot]);
 
   useEffect(() => {
     navImpl = (href) => navigate(href);

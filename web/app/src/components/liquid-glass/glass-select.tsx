@@ -36,6 +36,8 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
   const popup = useGlassPopup({ matchWidth: true, tempo })
   const controlled = value !== undefined ? { value } : {}
   const initial = defaultValue !== undefined ? { defaultValue } : {}
+  /* 空 label 不再占一行：任务/搜索的横向条里，select 要和 48px 输入框同高同底。 */
+  const hasLabel = label !== null && label !== undefined && String(label).trim() !== ''
 
   return (
     <Select
@@ -46,8 +48,8 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
       disabled={disabled}
       name={name}
     >
-      <div className={`flex w-64 flex-col gap-2 ${className}`}>
-        <SelectLabel className="text-sm font-medium text-neutral-900 dark:text-white">{label}</SelectLabel>
+      <div className={`flex w-64 flex-col ${hasLabel ? 'gap-2' : ''} ${className}`}>
+        {hasLabel && <SelectLabel className="text-sm font-medium text-neutral-900 dark:text-white">{label}</SelectLabel>}
         <SelectTrigger
           data-glass-host=""
           className="flex h-12 w-full cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/60 pr-4 pl-5 text-[15px] font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"

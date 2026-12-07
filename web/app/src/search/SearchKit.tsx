@@ -235,7 +235,7 @@ export function SearchForm({
   );
   const store = (
     <GlassSelect
-      label={compact ? <span className="sr-only">商店</span> : "商店"}
+      label={compact ? "" : "商店"}
       value={search.region || "__default"}
       onValueChange={(v) => search.setRegion(!v || v === "__default" ? "" : v)}
       options={regions.map((o) => ({ value: o.value || "__default", label: o.value ? o.label : "默认" }))}
@@ -243,8 +243,18 @@ export function SearchForm({
     />
   );
   const submit = (
-    <GlassButton type="submit" material="tinted" className="h-12 shrink-0 bg-sky-500 px-6 text-white">
-      {search.state === "streaming" ? "搜索中…" : "搜索"}
+    <GlassButton type="submit" material="tinted" className="h-12 shrink-0 gap-2 bg-sky-500 px-5 text-white">
+      {search.state === "streaming" ? (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 animate-spin fill-none stroke-current stroke-2" aria-hidden>
+          <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" strokeLinecap="round" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4 4" strokeLinecap="round" />
+        </svg>
+      )}
+      <span>{search.state === "streaming" ? "搜索中…" : "搜索"}</span>
     </GlassButton>
   );
   const cancel = onCancel ? (
@@ -271,7 +281,7 @@ export function SearchForm({
         className={`flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end ${className}`}
       >
         {field}
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-end gap-2">
           {store}
           {submit}
           {cancel}

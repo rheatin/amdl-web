@@ -1,4 +1,3 @@
-import { GlassBadge } from "../components/liquid-glass/glass-badge";
 import { GlassButtonGroup, GlassButtonGroupItem } from "../components/liquid-glass/glass-button-group";
 import { go } from "../nav";
 import {
@@ -64,7 +63,9 @@ export function Nav({ base, user, current, queue }: NavProps) {
           <CommandPalette base={base} />
           <a href={(base + "/jobs") || "/jobs"} className="hidden items-center gap-2 text-[10px] tracking-[0.12em] text-[var(--dim)] sm:flex" title="进行中 / 等待">
             QUEUE
-            <GlassBadge speed={0.15} className="min-w-[3.4rem] justify-center text-[10px]">{`${q.running} / ${q.pending}`}</GlassBadge>
+            <span className="inline-flex h-6 min-w-[2.75rem] items-center justify-center rounded-full border border-white/10 bg-white/[0.06] px-2 font-mono text-[10px] tracking-normal text-[var(--fg)]" aria-label={`进行中 ${q.running}，等待 ${q.pending}`}>
+              {q.running}/{q.pending}
+            </span>
           </a>
           <GlassDropdownMenu>
             <GlassDropdownMenuTrigger className="h-8 px-4 text-[12px]">{user || "账户"}</GlassDropdownMenuTrigger>

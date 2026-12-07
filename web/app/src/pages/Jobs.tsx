@@ -273,7 +273,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
 
         <Panel className="mb-7 p-5 sm:p-6">
           <form onSubmit={submit} className="flex flex-col gap-3">
-            <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="min-w-0 flex-1">
                 <GlassInput
                   size="lg"

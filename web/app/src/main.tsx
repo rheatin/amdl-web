@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import { readBoot, type Boot } from "./boot";
-import { NavProvider } from "./nav";
+import { NavProvider, pageTitle } from "./nav";
 import { Discover } from "./pages/Discover";
 import { Login } from "./pages/Login";
 import { Search } from "./pages/Search";
@@ -14,6 +14,7 @@ import { NotFound } from "./pages/NotFound";
 import { PlayerProvider } from "./player/Player";
 
 const boot = readBoot();
+document.title = pageTitle(boot);
 
 function Page({ boot }: { boot: Boot }) {
   switch (boot.path) {

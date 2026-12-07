@@ -190,7 +190,6 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
           <section className="mb-12">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-xl font-semibold tracking-tight">搜索结果</h2>
-              <span className="text-[12px] text-[var(--dim)]">在发现页内展开，不离开当前页面</span>
             </div>
             <SearchResults search={search} scope={scope} />
           </section>
