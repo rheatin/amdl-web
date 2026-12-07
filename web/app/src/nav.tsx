@@ -80,15 +80,6 @@ export function NavProvider({
         window.location.assign(target.href);
         return;
       }
-      /*
-       * 保险丝：任务/配置这两个页面在 React 19 下卸载时会出现 DOM 顶层节点的
-       * removeChild 冲突（从这两个页切走会白屏）。这两页直接整页跳转，数据层
-       * 仍有 TTL + sessionStorage 缓存，所以点击发现依然很快；其余页面继续软导航。
-       */
-      if (window.__BOOT__?.path === "jobs" || window.__BOOT__?.path === "settings") {
-        window.location.assign(target.href);
-        return;
-      }
       /* 同一页只改 query 时也重新取，因为 boot 随 query 变（搜索词、选中任务） */
       const mine = ++seq.current;
       setPending(true);
@@ -148,14 +139,6 @@ export function NavProvider({
 
   useEffect(() => {
     const onPop = () => {
-      /*
-       * 从任务/配置页按浏览器后退时也不能走软导航：这两个页卸载会触发 React 的
-       * removeChild 冲突，直接整页加载目标地址。
-       */
-      if (window.__BOOT__?.path === "jobs" || window.__BOOT__?.path === "settings") {
-        window.location.reload();
-        return;
-      }
       const target = new URL(window.location.href);
       fetch(target.href, { credentials: "same-origin", cache: "no-store", headers: { accept: "text/html" } })
         .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))

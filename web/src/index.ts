@@ -87,7 +87,22 @@ app.use(express.urlencoded({ extended: false }));
 app.use(express.json({ limit: "64kb" }));
 app.use("/static", express.static(path.join(here, "..", "public")));
 /* React 前端（迁移预览）：/app 提供构建产物，/next 提供带 boot 数据的 HTML 外壳。 */
-app.use("/app", express.static(path.join(here, "..", "public", "app")));
+/*
+ * app.js 不带版本查询：Vite 的 chunk 会 import "../app.js"（无查询），
+ * 如果入口带 ?v= 就会被当成第二个模块，整个 main 执行两遍，React 页面 root
+ * 也会建两份 —— 任务/配置页切走时的 removeChild 冲突正是这个原因。
+ * 这里用 no-cache + ETag 保证每次都校验，不靠 URL 版本。
+ */
+app.use(
+    "/app",
+    express.static(path.join(here, "..", "public", "app"), {
+        setHeaders(res, filePath) {
+            if (filePath.endsWith(".js") || filePath.endsWith(".css")) {
+                res.setHeader("cache-control", "no-cache");
+            }
+        }
+    })
+);
 
 app.use(attachUser);
 
