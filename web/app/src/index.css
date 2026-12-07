@@ -103,6 +103,18 @@ a {
 .tag.hires { background: rgba(46, 230, 255, 0.12); color: #67e8f9; }
 .tag.bad { background: rgba(248, 113, 113, 0.14); color: #fca5a5; }
 
+/* 发现页搜索从右侧向左展开（不跳页） */
+@keyframes search-reveal {
+  from { opacity: 0; transform: translateX(22px); }
+  to { opacity: 1; transform: none; }
+}
+.search-reveal {
+  animation: search-reveal 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-reveal { animation: none; }
+}
+
 /* ---------------------------------------------------------------- shelf */
 .shelf {
   display: flex;

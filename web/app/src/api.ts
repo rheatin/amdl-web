@@ -96,9 +96,26 @@ export type SearchStreamEvent =
   | { type: "done" }
   | { type: "error"; message: string };
 
+export type DiscoverPayload = {
+  shelves: Shelf[];
+  nextUpdate?: string;
+  reason?: string;
+  note?: string;
+  cachedAt?: number;
+  stale?: boolean;
+  hit?: boolean;
+};
+export type ChartsPayload = {
+  sections: ChartSection[];
+  note?: string;
+  cachedAt?: number;
+  stale?: boolean;
+  hit?: boolean;
+};
+
 export const api = {
-  discover: () => getJson<{ shelves: Shelf[]; nextUpdate?: string; reason?: string }>("/api/discover"),
-  charts: () => getJson<{ sections: ChartSection[]; note?: string }>("/api/charts"),
+  discover: (refresh = false) => getJson<DiscoverPayload>(`/api/discover${refresh ? "?refresh=1" : ""}`),
+  charts: (refresh = false) => getJson<ChartsPayload>(`/api/charts${refresh ? "?refresh=1" : ""}`),
   login: (username: string, password: string) => post("/api/login", { username, password }),
   setup: (username: string, password: string) => post("/api/setup", { username, password }),
   logout: () => post("/api/logout", {}),

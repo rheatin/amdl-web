@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Boot } from "../boot";
 import { api } from "../api";
+import { clearCache } from "../cache";
 import type { Field } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from "../components/liquid-glass/glass-dialog";
@@ -75,6 +76,9 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
     const res = await api.saveConfig(payload);
     setFields(res.fields);
     setValues(valuesOf(res.fields));
+    /* 地区/语言/凭据变了：清掉发现页的浏览器缓存，下次进入重新取 */
+    clearCache("discover");
+    clearCache("charts");
     setMessage(res.written.length ? `已写入 ${res.written.length} 项，立即生效（备份 config.yaml.bak）` : "写入完成，但值没有变化");
     toast.success("已保存");
   }

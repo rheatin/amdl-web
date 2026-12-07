@@ -10,6 +10,7 @@ import { GlassButtonGroup, GlassButtonGroupItem } from "../components/liquid-gla
 import { GlassPopover, GlassPopoverClose, GlassPopoverContent, GlassPopoverDescription, GlassPopoverTitle, GlassPopoverTrigger } from "../components/liquid-glass/glass-popover";
 import { Checkbox } from "../components/liquid-glass/controls/Checkbox";
 import { toast } from "../shell/Toaster";
+import { go } from "../nav";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { useConfirm } from "../shell/Confirm";
@@ -167,7 +168,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
     if (!isUrl) {
       const params = new URLSearchParams({ q: raw });
       if (region) params.set("region", region);
-      window.location.assign(`${boot.base}/search?${params}`);
+      go(`${boot.base}/search?${params}`);
       return;
     }
     setBusy(true);
@@ -179,7 +180,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
       if (override) body.options = opts;
       const { job } = await api.createJob(body);
       toast.success(`已加入队列：#${job.id}`, { description: job.meta?.title || "" });
-      window.setTimeout(() => window.location.assign(`${boot.base}/jobs?job=${job.id}`), 450);
+      window.setTimeout(() => go(`${boot.base}/jobs?job=${job.id}`), 450);
     } catch (err) {
       setFormError((err as Error).message);
       setBusy(false);
@@ -199,7 +200,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
     try {
       const { job } = await api.retryJob(id);
       toast.success(`已重试为任务 #${job.id}`);
-      window.setTimeout(() => window.location.assign(`${boot.base}/jobs?job=${job.id}`), 500);
+      window.setTimeout(() => go(`${boot.base}/jobs?job=${job.id}`), 500);
     } catch (e) {
       toast.error("重试失败", { description: (e as Error).message });
     }

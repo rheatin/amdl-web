@@ -5,6 +5,7 @@ import { api, artUrl, fmtDuration } from "../api";
 import type { ItemTrack } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { toast } from "../shell/Toaster";
+import { go } from "../nav";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
@@ -21,7 +22,7 @@ export function Item({ boot }: { boot: ItemBoot }) {
     try {
       const { job } = await api.createJob(body);
       toast.success(`已加入队列 #${job.id}`, { description: label });
-      window.setTimeout(() => window.location.assign(`${boot.base}/jobs?job=${job.id}`), 400);
+      window.setTimeout(() => go(`${boot.base}/jobs?job=${job.id}`), 400);
     } catch (e) {
       toast.error("加入队列失败", { description: (e as Error).message });
     }
@@ -44,7 +45,7 @@ export function Item({ boot }: { boot: ItemBoot }) {
     if (boot.region) body.region = boot.region;
     const { job } = await api.createJob(body);
     toast.success(`已加入队列 #${job.id}`, { description: d.name });
-    window.setTimeout(() => window.location.assign(`${boot.base}/jobs?job=${job.id}`), 800);
+    window.setTimeout(() => go(`${boot.base}/jobs?job=${job.id}`), 800);
   }
 
   function downloadTrack(t: ItemTrack) {

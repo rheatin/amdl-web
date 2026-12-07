@@ -5,7 +5,13 @@ type Base = { base: string; user?: string };
 export type Boot = Base &
   (
     | { path: "login"; firstRun: boolean; error: string | null }
-    | { path: "discover"; storefront: string; regionLabel: string }
+    | {
+        path: "discover";
+        storefront: string;
+        regionLabel: string;
+        regions: Option[];
+        ceilings: Ceilings;
+      }
     | {
         path: "search";
         q: string;

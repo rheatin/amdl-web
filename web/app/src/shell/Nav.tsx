@@ -1,5 +1,6 @@
 import { GlassBadge } from "../components/liquid-glass/glass-badge";
 import { GlassButtonGroup, GlassButtonGroupItem } from "../components/liquid-glass/glass-button-group";
+import { go } from "../nav";
 import {
   GlassDropdownMenu,
   GlassDropdownMenuContent,
@@ -41,7 +42,7 @@ export function Nav({ base, user, current, queue }: NavProps) {
         <Brand href={base || "/"} />
         <GlassButtonGroup aria-label="主导航" size="sm" material="tinted" className="bg-white/[0.04]">
           {ITEMS.map((it) => {
-            const active = it.key === current;
+            const active = it.key === current || (current === "search" && it.key === "discover");
             return (
               <GlassButtonGroupItem
                 key={it.key}
@@ -68,7 +69,7 @@ export function Nav({ base, user, current, queue }: NavProps) {
           <GlassDropdownMenu>
             <GlassDropdownMenuTrigger className="h-8 px-4 text-[12px]">{user || "账户"}</GlassDropdownMenuTrigger>
             <GlassDropdownMenuContent align="end">
-              <GlassDropdownMenuItem onSelect={() => window.location.assign((base + "/settings") || "/settings")}>配置</GlassDropdownMenuItem>
+              <GlassDropdownMenuItem onSelect={() => go((base + "/settings") || "/settings")}>配置</GlassDropdownMenuItem>
               <GlassDropdownMenuSeparator />
               <GlassDropdownMenuItem
                 destructive

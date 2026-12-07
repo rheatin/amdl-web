@@ -3,6 +3,7 @@ import { api } from "../api";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassDialog, GlassDialogContent } from "../components/liquid-glass/glass-dialog";
 import { GlassSearch, type GlassSearchLayer } from "../components/liquid-glass/glass-search";
+import { go } from "../nav";
 
 const pageIcon = (
   <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
@@ -63,7 +64,7 @@ export function CommandPalette({ base }: { base: string }) {
       }
       return;
     }
-    window.location.assign(base + item.value);
+    go(base + item.value);
   }
 
   return (

@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import "./index.css";
-import { readBoot } from "./boot";
+import { readBoot, type Boot } from "./boot";
+import { NavProvider } from "./nav";
 import { Discover } from "./pages/Discover";
 import { Login } from "./pages/Login";
 import { Search } from "./pages/Search";
@@ -14,7 +15,7 @@ import { PlayerProvider } from "./player/Player";
 
 const boot = readBoot();
 
-function Page() {
+function Page({ boot }: { boot: Boot }) {
   switch (boot.path) {
     case "login":
       return <Login boot={boot} />;
@@ -38,9 +39,14 @@ function Page() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  boot.path === "login" ? <Page /> : (
+  boot.path === "login" ? (
+    <Page boot={boot} />
+  ) : (
     <PlayerProvider>
-      <Page />
+      <NavProvider
+        initial={boot}
+        render={(b) => <Page key={`${b.path}:${window.location.pathname}${window.location.search}`} boot={b} />}
+      />
     </PlayerProvider>
   )
 );

@@ -37,6 +37,14 @@ import type { AudioFormat } from "./format.js";
  * 为 MV 新开一套字段只会让每个消费点都要判断两种形状。
  */
 const MV_CODEC = "mv";
+
+/*
+ * 目录数据的缓存时长。
+ * 榜单是编辑维护的（几天才动一次），个性化货架 Apple 每天刷新；两者都没必要
+ * 每次进发现页都重抓。界面上的「刷新」按钮传 refresh=1 强制绕过。
+ */
+const CHARTS_TTL = 6 * 3600_000;
+const DISCOVER_TTL = 2 * 3600_000;
 import {
     attachUser,
     clearSession,
@@ -65,6 +73,7 @@ import {
 import { cachePath, isCached, keyForPath, transcodeStream, transcodeToCache } from "./playcache.js";
 import { sanitizeJobMeta, store } from "./store.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
+import { cached, clearCache } from "./ttlcache.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -457,7 +466,9 @@ function bootDiscover(base: string, res: Response): Boot {
         base,
         user: username(res),
         storefront: storefront(),
-        regionLabel: regionLabel(storefront())
+        regionLabel: regionLabel(storefront()),
+        regions: NEXT_REGIONS,
+        ceilings: qualityCeilingsFromConfig()
     };
 }
 
@@ -900,9 +911,11 @@ app.get("/api/search", requireAuth, async (req: Request, res: Response) => {
  * 失败时返回空数组而不是 5xx：榜单只是首页的顺带内容，
  * Apple 那边偶发抽风是常态，不该让它把工作台整页打成错误。
  */
-app.get("/api/charts", requireAuth, async (_req: Request, res: Response) => {
+app.get("/api/charts", requireAuth, async (req: Request, res: Response) => {
+    const force = req.query["refresh"] === "1";
     try {
-        res.json({ sections: await fetchCharts(12) });
+        const r = await cached(`charts:${storefront()}`, CHARTS_TTL, () => fetchCharts(12), force);
+        res.json({ sections: r.value, cachedAt: r.at, stale: r.stale, hit: r.hit });
     } catch (err) {
         res.json({
             sections: [],
@@ -921,7 +934,7 @@ app.get("/api/charts", requireAuth, async (_req: Request, res: Response) => {
  * 需要 config.yaml 的 media-user-token。没有它时返回空数组 + 一个说明，
  * 界面据此只显示榜单 —— 而不是让首页报错或空着。
  */
-app.get("/api/discover", requireAuth, async (_req: Request, res: Response) => {
+app.get("/api/discover", requireAuth, async (req: Request, res: Response) => {
     if (!hasUserToken()) {
         res.json({
             shelves: [],
@@ -930,13 +943,31 @@ app.get("/api/discover", requireAuth, async (_req: Request, res: Response) => {
         });
         return;
     }
+    const force = req.query["refresh"] === "1";
     try {
-        const shelves = await personalShelves(12);
+        const r = await cached(
+            `discover:${storefront()}:${language()}`,
+            DISCOVER_TTL,
+            async () => {
+                const shelves = await personalShelves(12);
+                /*
+                 * personalShelves 用空数组表示"拿不到"，无法区分"确实没有推荐"与
+                 * "上游 401/抽风"。这里把空结果当失败，避免一次故障被缓存两小时；
+                 * cached 会回落到旧值，没有旧值就返回空。
+                 */
+                if (shelves.length === 0) throw new Error("Apple 未返回推荐");
+                return shelves;
+            },
+            force
+        );
+        const shelves = r.value;
         res.json({
             shelves,
             hasUserToken: true,
-            /* 全部货架共享同一个刷新时间，取第一个即可 */
-            nextUpdate: shelves.find((s) => s.nextUpdate)?.nextUpdate ?? null
+            nextUpdate: shelves.find((s) => s.nextUpdate)?.nextUpdate ?? null,
+            cachedAt: r.at,
+            stale: r.stale,
+            hit: r.hit
         });
     } catch (err) {
         res.json({
@@ -1034,6 +1065,8 @@ app.post("/api/config", requireAuth, (req: Request, res: Response) => {
          * 否则文件改了、搜索结果还是旧区。其它键每次读文件，无需处理。
          */
         clearLocaleCache();
+        /* 地区/语言/token 变了，目录缓存里的旧结果就不再适用 */
+        clearCache();
         const changed = updates
             .filter((u) => oldValue(u.name) !== String(u.value ?? "").trim())
             .map((u) => u.name);
