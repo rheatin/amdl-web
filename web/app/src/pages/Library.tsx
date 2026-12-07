@@ -92,13 +92,13 @@ export function Library({ boot }: { boot: LibraryBoot }) {
               <h1 className="text-[34px] font-semibold tracking-[-0.03em]">音乐库</h1>
               <p className="mt-1 text-[13px] text-[var(--muted)]">
                 {boot.tracks.length} 首 · {groups.length} 张专辑
-                <span className="ml-3 font-mono text-[11px] text-[var(--dim)]">{boot.musicDir}</span>
+                <span className="ml-2 font-mono text-[11px] text-[var(--dim)]" title="音乐库目录">· {boot.musicDir}</span>
               </p>
             </div>
             <div className="flex w-full items-end gap-2 sm:w-auto">
               <GlassMenu>
-                <GlassMenuTrigger className="h-12 px-4 text-[12px]">
-                  排序 · {sort === "recent" ? "最近" : sort === "album" ? "专辑" : "艺人"}
+                <GlassMenuTrigger className="h-12 shrink-0 px-4 text-[12px]">
+                  排序<span className="hidden sm:inline"> · {sort === "recent" ? "最近" : sort === "album" ? "专辑" : "艺人"}</span>
                 </GlassMenuTrigger>
                 <GlassMenuContent align="end">
                   <GlassMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}>
@@ -108,12 +108,13 @@ export function Library({ boot }: { boot: LibraryBoot }) {
                   </GlassMenuRadioGroup>
                 </GlassMenuContent>
               </GlassMenu>
-              <div className="w-full sm:w-72">
+              <div className="min-w-0 flex-1 sm:w-72">
                 <GlassInput size="lg" className="w-full" value={filter} onValueChange={setFilter} placeholder="筛选歌名 / 艺人 / 专辑…" />
               </div>
             </div>
           </div>
         </header>
+
 
         {visible.length === 0 ? (
           <Panel className="p-10 text-center text-[14px] text-[var(--muted)]">

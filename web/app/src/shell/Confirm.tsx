@@ -22,8 +22,12 @@ export function useConfirm() {
     setPending(null);
   };
 
-  const node = (
-    <GlassDialog open={pending !== null} onOpenChange={(open: boolean) => !open && close(false)}>
+  /*
+   * 只有真要确认时才挂载对话框。关闭状态下常驻一个 Dialog 会在软导航切页时
+   * 和导航栏里的命令面板 Dialog 同时卸载，触发 React 的 removeChild 冲突。
+   */
+  const node = pending === null ? null : (
+    <GlassDialog open onOpenChange={(open: boolean) => !open && close(false)}>
       <GlassDialogContent>
         <div className="flex flex-col gap-5 p-6">
           <GlassDialogTitle className="text-lg font-semibold">{pending?.title}</GlassDialogTitle>

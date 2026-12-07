@@ -26,7 +26,6 @@ export function Search({ boot }: { boot: SearchBoot }) {
               <h1 className="text-[34px] font-semibold tracking-[-0.03em]">搜索</h1>
               <p className="mt-1 text-[13px] text-[var(--muted)]">
                 搜索范围 <b className="text-[var(--fg)]">{search.regionName}</b>
-                {search.state === "done" && search.total > 0 ? ` · ${search.total} 条结果` : ""}
               </p>
             </div>
             <a href={boot.base || "/"} className="text-[13px] text-[var(--muted)] hover:text-[var(--fg)]">← 返回发现</a>

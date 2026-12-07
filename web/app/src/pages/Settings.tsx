@@ -151,8 +151,8 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                 const list = g.names.map((n) => byName.get(n)).filter(Boolean) as Field[];
                 if (!list.length) return null;
                 return (
-                  <div key={g.title} className="mb-6">
-                    <h3 className="mb-3 text-[12px] font-medium tracking-[0.06em] text-[var(--dim)]">{g.title}</h3>
+                  <div key={g.title} className="mb-6 border-t border-white/[0.06] pt-5 first:border-t-0 first:pt-0">
+                    <h3 className="mb-3 text-[12px] font-semibold tracking-[0.08em] text-[var(--muted)]">{g.title}</h3>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {list.map((f) => (
                         <FieldControl
@@ -254,7 +254,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               凭据在展示时打码 · {boot.engineKeys.length} 个键 · {boot.engineText.split("\n").length} 行。写入只发生在白名单字段上。
             </p>
           )}
-          <GlassDialog open={fileOpen} onOpenChange={setFileOpen}>
+          {fileOpen && <GlassDialog open onOpenChange={setFileOpen}>
             <GlassDialogContent>
               <div className="flex max-h-[78vh] flex-col gap-3 p-6">
                 <GlassDialogTitle className="text-lg font-semibold">引擎配置 config.yaml</GlassDialogTitle>
@@ -269,7 +269,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                 <p className="text-[12px] leading-6 text-[var(--muted)]">凭据、落盘路径与代理不可通过网页修改。</p>
               </div>
             </GlassDialogContent>
-          </GlassDialog>
+          </GlassDialog>}
         </Panel>
 
         <Panel className="mt-6 p-5 sm:p-6">

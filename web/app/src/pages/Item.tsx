@@ -158,9 +158,13 @@ export function Item({ boot }: { boot: ItemBoot }) {
             </Panel>
             )}
 
-            <div className="flex items-center gap-5 text-[13px] text-[var(--muted)]">
-              <a href={boot.base || "/"} className="hover:text-[var(--fg)]">← 返回发现</a>
-              {d.url && <a href={d.url} target="_blank" rel="noreferrer" className="hover:text-[var(--fg)]">在 Apple Music 打开</a>}
+            <div className="flex flex-wrap items-center gap-3">
+              <GlassButton size="sm" onClick={() => go(boot.base || "/")}>← 返回发现</GlassButton>
+              {d.url && (
+                <GlassButton size="sm" asChild>
+                  <a href={d.url} target="_blank" rel="noreferrer">在 Apple Music 打开</a>
+                </GlassButton>
+              )}
             </div>
           </>
         )}

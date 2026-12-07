@@ -458,8 +458,17 @@ a {
   padding: 24px;
 }
 @media (max-width: 860px) {
-  .item-hero { grid-template-columns: 1fr; }
-  .item-hero .item-art { width: 140px; }
+  /* 手机上封面居中、信息居中，避免封面右侧留一大块空白 */
+  .item-hero {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+    gap: 18px;
+    padding: 20px;
+  }
+  .item-hero > .min-w-0 { text-align: center; }
+  .item-hero .item-art { width: 180px; }
+  .item-hero .mt-3.flex { justify-content: center; }
 }
 .item-art {
   width: 176px;
@@ -589,4 +598,13 @@ body:has(.player.is-on) { padding-bottom: 88px; }
 
 @media (hover: none) {
   .shelf-play { opacity: 1; }
+}
+
+/* 小屏两列：搜索/音乐库的封面不再一张占满一屏 */
+@media (max-width: 640px) {
+  .cover-wall,
+  .album-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
 }

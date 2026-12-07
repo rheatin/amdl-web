@@ -324,7 +324,7 @@ export function SearchResults({ search, scope }: { search: CatalogSearch; scope:
           <GlassTabs<SearchCat> aria-label="结果分类" value={search.cat} onValueChange={search.setCat} options={search.tabs} size="sm" />
         </div>
         <span className="text-[12px] text-[var(--dim)]">
-          {search.state === "streaming" ? "正在流式载入…" : `${search.total} 条结果 · ${search.regionName}`}
+          {search.state === "streaming" ? "正在流式载入…" : `${search.total} 条结果`}
         </span>
       </div>
 

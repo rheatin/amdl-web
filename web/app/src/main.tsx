@@ -16,38 +16,41 @@ import { PlayerProvider } from "./player/Player";
 const boot = readBoot();
 document.title = pageTitle(boot);
 
-function Page({ boot }: { boot: Boot }) {
-  switch (boot.path) {
+/*
+ * 每个页面组件直接作为 NavProvider 的孩子，而不是再包一层同一个 `Page` 函数再 switch。
+ * 后者会让 React 始终在同一个 Page fiber 下替换子节点，实测在 Jobs/Settings 这种
+ * 顶层组件多的页面切到发现页时会触发 DOM removeChild/insertBefore 冲突。
+ */
+function renderPage(b: Boot) {
+  const key = `${window.location.pathname}${window.location.search}`;
+  switch (b.path) {
     case "login":
-      return <Login boot={boot} />;
+      return <Login key={key} boot={b} />;
     case "discover":
-      return <Discover boot={boot} />;
+      return <Discover key={key} boot={b} />;
     case "search":
-      return <Search boot={boot} />;
+      return <Search key={key} boot={b} />;
     case "jobs":
-      return <Jobs boot={boot} />;
+      return <Jobs key={key} boot={b} />;
     case "library":
-      return <Library boot={boot} />;
+      return <Library key={key} boot={b} />;
     case "item":
-      return <Item boot={boot} />;
+      return <Item key={key} boot={b} />;
     case "settings":
-      return <Settings boot={boot} />;
+      return <Settings key={key} boot={b} />;
     case "jobConfig":
-      return <JobConfig boot={boot} />;
+      return <JobConfig key={key} boot={b} />;
     case "notFound":
-      return <NotFound boot={boot} />;
+      return <NotFound key={key} boot={b} />;
   }
 }
 
 createRoot(document.getElementById("root")!).render(
   boot.path === "login" ? (
-    <Page boot={boot} />
+    renderPage(boot)
   ) : (
     <PlayerProvider>
-      <NavProvider
-        initial={boot}
-        render={(b) => <Page key={`${b.path}:${window.location.pathname}${window.location.search}`} boot={b} />}
-      />
+      <NavProvider initial={boot} render={renderPage} />
     </PlayerProvider>
   )
 );
