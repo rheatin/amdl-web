@@ -149,7 +149,15 @@ function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string
               const active = player.current?.path === t.path;
               return (
                 <li key={t.path}>
-                  <button className={"play-track" + (active && player.playing ? " is-playing" : "")} onClick={(e) => { e.stopPropagation(); onPlay(i); }} aria-label={`播放 ${t.song}`}>
+                  <button
+                    className={"play-track" + (active && player.playing ? " is-playing" : "")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (active) player.toggle();
+                      else onPlay(i);
+                    }}
+                    aria-label={`${active && player.playing ? "暂停" : "播放"} ${t.song}`}
+                  >
                     {active && player.playing ? "⏸" : "▶"}
                   </button>
                   <span className="ellipsis">{t.song}</span>

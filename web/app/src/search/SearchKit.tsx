@@ -9,6 +9,7 @@ import { toast } from "../shell/Toaster";
 import { Panel } from "../shell/Panel";
 import { usePlayer } from "../player/Player";
 import { go } from "../nav";
+import { bestByCodec } from "../quality";
 
 /**
  * 搜索的共享实现：独立搜索页与「发现页内联搜索」用同一份流式逻辑，
@@ -27,22 +28,6 @@ export type SearchCat = "all" | "song" | "album" | "artist" | "music-video";
 export type SearchState = "idle" | "streaming" | "done" | "error";
 
 const CAT_LABEL: Record<string, string> = { song: "单曲", album: "专辑", artist: "艺人", "music-video": "MV" };
-
-function bucketOf(f: Format): "alac" | "atmos" | "aac" | null {
-  if (f.atmos) return "atmos";
-  if (f.codec === "alac") return "alac";
-  if (f.codec === "aac" || f.codec === "he-aac") return "aac";
-  return null;
-}
-
-function bestByCodec(formats: Format[] | undefined): Record<string, Format> {
-  const out: Record<string, Format> = {};
-  for (const f of formats || []) {
-    const key = bucketOf(f);
-    if (key && !out[key]) out[key] = f;
-  }
-  return out;
-}
 
 export function useCatalogSearch(
   scope: SearchScope,
@@ -144,9 +129,11 @@ export function useCatalogSearch(
   }, [items]);
 
   const tabs = useMemo(() => {
-    const out: { value: SearchCat; label: string }[] = [{ value: "all", label: `全部 ${counts.all || ""}`.trim() }];
+    /* 数量在手机上会挤掉最后一个分类（MV 被裁切），所以计数由结果区显示；
+       这里保留计数供桌面端用，渲染时在小屏隐藏。 */
+    const out: { value: SearchCat; label: string; count: number }[] = [{ value: "all", label: "全部", count: counts.all || 0 }];
     for (const t of ["song", "album", "artist", "music-video"] as const) {
-      out.push({ value: t, label: `${CAT_LABEL[t]} ${counts[t] || 0}` });
+      out.push({ value: t, label: CAT_LABEL[t], count: counts[t] || 0 });
     }
     return out;
   }, [counts]);
@@ -321,7 +308,21 @@ export function SearchResults({ search, scope }: { search: CatalogSearch; scope:
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="max-w-full overflow-x-auto pb-1">
-          <GlassTabs<SearchCat> aria-label="结果分类" value={search.cat} onValueChange={search.setCat} options={search.tabs} size="sm" />
+          <GlassTabs<SearchCat>
+            aria-label="结果分类"
+            value={search.cat}
+            onValueChange={search.setCat}
+            size="sm"
+            options={search.tabs.map((t) => ({
+              value: t.value,
+              label: (
+                <>
+                  {t.label}
+                  <span className="hidden sm:inline"> {t.count}</span>
+                </>
+              )
+            }))}
+          />
         </div>
         <span className="text-[12px] text-[var(--dim)]">
           {search.state === "streaming" ? "正在流式载入…" : `${search.total} 条结果`}
@@ -373,12 +374,14 @@ function ResultCard({
   player: ReturnType<typeof usePlayer>;
   onHover: () => void;
 }) {
+  const [panelOpen, setPanelOpen] = useState(false);
   const byCodec = bestByCodec(formats);
   const art = artUrl(item.artwork, 500);
   const isMV = item.type === "music-video";
   const canDownload = !!item.url && (item.type === "song" || item.type === "album" || isMV);
   const capped = !!(byCodec.alac && ceilings.alacMaxHz && byCodec.alac.sampleRate && byCodec.alac.sampleRate > ceilings.alacMaxHz);
-  const playingThis = player.current?.key === item.id && player.playing;
+  const currentThis = player.current?.key === item.id;
+  const playingThis = currentThis && player.playing;
 
   const meta = () => {
     const m: Record<string, unknown> = {
@@ -407,7 +410,7 @@ function ResultCard({
 
   function preview() {
     if (!item.previewUrl) return;
-    if (playingThis) {
+    if (currentThis) {
       player.toggle();
       return;
     }
@@ -434,8 +437,26 @@ function ResultCard({
 
   return (
     <article className="cover-card group" data-type={item.type} onMouseEnter={onHover} onFocus={onHover}>
-      <div className={"card-art" + (art ? "" : " no-art")} onClick={openItem} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openItem()}>
+      <div className={"card-art" + (art ? "" : " no-art") + (panelOpen ? " is-open" : "")} onClick={openItem} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openItem()}>
         {art ? <img src={art} alt={`${item.name} 封面`} loading="lazy" decoding="async" /> : <span className="grid h-full place-items-center text-2xl text-[var(--dim)]">♪</span>}
+        {canDownload && (
+          <button
+            type="button"
+            className="dl-btn"
+            aria-label={panelOpen ? `收起 ${item.name} 的下载选项` : `下载 ${item.name}`}
+            aria-expanded={panelOpen}
+            title={panelOpen ? "收起下载选项" : "下载选项"}
+            onClick={(e) => {
+              e.stopPropagation();
+              onHover();
+              setPanelOpen((v) => !v);
+            }}
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+              <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
         {item.previewUrl && (
           <button className="pv" onClick={(e) => { e.stopPropagation(); preview(); }} title="试听 30 秒" aria-label={`试听 ${item.name}`}>
             {playingThis ? "⏸" : "▶"}

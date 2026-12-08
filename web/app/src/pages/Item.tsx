@@ -1,8 +1,7 @@
-import { useState } from "react";
-import { GlassActionButton } from "../components/liquid-glass/glass-action-button";
+import { useEffect, useState } from "react";
 import type { Boot } from "../boot";
 import { api, artUrl, fmtDuration } from "../api";
-import type { ItemTrack } from "../types";
+import type { Format, ItemTrack } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { toast } from "../shell/Toaster";
 import { go } from "../nav";
@@ -10,6 +9,7 @@ import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
 import { Panel } from "../shell/Panel";
+import { bestByCodec } from "../quality";
 
 type ItemBoot = Extract<Boot, { path: "item" }>;
 const KIND_LABEL: Record<string, string> = { album: "专辑", playlist: "播放列表", song: "单曲", artist: "艺人", "music-video": "音乐视频" };
@@ -17,6 +17,25 @@ const KIND_LABEL: Record<string, string> = { album: "专辑", playlist: "播放�
 export function Item({ boot }: { boot: ItemBoot }) {
   const d = boot.detail;
   const player = usePlayer();
+  const [allBusy, setAllBusy] = useState(false);
+  const [formats, setFormats] = useState<Format[] | undefined>();
+
+  /* 详情页也从目录拿一次整张的能力：这样 ALAC / Atmos / AAC 都能在这里选，
+     而不是逼用户回搜索页才能换格式。读取期间只显示默认的 ALAC。 */
+  useEffect(() => {
+    if (!d?.url || d.kind === "artist" || d.kind === "music-video") return;
+    let alive = true;
+    api.codecs(d.url, boot.region)
+      .then((j) => {
+        if (alive) setFormats(j.formats);
+      })
+      .catch(() => {
+        /* 音质是附加信息，取不到不影响下载 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [d?.url, d?.kind, boot.region]);
 
   async function download(body: Record<string, unknown>, label: string) {
     try {
@@ -28,9 +47,9 @@ export function Item({ boot }: { boot: ItemBoot }) {
     }
   }
 
-  async function downloadAll(): Promise<void> {
-    if (!d) return;
-    const codec = d.kind === "music-video" ? "mv" : "alac";
+  async function downloadAll(codec: "mv" | "alac" | "atmos" | "aac"): Promise<void> {
+    if (!d || allBusy) return;
+    setAllBusy(true);
     const body: Record<string, unknown> = {
       url: d.url,
       codec,
@@ -43,9 +62,15 @@ export function Item({ boot }: { boot: ItemBoot }) {
       }
     };
     if (boot.region) body.region = boot.region;
-    const { job } = await api.createJob(body);
-    toast.success(`已加入队列 #${job.id}`, { description: d.name });
-    window.setTimeout(() => go(`${boot.base}/jobs?job=${job.id}`), 800);
+    try {
+      const { job } = await api.createJob(body);
+      toast.success(`已加入队列 #${job.id}`, { description: d.name });
+      window.setTimeout(() => go(`${boot.base}/jobs?job=${job.id}`), 800);
+    } catch (e) {
+      toast.error("加入队列失败", { description: (e as Error).message });
+    } finally {
+      setAllBusy(false);
+    }
   }
 
   function downloadTrack(t: ItemTrack) {
@@ -69,16 +94,50 @@ export function Item({ boot }: { boot: ItemBoot }) {
 
   function preview(t: ItemTrack) {
     if (!t.previewUrl) return;
+    if (player.current?.key === t.id) {
+      player.toggle();
+      return;
+    }
     player.play(
       [{ key: t.id, preview: true, url: t.previewUrl, song: t.name, artist: t.artistName, album: d?.name, artwork: artUrl(d?.artwork, 160) }],
       0
     );
   }
 
+  const best = bestByCodec(formats);
+  const choices =
+    d?.kind === "music-video"
+      ? [{ codec: "mv" as const, label: "下载 MV", aria: "下载音乐视频", spec: "" }]
+      : [
+          {
+            codec: "alac" as const,
+            label:
+              d?.kind === "album" ? "下载整张 · ALAC" : d?.kind === "playlist" ? "下载播放列表 · ALAC" : "下载 · ALAC",
+            aria: d?.kind === "album" ? "下载整张专辑" : d?.kind === "playlist" ? "下载播放列表" : "下载这首歌",
+            spec: best.alac?.short || ""
+          },
+          ...(best.atmos ? [{ codec: "atmos" as const, label: "Atmos", aria: "下载 Dolby Atmos", spec: best.atmos.short || "" }] : []),
+          ...(best.aac
+            ? [{
+                codec: "aac" as const,
+                label: best.aac.codec === "he-aac" ? "HE-AAC" : "AAC",
+                aria: "下载 AAC",
+                spec: best.aac.short || ""
+              }]
+            : [])
+        ];
+
   return (
     <div className="shell">
       <Nav base={boot.base} user={boot.user || ""} current="discover" />
       <main className="page">
+        <button
+          type="button"
+          onClick={() => go(boot.base || "/")}
+          className="mb-4 inline-flex items-center gap-1 text-[13px] text-[var(--muted)] transition hover:text-[var(--fg)]"
+        >
+          ← 返回发现
+        </button>
         {boot.error ? (
           <Panel className="p-8 text-[14px] text-red-300">取不到这条记录：{boot.error}</Panel>
         ) : !d ? (
@@ -100,17 +159,30 @@ export function Item({ boot }: { boot: ItemBoot }) {
                   </div>
                   {d.description && <p className="mt-4 max-w-3xl text-[13px] leading-6 text-[var(--muted)]">{d.description}</p>}
                   {(d.kind === "album" || d.kind === "playlist" || d.kind === "song" || d.kind === "music-video") && d.url && (
-                    <GlassActionButton
-                      size="lg"
-                      material="tinted"
-                      className="mt-5 bg-sky-500 text-white"
-                      pendingLabel="加入中"
-                      successLabel="已加入"
-                      onAction={downloadAll}
-                      onActionError={(e) => toast.error("加入队列失败", { description: (e as Error).message })}
-                    >
-                      下载
-                    </GlassActionButton>
+                    <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                      {choices.map((q, i) => (
+                        <GlassButton
+                          key={q.codec}
+                          size="lg"
+                          material={i === 0 ? "tinted" : "clear"}
+                          className={
+                            "h-12 gap-2 " +
+                            (i === 0 ? "bg-sky-500 px-5 text-white" : "px-4 text-[var(--fg)]")
+                          }
+                          onClick={() => void downloadAll(q.codec)}
+                          disabled={allBusy}
+                          aria-label={`${q.aria}${q.spec ? `，${q.spec}` : ""}`}
+                        >
+                          {i === 0 && (
+                            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+                              <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                          )}
+                          <span>{allBusy && i === 0 ? "加入中…" : q.label}</span>
+                          {q.spec && <span className="text-[11px] font-normal opacity-75">{q.spec}</span>}
+                        </GlassButton>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
@@ -142,7 +214,7 @@ export function Item({ boot }: { boot: ItemBoot }) {
                       <span className="flex items-center gap-1">
                         {t.previewUrl && (
                           <GlassButton size="sm" className="h-8 px-3 text-[12px]" onClick={() => preview(t)}>
-                            试听
+                            {player.current?.key === t.id && player.playing ? "暂停" : "试听"}
                           </GlassButton>
                         )}
                         {t.url && (

@@ -251,11 +251,15 @@ function Card({ item, base }: { item: ShelfItem; base: string }) {
   const player = usePlayer();
   const art = artUrl(item.artwork, 400);
   const isStation = !ITEM_KINDS.has(item.type || "");
-  const playing = isStation ? player.radioId === item.id && player.playing : player.current?.key === item.id && player.playing;
+  const currentStation = isStation && player.radioId === item.id;
+  const currentTrack = player.current?.key === item.id;
+  const playing = (currentStation || currentTrack) && player.playing;
 
   function open() {
+    /* 电台卡不是一条可打开的记录：点整张卡就进直播流，不再跳 Apple Music 网页 */
     if (isStation) {
-      if (item.url) window.open(item.url, "_blank", "noopener,noreferrer");
+      if (currentStation) player.toggle();
+      else void player.startRadio(item.id, item.name);
       return;
     }
     if (!item.url) return;
@@ -266,12 +270,12 @@ function Card({ item, base }: { item: ShelfItem; base: string }) {
   function togglePreview(e: React.MouseEvent) {
     e.stopPropagation();
     if (isStation) {
-      if (playing) player.toggle();
+      if (currentStation) player.toggle();
       else void player.startRadio(item.id, item.name);
       return;
     }
     if (!item.previewUrl) return;
-    if (playing) {
+    if (currentTrack) {
       player.toggle();
       return;
     }

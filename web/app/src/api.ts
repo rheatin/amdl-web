@@ -1,4 +1,4 @@
-import type { Ceilings, Field, Job, JobRow, QueueState, SearchItem } from "./types";
+import type { Ceilings, Field, Format, Job, JobRow, QueueState, SearchItem } from "./types";
 
 export type ShelfItem = {
   id: string;
@@ -113,6 +113,14 @@ export type ChartsPayload = {
   hit?: boolean;
 };
 
+export type CodecsPayload = {
+  codecs: string[];
+  formats?: Format[];
+  note?: string;
+  summary?: string;
+  ceilings?: Ceilings;
+};
+
 export const api = {
   discover: (refresh = false) => getJson<DiscoverPayload>(`/api/discover${refresh ? "?refresh=1" : ""}`),
   charts: (refresh = false) => getJson<ChartsPayload>(`/api/charts${refresh ? "?refresh=1" : ""}`),
@@ -132,6 +140,8 @@ export const api = {
   submit2fa: (code: string) => post<{ ok: true; file: string; hint: string }>("/api/apple/2fa", { code }),
   format: (id: string, hls?: string) =>
     getJson<{ formats: SearchItem["formats"] }>(`/api/format?id=${encodeURIComponent(id)}${hls ? `&hls=${encodeURIComponent(hls)}` : ""}`),
+  codecs: (url: string, region?: string) =>
+    getJson<CodecsPayload>(`/api/codecs?url=${encodeURIComponent(url)}${region ? `&region=${encodeURIComponent(region)}` : ""}`),
   prepareRadio: (trackId: string, url: string) => post<{ path: string; cached: boolean }>("/api/radio/prepare", { trackId, url }),
   stationNext: (id: string, from?: string) =>
     getJson<{ tracks: SearchItem[]; hasUserToken: boolean; note?: string }>(

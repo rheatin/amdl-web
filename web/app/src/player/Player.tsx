@@ -175,6 +175,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setQueue([]);
       setIndex(-1);
       queueRef.current = [];
+      toast("正在准备电台", { description: `${name} · 第一首要下载解密，通常 20–50 秒` });
       const item = await radioPrepareOne(id);
       if (!item) {
         toast.error("这个电台暂时取不到曲目", { description: name });
@@ -191,6 +192,64 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audio) return;
     audio.volume = volume;
   }, [volume]);
+
+  /* 系统媒体控制（锁屏 / 耳机键 / 媒体面板）：不依赖页面在前台 */
+  useEffect(() => {
+    const ms = typeof navigator !== "undefined" ? navigator.mediaSession : undefined;
+    if (!ms) return;
+    const audio = audioRef.current;
+    const clear = () => {
+      for (const action of ["play", "pause", "previoustrack", "nexttrack", "seekbackward", "seekforward", "seekto"] as const) {
+        try {
+          ms.setActionHandler(action, null);
+        } catch {
+          /* 某些浏览器不支持其中某个 action */
+        }
+      }
+    };
+    if (!current) {
+      ms.metadata = null;
+      ms.playbackState = "none";
+      clear();
+      return;
+    }
+    if (typeof MediaMetadata !== "undefined") {
+      ms.metadata = new MediaMetadata({
+        title: current.song || "未知曲目",
+        artist: current.artist || "",
+        album: current.album || "",
+        artwork: current.artwork
+          ? [
+              { src: artUrl(current.artwork, 96), sizes: "96x96" },
+              { src: artUrl(current.artwork, 256), sizes: "256x256" },
+              { src: artUrl(current.artwork, 512), sizes: "512x512" }
+            ]
+          : []
+      });
+    }
+    ms.playbackState = playing ? "playing" : "paused";
+    const set = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try {
+        ms.setActionHandler(action, handler);
+      } catch {
+        /* ignore unsupported actions */
+      }
+    };
+    set("play", () => void audio?.play());
+    set("pause", () => audio?.pause());
+    set("previoustrack", () => prev());
+    set("nexttrack", () => void next());
+    set("seekbackward", (d) => {
+      if (audio) audio.currentTime = Math.max(0, audio.currentTime - (d.seekOffset || 10));
+    });
+    set("seekforward", (d) => {
+      if (audio) audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + (d.seekOffset || 10));
+    });
+    set("seekto", (d) => {
+      if (audio && d.seekTime != null) audio.currentTime = Math.min(audio.duration || Infinity, Math.max(0, d.seekTime));
+    });
+    return clear;
+  }, [current, playing, next, prev]);
 
   useEffect(() => {
     const audio = audioRef.current;
