@@ -14,7 +14,6 @@ import {
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
-import { Panel } from "../shell/Panel";
 
 type LibraryBoot = Extract<Boot, { path: "library" }>;
 
@@ -116,18 +115,21 @@ export function Library({ boot }: { boot: LibraryBoot }) {
         </header>
 
 
+        <div className="library-section-head">
+          <h2>全部专辑</h2>
+          <span>{visible.length} 张</span>
+        </div>
+
         {visible.length === 0 ? (
-          <Panel className="p-10 text-center text-[14px] text-[var(--muted)]">
+          <div className="empty-state">
             {groups.length === 0 ? "音乐库还是空的。下载完成的专辑会自动出现在这里。" : "没有匹配的专辑。"}
-          </Panel>
+          </div>
         ) : (
-          <Panel className="p-4">
-            <div className="album-grid">
-              {visible.map((g) => (
-                <AlbumCard key={g.key} group={g} base={boot.base} onPlay={(at) => playGroup(g, at)} player={player} />
-              ))}
-            </div>
-          </Panel>
+          <div className="album-grid">
+            {visible.map((g) => (
+              <AlbumCard key={g.key} group={g} base={boot.base} onPlay={(at) => playGroup(g, at)} player={player} />
+            ))}
+          </div>
         )}
         <Toaster />
       </main>
@@ -140,8 +142,8 @@ function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string
   const [open, setOpen] = useState(false);
   return (
     <article className="album-card group">
-      <div className={"album-art" + (open ? " is-open" : "")} onClick={() => setOpen((v) => !v)}>
-        {cover ? <img src={cover} alt={`${group.album} 封面`} loading="lazy" /> : <span className="grid h-full place-items-center text-3xl text-[var(--dim)]">♪</span>}
+      <div className={"album-art" + (open ? " is-open" : "") + (cover ? "" : " no-art")} onClick={() => setOpen((v) => !v)}>
+        {cover ? <img src={cover} alt={`${group.album} 封面`} loading="lazy" /> : <span className="album-art-fallback" aria-hidden>♪</span>}
         {group.tracks.length > 1 && <span className="album-count">{group.tracks.length}</span>}
         <div className="album-panel">
           <ul>

@@ -5,7 +5,6 @@ import { clearCache } from "../cache";
 import type { Field } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from "../components/liquid-glass/glass-dialog";
-import { GlassActionButton } from "../components/liquid-glass/glass-action-button";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
 import { GlassInput } from "../components/liquid-glass/glass-input";
 import { Switch } from "../components/liquid-glass/controls/Switch";
@@ -14,7 +13,6 @@ import { usePlayer } from "../player/Player";
 import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
-import { Panel } from "../shell/Panel";
 
 type SettingsBoot = Extract<Boot, { path: "settings" }>;
 
@@ -62,6 +60,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
   const [code, setCode] = useState("");
   const [tfa, setTfa] = useState("");
   const [fileOpen, setFileOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const dirty = useMemo(() => fields.filter((f) => values[f.name] !== f.value), [fields, values]);
   const byName = useMemo(() => new Map(fields.map((f) => [f.name, f])), [fields]);
@@ -72,15 +71,23 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
       return;
     }
     setMessage("");
+    setSaving(true);
     const payload = Object.fromEntries(dirty.map((f) => [f.name, values[f.name] ?? ""]));
-    const res = await api.saveConfig(payload);
-    setFields(res.fields);
-    setValues(valuesOf(res.fields));
-    /* 地区/语言/凭据变了：清掉发现页的浏览器缓存，下次进入重新取 */
-    clearCache("discover");
-    clearCache("charts");
-    setMessage(res.written.length ? `已写入 ${res.written.length} 项，立即生效（备份 config.yaml.bak）` : "写入完成，但值没有变化");
-    toast.success("已保存");
+    try {
+      const res = await api.saveConfig(payload);
+      setFields(res.fields);
+      setValues(valuesOf(res.fields));
+      /* 地区/语言/凭据变了：清掉发现页的浏览器缓存，下次进入重新取 */
+      clearCache("discover");
+      clearCache("charts");
+      setMessage(res.written.length ? `已写入 ${res.written.length} 项，立即生效（备份 config.yaml.bak）` : "写入完成，但值没有变化");
+      toast.success("已保存");
+    } catch (err) {
+      setMessage((err as Error).message);
+      toast.error("保存失败", { description: (err as Error).message });
+    } finally {
+      setSaving(false);
+    }
   }
 
   function revert() {
@@ -138,9 +145,12 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
           </p>
         </header>
 
-        <Panel className="mb-6 p-5 sm:p-6">
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-[16px] font-semibold">下载设置</h2>
+        <section className="settings-section">
+          <div className="settings-section-head">
+            <div>
+              <h2>下载设置</h2>
+              <p>只写入白名单字段；部署参数（端口、路径、并发）在 .env，见下方运行信息。</p>
+            </div>
             <span className="font-mono text-[11px] text-[var(--dim)]">{boot.engineFile}</span>
           </div>
           {fields.length === 0 ? (
@@ -151,7 +161,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                 const list = g.names.map((n) => byName.get(n)).filter(Boolean) as Field[];
                 if (!list.length) return null;
                 return (
-                  <div key={g.title} className="mb-6 border-t border-white/[0.06] pt-5 first:border-t-0 first:pt-0">
+                  <div key={g.title} className="settings-group">
                     <h3 className="mb-3 text-[12px] font-semibold tracking-[0.08em] text-[var(--muted)]">{g.title}</h3>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {list.map((f) => (
@@ -167,33 +177,13 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                   </div>
                 );
               })}
-              <div className="flex flex-wrap items-center gap-3">
-                <GlassActionButton
-                  material="tinted"
-                  className="bg-sky-500 text-white"
-                  pendingLabel="保存中"
-                  successLabel="已保存"
-                  errorLabel="保存失败"
-                  resetAfter={1800}
-                  onAction={save}
-                  onActionError={(e) => {
-                    setMessage((e as Error).message);
-                    toast.error("保存失败", { description: (e as Error).message });
-                  }}
-                >
-                  保存
-                </GlassActionButton>
-                <GlassButton onClick={revert} disabled={dirty.length === 0}>放弃修改</GlassButton>
-                {dirty.length > 0 && <span className="text-[12px] text-[var(--muted)]">{dirty.length} 项未保存</span>}
-                {message && <span className="text-[12px] text-[var(--muted)]">{message}</span>}
-              </div>
             </>
           )}
-        </Panel>
+        </section>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Panel className="p-5 sm:p-6">
-            <h2 className="mb-4 text-[16px] font-semibold">运行信息</h2>
+        <div className="settings-columns">
+          <section className="settings-section">
+            <div className="settings-section-head"><h2>运行信息</h2></div>
             <dl className="kv">
               <Row k="wrapper-lite 后端" v={rt.liteServer} note="LITE_SERVER" />
               <Row k="ripper 可执行" v={rt.engineBin} note="ENGINE_BIN" />
@@ -211,10 +201,10 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               <Row k="时区" v={rt.tz || "（未设置 TZ，容器默认 UTC）"} note="TZ" />
               <Row k="队列" v={`进行中 ${boot.queue.running} · 等待 ${boot.queue.pending}`} />
             </dl>
-          </Panel>
+          </section>
 
-          <Panel className="p-5 sm:p-6">
-            <h2 className="mb-4 text-[16px] font-semibold">音质与画质上限</h2>
+          <section className="settings-section">
+            <div className="settings-section-head"><h2>音质与画质上限</h2></div>
             <dl className="kv">
               <Row k="ALAC 采样率上限" v={c.alacMaxHz ? `${c.alacMaxHz} Hz` : "未设置（引擎用自身默认值）"} note="alac-max" />
               <Row k="Dolby Atmos 码率上限" v={c.atmosMaxKbps ? `${c.atmosMaxKbps} kbps` : "未设置"} note="atmos-max" />
@@ -235,12 +225,12 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               <Row k="店铺地区" v={boot.storefront} note="storefront" />
               <Row k="元数据语言" v={boot.language} note="language" />
             </dl>
-          </Panel>
+          </section>
         </div>
 
-        <Panel className="mt-6 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[16px] font-semibold">引擎配置 config.yaml</h2>
+        <section className="settings-section">
+          <div className="settings-section-head">
+            <h2>引擎配置 config.yaml</h2>
             {boot.engineText !== null && (
               <GlassButton size="sm" onClick={() => setFileOpen(true)}>查看完整文件</GlassButton>
             )}
@@ -270,10 +260,10 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               </div>
             </GlassDialogContent>
           </GlassDialog>}
-        </Panel>
+        </section>
 
-        <Panel className="mt-6 p-5 sm:p-6">
-          <h2 className="mb-2 text-[16px] font-semibold">提交 Apple 2FA 验证码</h2>
+        <section className="settings-section">
+          <div className="settings-section-head"><h2>提交 Apple 2FA 验证码</h2></div>
           <p className="mb-4 text-[12px] leading-6 text-[var(--muted)]">
             wrapper-lite 需要重新验证 Apple 账号时，在这里填入手机上收到的验证码即可，无需登录 NAS 改文件。
           </p>
@@ -285,9 +275,25 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
             <GlassButton type="submit" material="tinted" className="h-11 bg-sky-500 px-5 text-white">提交</GlassButton>
             {tfa && <span className="text-[12px] text-[var(--muted)]">{tfa}</span>}
           </form>
-        </Panel>
+        </section>
 
-        <footer className="mt-8 flex flex-wrap gap-5 text-[12px] text-[var(--muted)]">
+        {dirty.length > 0 && (
+          <div className="settings-savebar">
+            <span className="settings-savebar-note" aria-live="polite">{message || `${dirty.length} 项未保存`}</span>
+            <GlassButton size="sm" onClick={revert}>放弃</GlassButton>
+            <GlassButton
+              size="sm"
+              material="tinted"
+              className="bg-sky-500 text-white"
+              onClick={() => void save()}
+              disabled={saving}
+            >
+              {saving ? "保存中…" : "保存"}
+            </GlassButton>
+          </div>
+        )}
+
+        <footer className="settings-footer">
           <a href="https://github.com/WorldObservationLog/wrapper" target="_blank" rel="noreferrer" className="hover:text-[var(--fg)]">wrapper-lite</a>
           <a href="https://github.com/zhaarey/apple-music-downloader" target="_blank" rel="noreferrer" className="hover:text-[var(--fg)]">apple-music-dl</a>
           <a href="/healthz" target="_blank" className="hover:text-[var(--fg)]">/healthz</a>

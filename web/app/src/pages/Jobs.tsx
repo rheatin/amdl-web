@@ -6,7 +6,6 @@ import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
 import { GlassInput } from "../components/liquid-glass/glass-input";
 import { GlassTabs } from "../components/liquid-glass/glass-tabs";
-import { GlassButtonGroup, GlassButtonGroupItem } from "../components/liquid-glass/glass-button-group";
 import { GlassPopover, GlassPopoverClose, GlassPopoverContent, GlassPopoverDescription, GlassPopoverTitle, GlassPopoverTrigger } from "../components/liquid-glass/glass-popover";
 import { Checkbox } from "../components/liquid-glass/controls/Checkbox";
 import { toast } from "../shell/Toaster";
@@ -14,7 +13,6 @@ import { go } from "../nav";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { useConfirm } from "../shell/Confirm";
-import { Panel } from "../shell/Panel";
 import { GlassProgress } from "../shell/Progress";
 import { Disclosure } from "../shell/Disclosure";
 
@@ -271,7 +269,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
           <p className="mt-1 text-[13px] text-[var(--muted)]">粘贴链接直接下载；输入歌名则去搜索。</p>
         </header>
 
-        <Panel className="mb-7 p-5 sm:p-6">
+        <section className="task-composer">
           <form onSubmit={submit} className="flex flex-col gap-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="min-w-0 flex-1">
@@ -329,11 +327,11 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
             )}
             {formError && <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-300">{formError}</p>}
           </form>
-        </Panel>
+        </section>
 
         <div className="bench">
           <section className="min-w-0">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="queue-head">
               <GlassTabs<Tab> aria-label="任务筛选" value={tab} onValueChange={setTab} options={tabs} size="sm" />
               {rows.length - activeCount > 0 && (
                 <GlassButton size="sm" onClick={() => void clearFinished()}>
@@ -342,20 +340,18 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
               )}
             </div>
             {visible.length === 0 ? (
-              <Panel className="p-10 text-center text-[13px] text-[var(--muted)]">队列是空的。把上面的链接或歌名加进来。</Panel>
+              <div className="empty-state">队列是空的。把上面的链接或歌名加进来。</div>
             ) : (
-              <Panel className="p-2">
-                <ul className="job-list" role="listbox" aria-label="下载队列">
+              <ul className="job-list" role="listbox" aria-label="下载队列">
                   {visible.map((r) => (
                     <JobRowView key={r.id} row={r} selected={r.id === selectedId} onSelect={() => select(r.id)} onCancel={() => void cancel(r.id)} onRetry={() => void retry(r.id)} onDelete={() => void remove(r.id)} />
                   ))}
-                </ul>
-              </Panel>
+              </ul>
             )}
           </section>
 
           <aside className="inspector">
-            <Panel className="p-5">
+            <div className="inspector-body">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-[15px] font-semibold">检视器</h2>
                 <span className="text-[11px] text-[var(--muted)]">{selectedRow ? INSPECT_TEXT[selectedRow.status] : ""}</span>
@@ -381,7 +377,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
                     </div>
                   </div>
 
-                  <dl className="spec-grid mt-5">
+                  <dl className="inspector-stats">
                     <div><dt>已落盘</dt><dd>{landed} / {expected}</dd></div>
                     <div><dt>体积</dt><dd>{size ? `${(size / 1048576).toFixed(1)} MB` : "—"}</dd></div>
                     <div><dt>警告</dt><dd className={(detail?.summary?.warnings || 0) > 0 ? "text-amber-300" : ""}>{detail?.summary?.warnings ?? "—"}</dd></div>
@@ -412,7 +408,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
                   <pre ref={consoleRef} className="console">{lines.length ? lines.join("\n") : "（还没有输出）"}</pre>
                 </>
               )}
-            </Panel>
+            </div>
           </aside>
         </div>
         <Toaster />
@@ -467,18 +463,16 @@ function JobRowView({ row, selected, onSelect, onCancel, onRetry, onDelete }: {
             {!active && warnings ? ` · 警告 ${warnings}` : ""}
             {!active && errors ? ` · 错误 ${errors}` : ""}
           </span>
-          <span className="flex items-center gap-2">
+          <span className="job-actions">
             {active && row.progress?.rate ? <span className="text-[var(--dim)]">{row.progress.rate}</span> : null}
-            <GlassButtonGroup aria-label={`任务 #${row.id} 操作`} size="sm" material="tinted" className="bg-[#0b0e16]/85 text-white [&_button]:h-7 [&_button]:px-2 [&_button]:text-[11px]">
-              {active ? (
-                <GlassButtonGroupItem onClick={(e) => { e.stopPropagation(); onCancel(); }}>取消</GlassButtonGroupItem>
-              ) : (
-                <>
-                  <GlassButtonGroupItem onClick={(e) => { e.stopPropagation(); onRetry(); }}>重试</GlassButtonGroupItem>
-                  <GlassButtonGroupItem aria-label={`删除任务记录 ${row.id}`} onClick={(e) => { e.stopPropagation(); onDelete(); }}>×</GlassButtonGroupItem>
-                </>
-              )}
-            </GlassButtonGroup>
+            {active ? (
+              <button type="button" className="job-action" onClick={(e) => { e.stopPropagation(); onCancel(); }}>取消</button>
+            ) : (
+              <>
+                <button type="button" className="job-action" onClick={(e) => { e.stopPropagation(); onRetry(); }}>重试</button>
+                <button type="button" className="job-action job-action-danger" aria-label={`删除任务记录 ${row.id}`} onClick={(e) => { e.stopPropagation(); onDelete(); }}>删除</button>
+              </>
+            )}
           </span>
         </div>
       </div>
