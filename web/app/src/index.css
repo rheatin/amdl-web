@@ -21,6 +21,12 @@ body,
   min-height: 100%;
 }
 
+/* 页面本身永远不需要横向滚动；横向滚动只发生在货架内部。 */
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
   background:
@@ -39,6 +45,49 @@ button,
 input,
 select {
   font: inherit;
+}
+
+/*
+ * 滚动条默认透明，滚动时由 main.tsx 的 is-scrolling 点亮。
+ * 这样空闲页面没有一根常驻的白条，滚动 / 松手后的 0.9s 内又能看见位置。
+ */
+/* Chrome / Edge / Safari 走 ::-webkit-scrollbar；不要同时写 scrollbar-color，
+ * 否则 Chromium 会退回带箭头的原生滚动条。Firefox 单独走标准属性。 */
+@supports (-moz-appearance: none) {
+  html, .shelf-grid, .app-sidebar {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  .is-scrolling {
+    scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  }
+}
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  background-clip: padding-box;
+}
+html.is-scrolling::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.3);
+  background-clip: padding-box;
+}
+html.is-scrolling::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.46);
+  background-clip: padding-box;
+}
+.shelf-grid::-webkit-scrollbar { width: 6px; height: 6px; }
+.shelf-grid::-webkit-scrollbar-thumb { border-width: 1px; background: transparent; background-clip: padding-box; }
+.shelf-grid.is-scrolling::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  background-clip: padding-box;
+}
+.is-scrolling::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28) !important;
+  background-clip: padding-box !important;
 }
 
 a {
@@ -69,6 +118,7 @@ a {
   background: rgba(8, 11, 18, 0.76);
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(24px) saturate(150%);
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -370,6 +420,16 @@ a {
   background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
 }
+.shelf-art-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(145deg, rgba(46, 230, 255, 0.18), rgba(129, 140, 248, 0.16) 58%, rgba(167, 139, 250, 0.12));
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 28px;
+}
+
 .shelf-art img,
 .card-art img,
 .album-art img {
@@ -394,6 +454,158 @@ a {
   color: var(--muted);
 }
 
+/* ---------------------------------------------------------------- discover */
+.discover-section { margin-bottom: 46px; }
+.discover-section:last-of-type { margin-bottom: 18px; }
+.home-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.home-section-head h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.home-section-note { color: var(--dim); font-size: 11px; }
+.media-sections { display: flex; flex-direction: column; gap: 30px; }
+.media-section { min-width: 0; }
+.media-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+.media-head h3 { color: var(--muted); font-size: 13px; font-weight: 600; }
+.media-count { color: var(--dim); font-size: 10px; font-family: ui-monospace, monospace; }
+.media-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--dim);
+  font-size: 11px;
+  transition: color 0.14s;
+}
+.media-more:hover { color: var(--fg); }
+.media-more svg { transition: transform 0.18s; }
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 20px 16px;
+}
+.media-grid .shelf-card { width: auto; min-width: 0; }
+.chart-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+/* 桌面端每个货架只铺一行，按“全部”展开；手机端由下面的横向滚动接管。 */
+@media (min-width: 641px) {
+  .shelf-grid:not(.is-expanded) > .shelf-card:nth-child(n + 7) { display: none; }
+}
+@media (max-width: 1050px) {
+  .media-grid, .chart-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) and (min-width: 641px) {
+  .media-grid, .chart-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.chart-rank-badge {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(5, 7, 12, 0.72);
+  color: #fff;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+
+.chart-songs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 22px;
+}
+.chart-song {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 7px;
+  transition: background-color 0.14s;
+}
+.chart-song:hover { background: rgba(255, 255, 255, 0.045); }
+.chart-song-rank {
+  width: 18px;
+  flex: none;
+  color: var(--dim);
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  text-align: right;
+}
+.chart-song-art {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.04);
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+}
+.chart-song-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.chart-song-play {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(5, 7, 12, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 8px;
+  line-height: 1;
+  backdrop-filter: blur(6px);
+}
+.chart-song-play:hover { background: rgba(46, 230, 255, 0.32); }
+.chart-song-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 500; }
+.chart-song-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; color: var(--muted); font-size: 10.5px; }
+
+.empty-copy { color: var(--muted); font-size: 13px; }
+
+@media (max-width: 900px) and (min-width: 641px) {
+  .chart-songs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .discover-section { margin-bottom: 34px; }
+  .home-section-head h2 { font-size: 18px; }
+  .media-sections { gap: 24px; }
+  .media-grid.shelf-grid {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 0 2px 8px;
+    scroll-snap-type: x proximity;
+  }
+  .media-grid.shelf-grid .shelf-card { width: 154px; flex: none; scroll-snap-align: start; }
+  .media-more { display: none; }
+  .media-grid.chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+  .chart-songs { grid-template-columns: 1fr; }
+  .chart-song { gap: 9px; padding: 7px 2px; }
+}
+
 /* ---------------------------------------------------------------- search */
 .cover-wall {
   display: grid;
@@ -414,7 +626,9 @@ a {
 }
 .card-art.no-art {
   cursor: default;
+  background: linear-gradient(145deg, rgba(46, 230, 255, 0.18), rgba(129, 140, 248, 0.16) 58%, rgba(167, 139, 250, 0.12));
 }
+.card-art.no-art > span { color: rgba(255, 255, 255, 0.55); }
 .pv {
   position: absolute;
   right: 8px;
@@ -431,7 +645,12 @@ a {
   font-size: 11px;
   backdrop-filter: blur(8px);
   cursor: pointer;
-  transition: transform 0.15s, background-color 0.15s;
+  transition: transform 0.15s, background-color 0.15s, opacity 0.16s;
+}
+@media (hover: hover) {
+  .pv { opacity: 0; }
+  .cover-card:hover .pv,
+  .cover-card:focus-within .pv { opacity: 1; }
 }
 .pv:hover {
   background: rgba(8, 10, 16, 0.85);

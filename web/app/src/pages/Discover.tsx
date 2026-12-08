@@ -5,7 +5,6 @@ import { readCache, writeCache } from "../cache";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
-import { Panel } from "../shell/Panel";
 import { Toaster } from "../shell/Toaster";
 import { SearchForm, SearchResults, useCatalogSearch } from "../search/SearchKit";
 import { usePlayer } from "../player/Player";
@@ -196,44 +195,43 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
         ) : null}
 
         {!searching && shelves.length > 0 && (
-          <section className="mb-12">
-            <h2 className="mb-4 text-xl font-semibold tracking-tight">为你推荐</h2>
-            <div className="flex flex-col gap-8">
-              {shelves.map((shelf) => (
-                <div key={shelf.title}>
-                  <h3 className="mb-3 text-[14px] font-medium text-[var(--muted)]">{shelf.title}</h3>
-                  <Panel className="p-3">
-                    <div className="shelf">
-                      {shelf.items.map((it) => <Card key={it.id} item={it} base={boot.base} />)}
-                    </div>
-                  </Panel>
-                </div>
-              ))}
+          <section className="discover-section">
+            <div className="home-section-head">
+              <h2>为你推荐</h2>
+              <span className="home-section-note">{shelves.length} 个编辑货架</span>
+            </div>
+            <div className="media-sections">
+              {shelves.map((shelf) => <ShelfSection key={shelf.title} shelf={shelf} base={boot.base} />)}
             </div>
           </section>
         )}
 
         {!searching && (
-          <section>
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xl font-semibold tracking-tight">热门榜单</h2>
-              {note && <span className="text-[12px] text-[var(--dim)]">{note}</span>}
+          <section className="discover-section">
+            <div className="home-section-head">
+              <h2>热门榜单</h2>
+              {note && <span className="home-section-note">{note}</span>}
             </div>
             {!loaded ? (
-              <p className="text-[13px] text-[var(--muted)]">正在读取…</p>
+              <p className="empty-copy">正在读取…</p>
             ) : sections.length === 0 ? (
-              <p className="text-[13px] text-[var(--muted)]">榜单暂时取不到。</p>
+              <p className="empty-copy">榜单暂时取不到。</p>
             ) : (
-              <div className="flex flex-col gap-8">
+              <div className="media-sections">
                 {sections.map((sec) => (
-                  <div key={sec.type}>
-                    <h3 className="mb-3 text-[14px] font-medium text-[var(--muted)]">{CHART_LABEL[sec.type] || sec.type} · {sec.chartName}</h3>
-                    <Panel className="p-3">
-                      <div className="shelf">
-                        {sec.items.map((it) => <Card key={it.id} item={it} base={boot.base} />)}
+                  <section className="media-section" key={sec.type}>
+                    <div className="media-head">
+                      <h3>{CHART_LABEL[sec.type] || sec.type} · {sec.chartName}</h3>
+                      <span className="media-count">{sec.items.length} 项</span>
+                    </div>
+                    {sec.type === "song" ? (
+                      <SongGrid items={sec.items} base={boot.base} />
+                    ) : (
+                      <div className="media-grid chart-grid">
+                        {sec.items.map((it, i) => <Card key={it.id} item={it} base={boot.base} rank={i + 1} />)}
                       </div>
-                    </Panel>
-                  </div>
+                    )}
+                  </section>
                 ))}
               </div>
             )}
@@ -245,9 +243,105 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
   );
 }
 
+
+function ShelfSection({ shelf, base }: { shelf: Shelf; base: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const more = shelf.items.length > 6;
+  return (
+    <section className="media-section">
+      <div className="media-head">
+        <h3>{shelf.title}</h3>
+        {more && (
+          <button
+            type="button"
+            className="media-more"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? "收起" : `全部 ${shelf.items.length}`}
+            <svg viewBox="0 0 24 24" className={"h-3 w-3 fill-none stroke-current stroke-2" + (expanded ? " rotate-180" : "")} aria-hidden>
+              <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        )}
+      </div>
+      <div className={"media-grid shelf-grid" + (expanded ? " is-expanded" : "")}>
+        {shelf.items.map((it) => <Card key={it.id} item={it} base={base} />)}
+      </div>
+    </section>
+  );
+}
+
+function SongGrid({ items, base }: { items: ShelfItem[]; base: string }) {
+  return (
+    <div className="chart-songs">
+      {items.map((it, i) => <SongRow key={it.id} item={it} base={base} rank={i + 1} />)}
+    </div>
+  );
+}
+
+function SongRow({ item, base, rank }: { item: ShelfItem; base: string; rank: number }) {
+  const player = usePlayer();
+  const art = artUrl(item.artwork, 96);
+  const current = player.current?.key === item.id;
+  const playing = current && player.playing;
+
+  function open() {
+    go(`${base}/item?kind=song&id=${encodeURIComponent(item.id)}`);
+  }
+
+  function toggle(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (!item.previewUrl) return;
+    if (current) {
+      player.toggle();
+      return;
+    }
+    player.play(
+      [{ key: item.id, preview: true, url: item.previewUrl, song: item.name, artist: item.artistName, artwork: artUrl(item.artwork, 160) }],
+      0
+    );
+  }
+
+  return (
+    <article
+      className="chart-song"
+      role="link"
+      tabIndex={0}
+      aria-label={`${item.name} · ${item.artistName || "未知艺人"}`}
+      onClick={open}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open();
+        }
+      }}
+    >
+      <span className="chart-song-rank">{rank}</span>
+      <div className="chart-song-art">
+        {art ? <img src={art} alt="" loading="lazy" decoding="async" /> : <span aria-hidden>♪</span>}
+        {item.previewUrl && (
+          <button
+            type="button"
+            className="chart-song-play"
+            aria-label={`${playing ? "暂停" : "试听"} ${item.name}`}
+            onClick={toggle}
+          >
+            {playing ? "⏸" : "▶"}
+          </button>
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="chart-song-title" title={item.name}>{item.name}</div>
+        <div className="chart-song-artist" title={item.artistName}>{item.artistName || "—"}</div>
+      </div>
+    </article>
+  );
+}
+
 const ITEM_KINDS = new Set(["album", "playlist", "song", "music-video", "artist"]);
 
-function Card({ item, base }: { item: ShelfItem; base: string }) {
+function Card({ item, base, rank }: { item: ShelfItem; base: string; rank?: number }) {
   const player = usePlayer();
   const art = artUrl(item.artwork, 400);
   const isStation = !ITEM_KINDS.has(item.type || "");
@@ -285,7 +379,8 @@ function Card({ item, base }: { item: ShelfItem; base: string }) {
   return (
     <article className="shelf-card group">
       <div className="shelf-art" onClick={open} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && open()}>
-        {art ? <img src={art} alt={`${item.name} 封面`} loading="lazy" /> : <span className="grid h-full place-items-center text-2xl text-[var(--dim)]">♪</span>}
+        {rank !== undefined && <span className="chart-rank-badge" aria-label={`第 ${rank} 名`}>{rank}</span>}
+        {art ? <img src={art} alt={`${item.name} 封面`} loading="lazy" /> : <span className="shelf-art-fallback" aria-hidden>♪</span>}
         {(item.previewUrl || isStation) && (
           <div className="shelf-play absolute right-2 top-2 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
             <GlassButton

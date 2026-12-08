@@ -17,6 +17,30 @@ const boot = readBoot();
 document.title = pageTitle(boot);
 
 /*
+ * 滚动条只在滚动时显现：给实际滚动容器挂一个短暂存在的 is-scrolling，
+ * 空闲时 thumb 透明，滚动 / 惯性滚动期间才浮出来。页面与货架共用。
+ */
+const scrollTimers = new WeakMap<Element, number>();
+document.addEventListener(
+  "scroll",
+  (event) => {
+    const target = event.target;
+    const el = target instanceof HTMLElement ? target : document.documentElement;
+    el.classList.add("is-scrolling");
+    const previous = scrollTimers.get(el);
+    if (previous) window.clearTimeout(previous);
+    scrollTimers.set(
+      el,
+      window.setTimeout(() => {
+        el.classList.remove("is-scrolling");
+        scrollTimers.delete(el);
+      }, 900)
+    );
+  },
+  { capture: true, passive: true }
+);
+
+/*
  * 每个页面组件直接作为 NavProvider 的孩子，而不是再包一层同一个 `Page` 函数再 switch。
  * 后者会让 React 始终在同一个 Page fiber 下替换子节点，实测在 Jobs/Settings 这种
  * 顶层组件多的页面切到发现页时会触发 DOM removeChild/insertBefore 冲突。

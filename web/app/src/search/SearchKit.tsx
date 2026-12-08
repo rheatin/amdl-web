@@ -336,22 +336,20 @@ export function SearchResults({ search, scope }: { search: CatalogSearch; scope:
       )}
 
       {search.visible.length > 0 && (
-        <Panel className="p-4">
-          <div className="cover-wall">
-            {search.visible.map((item) => (
-              <ResultCard
-                key={item.id}
-                item={item}
-                base={scope.base}
-                region={region}
-                ceilings={scope.ceilings}
-                formats={search.formatsOf(item)}
-                player={player}
-                onHover={() => void search.hydrate(item)}
-              />
-            ))}
-          </div>
-        </Panel>
+        <div className="cover-wall">
+          {search.visible.map((item) => (
+            <ResultCard
+              key={item.id}
+              item={item}
+              base={scope.base}
+              region={region}
+              ceilings={scope.ceilings}
+              formats={search.formatsOf(item)}
+              player={player}
+              onHover={() => void search.hydrate(item)}
+            />
+          ))}
+        </div>
       )}
     </>
   );
