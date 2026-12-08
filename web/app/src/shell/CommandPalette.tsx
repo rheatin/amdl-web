@@ -19,7 +19,7 @@ const accountIcon = (
 );
 
 /** 全站命令面板：Ctrl/Cmd+K 或导航栏按钮打开。 */
-export function CommandPalette({ base }: { base: string }) {
+export function CommandPalette({ base, full = false }: { base: string; full?: boolean }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -71,15 +71,21 @@ export function CommandPalette({ base }: { base: string }) {
     <>
       <GlassButton
         size="sm"
-        className="h-8 w-8 justify-center rounded-full !px-0"
+        className={
+          full
+            ? "!h-10 !w-full !justify-start !px-3 gap-2 text-[12px]"
+            : "h-8 w-8 justify-center rounded-full !px-0"
+        }
         aria-label="打开命令面板（Ctrl+K）"
         title="命令面板 · Ctrl+K"
         onClick={() => setOpen(true)}
       >
-        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+        <svg viewBox="0 0 24 24" className={full ? "h-3.5 w-3.5" : "h-4 w-4"} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <circle cx="11" cy="11" r="6.5" />
           <path d="m16 16 4 4" strokeLinecap="round" />
         </svg>
+        {full && <span className="flex-1 text-left">命令面板</span>}
+        {full && <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-[var(--dim)]">Ctrl K</span>}
       </GlassButton>
       <GlassDialog open={open} onOpenChange={setOpen}>
         <GlassDialogContent tint={0.72} blur={12} dim={0.45}>

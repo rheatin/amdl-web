@@ -10,7 +10,7 @@ export function Brand({ href = "/" }: { href?: string }) {
           <path d="M11 17V6l7 2" />
         </svg>
       </span>
-      <span className="hidden text-[15px] font-semibold tracking-tight sm:block">amdl-web</span>
+      <span className="text-[15px] font-semibold tracking-tight">amdl-web</span>
     </a>
   );
 }

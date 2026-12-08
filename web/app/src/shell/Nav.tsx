@@ -1,4 +1,6 @@
-import { GlassButtonGroup, GlassButtonGroupItem } from "../components/liquid-glass/glass-button-group";
+import { useEffect, useState } from "react";
+import type { QueueState } from "../types";
+import { api } from "../api";
 import { go } from "../nav";
 import {
   GlassDropdownMenu,
@@ -8,9 +10,7 @@ import {
   GlassDropdownMenuTrigger
 } from "../components/liquid-glass/glass-dropdown-menu";
 import { CommandPalette } from "./CommandPalette";
-import { api } from "../api";
 import { Brand } from "./Brand";
-import type { QueueState } from "../types";
 
 type NavProps = {
   base: string;
@@ -21,6 +21,7 @@ type NavProps = {
 
 const ITEMS = [
   { key: "discover", label: "发现", icon: "M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm3.5 5.5-2 5-5 2 2-5Z" },
+  { key: "search", label: "搜索", icon: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm5 10.5L20 19" },
   { key: "jobs", label: "任务", icon: "M12 3v12m-5-5 5 5 5-5M4 20h16" },
   { key: "library", label: "音乐库", icon: "M9 18V5l10 2v11M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm10 0a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z" },
   { key: "settings", label: "配置", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7-3a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.3.9a7 7 0 0 0-1.7-1L14.5 3h-4l-.4 2.9a7 7 0 0 0-1.7 1L6.1 6l-2 3.4L6.1 11a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.3-.9a7 7 0 0 0 1.7 1l.4 2.9h4l.4-2.9a7 7 0 0 0 1.7-1l2.3.9 2-3.4-2-1.6a7 7 0 0 0 .1-1Z" }
@@ -28,48 +29,133 @@ const ITEMS = [
 
 const HREF: Record<string, string> = {
   discover: "",
+  search: "/search",
   jobs: "/jobs",
   library: "/library",
   settings: "/settings"
 };
 
+/**
+ * 左侧常驻导航；<900px 变成顶部栏 + 抽屉。
+ *
+ * 参考 am-hook / Apple Music 的信息架构：导航不占内容的第一行，
+ * 桌面内容从固定列开始；手机只保留一个 56px 的顶栏，完整导航收进抽屉。
+ */
 export function Nav({ base, user, current, queue }: NavProps) {
+  const [open, setOpen] = useState(false);
   const q = queue || { pending: 0, running: 0 };
+  const initial = (user || "账").slice(0, 1).toUpperCase();
+
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const close = () => setOpen(false);
+
   return (
-    <header className="sticky top-0 z-30 overflow-x-clip border-b border-white/[0.07] bg-[#0b0e16]/60 backdrop-blur-2xl backdrop-saturate-150">
-      <div className="mx-auto flex min-h-[60px] w-full max-w-[1560px] items-center gap-3 px-4 sm:gap-6 sm:px-8">
+    <>
+      <header className="mobile-topbar">
+        <button
+          type="button"
+          className="mobile-menu-button"
+          aria-label={open ? "关闭导航" : "打开导航"}
+          aria-expanded={open}
+          aria-controls="app-sidebar"
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? (
+            <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current stroke-2" aria-hidden>
+              <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current stroke-2" aria-hidden>
+              <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+            </svg>
+          )}
+        </button>
         <Brand href={base || "/"} />
-        <GlassButtonGroup aria-label="主导航" size="sm" material="tinted" className="bg-white/[0.04]">
+        <a
+          className="mobile-queue"
+          href={(base + "/jobs") || "/jobs"}
+          aria-label={`下载队列：进行中 ${q.running}，等待 ${q.pending}`}
+        >
+          <span className={"mobile-queue-dot" + (q.running ? " is-live" : "")} />
+          <span className="font-mono">{q.running}/{q.pending}</span>
+        </a>
+      </header>
+
+      {open && <button type="button" className="nav-scrim" aria-label="关闭导航" onClick={close} />}
+
+      <aside id="app-sidebar" className={"app-sidebar" + (open ? " is-open" : "")} aria-label="主导航">
+        <div className="sidebar-head">
+          <Brand href={base || "/"} />
+          <button type="button" className="sidebar-close" aria-label="关闭导航" onClick={close}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+              <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+
+        <nav className="side-nav">
+          <div className="side-kicker">浏览</div>
           {ITEMS.map((it) => {
-            const active = it.key === current || (current === "search" && it.key === "discover");
+            const active = it.key === current;
             return (
-              <GlassButtonGroupItem
+              <a
                 key={it.key}
-                asChild
-                className={active ? "relative bg-[#2ee6ff]/15 text-white" : "relative text-[var(--muted)]"}
+                href={(base + HREF[it.key]) || "/"}
+                className={"side-link" + (active ? " is-active" : "")}
+                aria-current={active ? "page" : undefined}
+                onClick={close}
               >
-                <a href={(base + HREF[it.key]) || "/"} aria-current={active ? "page" : undefined}>
-                  <svg viewBox="0 0 24 24" className="h-[16px] w-[16px] fill-none stroke-current stroke-[1.8]" strokeLinecap="round" strokeLinejoin="round">
-                    <path d={it.icon} />
-                  </svg>
-                  <span className="hidden sm:inline">{it.label}</span>
-                  {active && <span className="absolute inset-x-2 bottom-0.5 h-0.5 rounded-full bg-[#2ee6ff] shadow-[0_0_10px_#2ee6ff]" />}
-                </a>
-              </GlassButtonGroupItem>
+                <svg viewBox="0 0 24 24" className="side-icon" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d={it.icon} />
+                </svg>
+                <span className="side-label">{it.label}</span>
+                {it.key === "jobs" && (q.running > 0 || q.pending > 0) ? (
+                  <span className="side-badge">{q.running + q.pending}</span>
+                ) : null}
+              </a>
             );
           })}
-        </GlassButtonGroup>
-        <div className="ml-auto flex items-center gap-3">
-          <CommandPalette base={base} />
-          <a href={(base + "/jobs") || "/jobs"} className="hidden items-center gap-2 text-[10px] tracking-[0.12em] text-[var(--dim)] sm:flex" title="进行中 / 等待">
-            QUEUE
-            <span className="inline-flex h-6 min-w-[2.75rem] items-center justify-center rounded-full border border-white/10 bg-white/[0.06] px-2 font-mono text-[10px] tracking-normal text-[var(--fg)]" aria-label={`进行中 ${q.running}，等待 ${q.pending}`}>
-              {q.running}/{q.pending}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <a
+            className="side-queue"
+            href={(base + "/jobs") || "/jobs"}
+            aria-label={`下载队列：进行中 ${q.running}，等待 ${q.pending}`}
+            onClick={close}
+          >
+            <span className={"side-queue-dot" + (q.running ? " is-live" : "")} />
+            <span className="min-w-0 flex-1">
+              <span className="side-queue-title">下载队列</span>
+              <span className="side-queue-sub">{q.running} 进行中 · {q.pending} 等待</span>
             </span>
+            <span className="side-queue-arrow" aria-hidden>→</span>
           </a>
+
+          <CommandPalette base={base} full />
+
           <GlassDropdownMenu>
-            <GlassDropdownMenuTrigger className="h-8 px-4 text-[12px]">{user || "账户"}</GlassDropdownMenuTrigger>
-            <GlassDropdownMenuContent align="end">
+            <GlassDropdownMenuTrigger className="side-user-trigger">
+              <span className="side-avatar">{initial}</span>
+              <span className="max-w-[9rem] truncate text-left text-[12px]">{user || "账户"}</span>
+              <svg viewBox="0 0 24 24" className="ml-auto h-3.5 w-3.5 fill-none stroke-current stroke-2 text-[var(--dim)]" aria-hidden>
+                <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </GlassDropdownMenuTrigger>
+            <GlassDropdownMenuContent align="start">
               <GlassDropdownMenuItem onSelect={() => go((base + "/settings") || "/settings")}>配置</GlassDropdownMenuItem>
               <GlassDropdownMenuSeparator />
               <GlassDropdownMenuItem
@@ -87,7 +173,7 @@ export function Nav({ base, user, current, queue }: NavProps) {
             </GlassDropdownMenuContent>
           </GlassDropdownMenu>
         </div>
-      </div>
-    </header>
+      </aside>
+    </>
   );
 }

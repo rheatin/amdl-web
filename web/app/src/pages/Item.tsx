@@ -19,18 +19,23 @@ export function Item({ boot }: { boot: ItemBoot }) {
   const player = usePlayer();
   const [allBusy, setAllBusy] = useState(false);
   const [formats, setFormats] = useState<Format[] | undefined>();
+  const [formatsLoading, setFormatsLoading] = useState(false);
 
   /* 详情页也从目录拿一次整张的能力：这样 ALAC / Atmos / AAC 都能在这里选，
      而不是逼用户回搜索页才能换格式。读取期间只显示默认的 ALAC。 */
   useEffect(() => {
     if (!d?.url || d.kind === "artist" || d.kind === "music-video") return;
     let alive = true;
+    setFormatsLoading(true);
     api.codecs(d.url, boot.region)
       .then((j) => {
         if (alive) setFormats(j.formats);
       })
       .catch(() => {
         /* 音质是附加信息，取不到不影响下载 */
+      })
+      .finally(() => {
+        if (alive) setFormatsLoading(false);
       });
     return () => {
       alive = false;
@@ -130,7 +135,16 @@ export function Item({ boot }: { boot: ItemBoot }) {
   return (
     <div className="shell">
       <Nav base={boot.base} user={boot.user || ""} current="discover" />
-      <main className="page">
+      <main className="page item-page">
+        {d?.artwork && (
+          <div
+            className="item-ambient"
+            aria-hidden
+            style={{
+              backgroundImage: `linear-gradient(180deg, rgba(5, 7, 12, 0.32), rgba(5, 7, 12, 0.9) 82%), url("${artUrl(d.artwork, 600)}")`
+            }}
+          />
+        )}
         <button
           type="button"
           onClick={() => go(boot.base || "/")}
@@ -144,8 +158,7 @@ export function Item({ boot }: { boot: ItemBoot }) {
           <Panel className="p-8 text-[14px] text-[var(--muted)]">这条记录不存在，或者当前商店没有它。</Panel>
         ) : (
           <>
-            <Panel className="mb-7 overflow-hidden">
-              <div className="item-hero">
+            <div className="item-hero">
                 {d.artwork ? <img src={artUrl(d.artwork, 600)} alt={`${d.name} 封面`} className="item-art" /> : <div className="item-art no-art">♪</div>}
                 <div className="min-w-0">
                   <div className="label">{KIND_LABEL[d.kind] || d.kind}</div>
@@ -182,15 +195,20 @@ export function Item({ boot }: { boot: ItemBoot }) {
                           {q.spec && <span className="text-[11px] font-normal opacity-75">{q.spec}</span>}
                         </GlassButton>
                       ))}
+                      {formatsLoading && (
+                        <span className="item-format-loading" role="status">
+                          <span className="item-format-dot" aria-hidden />
+                          正在读取更多音质…
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
-              </div>
-            </Panel>
+            </div>
 
             {(d.tracks.length > 0 || d.kind === "album" || d.kind === "playlist") && (
-            <Panel className="mb-7 p-5 sm:p-6">
-              <div className="mb-4 flex items-center justify-between">
+            <section className="item-tracks">
+              <div className="item-section-head">
                 <h2 className="text-[15px] font-semibold">曲目</h2>
                 <span className="text-[12px] text-[var(--muted)]">
                   {d.tracks.length} 首{d.tracks.length > 0 ? ` · ${fmtDuration(d.tracks.reduce((a, t) => a + (t.durationMs || 0), 0))}` : ""}
@@ -211,33 +229,45 @@ export function Item({ boot }: { boot: ItemBoot }) {
                         </span>
                       </span>
                       <span className="tr-dur">{fmtDuration(t.durationMs)}</span>
-                      <span className="flex items-center gap-1">
+                      <span className="track-actions">
                         {t.previewUrl && (
-                          <GlassButton size="sm" className="h-8 px-3 text-[12px]" onClick={() => preview(t)}>
+                          <button
+                            type="button"
+                            className="track-action"
+                            onClick={() => preview(t)}
+                            aria-label={`${player.current?.key === t.id && player.playing ? "暂停" : "试听"} ${t.name}`}
+                          >
+                            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                              {player.current?.key === t.id && player.playing
+                                ? <><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></>
+                                : <path d="M8 5.5v13a1 1 0 0 0 1.5.87l10-6.5a1 1 0 0 0 0-1.74l-10-6.5A1 1 0 0 0 8 5.5Z" />}
+                            </svg>
                             {player.current?.key === t.id && player.playing ? "暂停" : "试听"}
-                          </GlassButton>
+                          </button>
                         )}
                         {t.url && (
-                          <GlassButton size="sm" className="h-8 px-3 text-[12px]" onClick={() => downloadTrack(t)}>
+                          <button type="button" className="track-action" onClick={() => downloadTrack(t)} aria-label={`下载 ${t.name}`}>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                              <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
                             下载
-                          </GlassButton>
+                          </button>
                         )}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
-            </Panel>
+            </section>
             )}
 
-            <div className="flex flex-wrap items-center gap-3">
-              <GlassButton size="sm" onClick={() => go(boot.base || "/")}>← 返回发现</GlassButton>
-              {d.url && (
+            {d.url && (
+              <div className="item-footer">
                 <GlassButton size="sm" asChild>
                   <a href={d.url} target="_blank" rel="noreferrer">在 Apple Music 打开</a>
                 </GlassButton>
-              )}
-            </div>
+              </div>
+            )}
           </>
         )}
         <Toaster />
