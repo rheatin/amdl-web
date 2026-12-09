@@ -364,6 +364,16 @@ export function PlayerBar() {
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2 text-[var(--muted)]" aria-hidden><path d="M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14" strokeLinecap="round" strokeLinejoin="round" /></svg>
             <input type="range" className="vol" min={0} max={1} step={0.01} value={p.volume} onChange={(e) => p.setVolume(Number(e.target.value))} aria-label="音量" />
           </div>
+          <input
+            type="range"
+            className="player-mobile-seek md:hidden"
+            min={0}
+            max={p.duration || 1}
+            step={0.5}
+            value={Math.min(p.time, p.duration || 0)}
+            onChange={(e) => p.seek(Number(e.target.value))}
+            aria-label="播放进度"
+          />
         </div>
       </div>
     </div>

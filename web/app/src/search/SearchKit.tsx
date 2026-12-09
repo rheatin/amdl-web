@@ -6,7 +6,6 @@ import { GlassSelect } from "../components/liquid-glass/glass-select";
 import { GlassInput } from "../components/liquid-glass/glass-input";
 import { GlassTabs } from "../components/liquid-glass/glass-tabs";
 import { toast } from "../shell/Toaster";
-import { Panel } from "../shell/Panel";
 import { usePlayer } from "../player/Player";
 import { go } from "../nav";
 import { bestByCodec } from "../quality";
@@ -301,7 +300,7 @@ export function SearchResults({ search, scope }: { search: CatalogSearch; scope:
   if (search.state === "idle") return null;
 
   if (search.state === "error") {
-    return <Panel className="border-red-500/30 p-6 text-[14px] text-red-300">搜索失败：{search.error}</Panel>;
+    return <div className="empty-state empty-state-error">搜索失败：{search.error}</div>;
   }
 
   return (
@@ -330,9 +329,9 @@ export function SearchResults({ search, scope }: { search: CatalogSearch; scope:
       </div>
 
       {search.visible.length === 0 && (
-        <Panel className="p-10 text-center text-[14px] text-[var(--muted)]">
+        <div className="empty-state">
           {search.state === "streaming" ? "正在搜索…" : "没有结果。换个关键词，或者换一个商店再试。"}
-        </Panel>
+        </div>
       )}
 
       {search.visible.length > 0 && (
@@ -435,7 +434,19 @@ function ResultCard({
 
   return (
     <article className="cover-card group" data-type={item.type} onMouseEnter={onHover} onFocus={onHover}>
-      <div className={"card-art" + (art ? "" : " no-art") + (panelOpen ? " is-open" : "")} onClick={openItem} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openItem()}>
+      <div
+        className={"card-art" + (art ? "" : " no-art") + (panelOpen ? " is-open" : "")}
+        onClick={openItem}
+        role="link"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openItem();
+          }
+        }}
+      >
         {art ? <img src={art} alt={`${item.name} 封面`} loading="lazy" decoding="async" /> : <span className="grid h-full place-items-center text-2xl text-[var(--dim)]">♪</span>}
         {canDownload && (
           <button

@@ -14,7 +14,6 @@ import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { useConfirm } from "../shell/Confirm";
 import { GlassProgress } from "../shell/Progress";
-import { Disclosure } from "../shell/Disclosure";
 
 type JobsBoot = Extract<Boot, { path: "jobs" }>;
 type Tab = "all" | "active" | "done";
@@ -386,8 +385,9 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
 
                   {selectedRow.error && <p className={"mt-3 text-[12px] " + (selectedRow.status === "partial" || selectedRow.status === "cancelled" ? "text-amber-300" : "text-red-300")}>{selectedRow.error}</p>}
 
-                  <Disclosure title="元数据地区与选项" className="mt-4">
-<div className="mt-3 space-y-2 text-[12px] text-[var(--muted)]">
+                  <details className="inspector-disclosure">
+                    <summary>元数据地区与选项</summary>
+                    <div className="space-y-2 text-[12px] text-[var(--muted)]">
                       {selectedRow.region ? (
                         <>
                           <div>
@@ -402,7 +402,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
                       <div>本次覆盖：{Object.keys(selectedRow.options || {}).join(" · ") || "无（按 config.yaml）"}</div>
                       <a className="inline-block text-[var(--accent)]" href={`${boot.base}/jobs/${selectedRow.id}/config`}>查看本任务的 config.yaml</a>
                     </div>
-                  </Disclosure>
+                  </details>
 
                   <h3 className="mt-5 mb-2 text-[13px] font-medium">引擎输出</h3>
                   <pre ref={consoleRef} className="console">{lines.length ? lines.join("\n") : "（还没有输出）"}</pre>
@@ -441,7 +441,13 @@ function JobRowView({ row, selected, onSelect, onCancel, onRetry, onDelete }: {
   const warnings = row.summary?.warnings || 0;
   const errors = row.summary?.errors || 0;
   return (
-    <li className={"job-row" + (selected ? " is-selected" : "")} role="option" aria-selected={selected} tabIndex={0} onClick={onSelect} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onSelect())}>
+    <li className={"job-row" + (selected ? " is-selected" : "")} role="option" aria-selected={selected} tabIndex={0} onClick={onSelect} onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}>
       <div className="job-art">
         {art ? <img src={art} alt="" /> : <span>♪</span>}
         {row.status === "done" && <i className="job-tick">✓</i>}

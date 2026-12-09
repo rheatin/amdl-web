@@ -338,7 +338,8 @@ function FieldControl({ field, value, onChange, dirty }: { field: Field; value: 
     const shown = hasEmpty && value === "" ? "__none" : value;
     return (
       <div className={dirty ? "field is-dirty" : "field"}>
-        <GlassSelect label={meta.label} value={shown} onValueChange={(v) => onChange(!v || v === "__none" ? "" : v)} options={options} className="w-full" />
+        <span className="mb-2 block text-[12px] text-[var(--muted)]">{meta.label}</span>
+        <GlassSelect label="" value={shown} onValueChange={(v) => onChange(!v || v === "__none" ? "" : v)} options={options} className="w-full" />
         {dirty && <span className="field-dirty">未保存</span>}
       </div>
     );
@@ -352,6 +353,7 @@ function FieldControl({ field, value, onChange, dirty }: { field: Field; value: 
         value={value}
         onValueChange={onChange}
         inputMode={field.numeric ? "numeric" : undefined}
+        clearable={false}
         placeholder={meta.hint || "未设置（引擎用默认值）"}
       />
       {dirty && <span className="field-dirty">未保存</span>}

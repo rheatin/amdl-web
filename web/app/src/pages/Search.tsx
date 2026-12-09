@@ -1,7 +1,6 @@
 import type { Boot } from "../boot";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
-import { Panel } from "../shell/Panel";
 import { SearchForm, SearchResults, useCatalogSearch } from "../search/SearchKit";
 
 type SearchBoot = Extract<Boot, { path: "search" }>;
@@ -39,9 +38,7 @@ export function Search({ boot }: { boot: SearchBoot }) {
         </header>
 
         {search.state === "idle" && (
-          <Panel className="p-10 text-center text-[14px] text-[var(--muted)]">
-            输入关键词，或者粘贴一个 Apple Music 链接到任务页。
-          </Panel>
+          <div className="empty-state">输入关键词，或者粘贴一个 Apple Music 链接到任务页。</div>
         )}
 
         <SearchResults search={search} scope={scope} />

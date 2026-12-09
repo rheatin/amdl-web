@@ -142,7 +142,21 @@ function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string
   const [open, setOpen] = useState(false);
   return (
     <article className="album-card group">
-      <div className={"album-art" + (open ? " is-open" : "") + (cover ? "" : " no-art")} onClick={() => setOpen((v) => !v)}>
+      <div
+        className={"album-art" + (open ? " is-open" : "") + (cover ? "" : " no-art")}
+        onClick={() => setOpen((v) => !v)}
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-label={`${open ? "收起" : "展开"} ${group.album} 的曲目`}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((v) => !v);
+          }
+        }}
+      >
         {cover ? <img src={cover} alt={`${group.album} 封面`} loading="lazy" /> : <span className="album-art-fallback" aria-hidden>♪</span>}
         {group.tracks.length > 1 && <span className="album-count">{group.tracks.length}</span>}
         <div className="album-panel">

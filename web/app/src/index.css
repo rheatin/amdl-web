@@ -374,6 +374,28 @@ a {
 .login-form-block { padding-top: 26px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
 .login-form-block h1 { text-align: center; }
 
+/* 自定义链接/行没有原生按钮的 focus 样式，补一个统一的键盘可见环。 */
+.side-link:focus-visible,
+.side-queue:focus-visible,
+.mobile-menu-button:focus-visible,
+.mobile-queue:focus-visible,
+.shelf-art:focus-visible,
+.card-art:focus-visible,
+.album-art:focus-visible,
+.job-row:focus-visible,
+.chart-song:focus-visible,
+.chart-song-play:focus-visible,
+.media-more:focus-visible,
+.track-action:focus-visible,
+.job-action:focus-visible,
+.shelf-play:focus-visible,
+.dl-btn:focus-visible,
+.pv:focus-visible,
+.play-track:focus-visible {
+  outline: 2px solid rgba(46, 230, 255, 0.72);
+  outline-offset: 2px;
+}
+
 /* ---------------------------------------------------------------- common */
 .chip {
   display: inline-flex;
@@ -446,6 +468,29 @@ a {
   color: rgba(255, 255, 255, 0.55);
   font-size: 28px;
 }
+
+.shelf-play {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 10, 16, 0.66);
+  color: #fff;
+  font-size: 11px;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.16s, background-color 0.15s, transform 0.15s;
+}
+.group:hover .shelf-play,
+.group:focus-within .shelf-play { opacity: 1; }
+.shelf-play:hover { background: rgba(8, 10, 16, 0.86); transform: scale(1.06); }
 
 .shelf-art img,
 .card-art img,
@@ -787,6 +832,7 @@ a {
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
+.empty-state-error { color: #fca5a5; border-color: rgba(248, 113, 113, 0.22); }
 .bench {
   display: grid;
   grid-template-columns: minmax(0, 8fr) minmax(300px, 4fr);
@@ -884,6 +930,31 @@ a {
   padding-left: 24px;
 }
 .inspector-body { min-width: 0; }
+.inspector-disclosure {
+  margin-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.inspector-disclosure summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.inspector-disclosure summary::-webkit-details-marker { display: none; }
+.inspector-disclosure summary::after {
+  content: "+";
+  color: var(--dim);
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+}
+.inspector-disclosure[open] summary::after { content: "−"; }
+.inspector-disclosure > div { padding: 0 0 14px; }
 .inspector-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1170,11 +1241,12 @@ a {
   padding: 14px 32px calc(14px + env(safe-area-inset-bottom));
   background: linear-gradient(180deg, transparent, rgba(5, 7, 12, 0.92) 34%);
 }
-.settings-savebar-note { margin-right: auto; color: var(--muted); font-size: 12px; }
+.settings-savebar-note { flex: 1; min-width: 0; margin-right: 4px; color: var(--muted); font-size: 12px; }
 @media (max-width: 899px) {
   .settings-savebar { left: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
 }
 body:has(.player.is-on) .settings-savebar { bottom: 84px; }
+body:has(.settings-savebar) .page { padding-bottom: 150px; }
 .settings-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
 @media (max-width: 1080px) { .settings-columns { grid-template-columns: 1fr; gap: 0; } }
 .settings-footer {
@@ -1236,6 +1308,7 @@ body:has(.player.is-on) .settings-savebar { bottom: 84px; }
   padding: 0 16px 14px;
 }
 .player-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1263,6 +1336,20 @@ body:has(.player.is-on) .settings-savebar { bottom: 84px; }
   font-size: 16px;
 }
 .player-art img { height: 100%; width: 100%; object-fit: cover; }
+.player-mobile-seek { display: none; }
+@media (max-width: 767px) {
+  .player-card { padding-bottom: 13px; }
+  .player-mobile-seek {
+    display: block;
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 2px;
+    width: calc(100% - 20px);
+    height: 3px;
+    accent-color: var(--accent);
+  }
+}
 body:has(.player.is-on) { padding-bottom: 88px; }
 
 

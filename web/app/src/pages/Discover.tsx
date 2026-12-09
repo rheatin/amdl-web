@@ -311,6 +311,7 @@ function SongRow({ item, base, rank }: { item: ShelfItem; base: string; rank: nu
       aria-label={`${item.name} · ${item.artistName || "未知艺人"}`}
       onClick={open}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           open();
@@ -378,20 +379,30 @@ function Card({ item, base, rank }: { item: ShelfItem; base: string; rank?: numb
 
   return (
     <article className="shelf-card group">
-      <div className="shelf-art" onClick={open} role="link" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && open()}>
+      <div
+        className="shelf-art"
+        onClick={open}
+        role="link"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            open();
+          }
+        }}
+      >
         {rank !== undefined && <span className="chart-rank-badge" aria-label={`第 ${rank} 名`}>{rank}</span>}
         {art ? <img src={art} alt={`${item.name} 封面`} loading="lazy" /> : <span className="shelf-art-fallback" aria-hidden>♪</span>}
         {(item.previewUrl || isStation) && (
-          <div className="shelf-play absolute right-2 top-2 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
-            <GlassButton
-              size="sm"
-              className="h-8 w-8 justify-center rounded-full !px-0"
-              aria-label={isStation ? (playing ? "暂停电台" : "连续播放这个电台") : playing ? "暂停试听" : "试听 30 秒"}
-              onClick={togglePreview}
-            >
-              {playing ? "⏸" : "▶"}
-            </GlassButton>
-          </div>
+          <button
+            type="button"
+            className="shelf-play"
+            aria-label={isStation ? (playing ? "暂停电台" : "连续播放这个电台") : playing ? "暂停试听" : "试听 30 秒"}
+            onClick={togglePreview}
+          >
+            {playing ? "⏸" : "▶"}
+          </button>
         )}
       </div>
       <div className="shelf-title" title={item.name}>{item.name}</div>

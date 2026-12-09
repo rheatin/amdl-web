@@ -8,7 +8,6 @@ import { go } from "../nav";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
-import { Panel } from "../shell/Panel";
 import { bestByCodec } from "../quality";
 
 type ItemBoot = Extract<Boot, { path: "item" }>;
@@ -153,9 +152,9 @@ export function Item({ boot }: { boot: ItemBoot }) {
           ← 返回发现
         </button>
         {boot.error ? (
-          <Panel className="p-8 text-[14px] text-red-300">取不到这条记录：{boot.error}</Panel>
+          <div className="empty-state empty-state-error">取不到这条记录：{boot.error}</div>
         ) : !d ? (
-          <Panel className="p-8 text-[14px] text-[var(--muted)]">这条记录不存在，或者当前商店没有它。</Panel>
+          <div className="empty-state">这条记录不存在，或者当前商店没有它。</div>
         ) : (
           <>
             <div className="item-hero">
