@@ -8,17 +8,19 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node test/config-write.test.mjs && node test/playback.test.mjs && node test/preview.test.mjs && node test/progress.test.mjs && node test/cover.test.mjs && node test/ttlcache.test.mjs && node test/search-stream.test.mjs && node test/job-manage.test.mjs",
+    "test": "npm run build && node test/config-write.test.mjs && node test/playback.test.mjs && node test/preview.test.mjs && node test/progress.test.mjs && node test/cover.test.mjs && node test/ttlcache.test.mjs && node test/search-stream.test.mjs && node test/job-manage.test.mjs && node test/library-download.test.mjs",
     "app:typecheck": "npm --prefix app run typecheck",
     "app:build": "npm --prefix app run build"
   },
   "dependencies": {
     "ejs": "^7.0.2",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "yazl": "^3.3.1"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.4",
+    "@types/yazl": "^3.3.1",
     "typescript": "^7.0.2"
   }
 }

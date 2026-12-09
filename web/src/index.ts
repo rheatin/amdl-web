@@ -5,6 +5,7 @@ import { coverBeside, saveDirs } from "./landed.js";
 import { thumbCover } from "./thumb.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ZipFile } from "yazl";
 import {
     capabilityFor,
     fetchCharts,
@@ -556,6 +557,147 @@ function bootLibrary(base: string, res: Response): Boot {
         musicDir: config.musicDir
     };
 }
+
+/* ------------------------------------------------------------------ local downloads */
+
+/*
+ * 音乐库的「下载到本机」：
+ *   · 单曲直接发原始文件（ALAC/MV 等），浏览器按 Content-Disposition 存到本机；
+ *   · 专辑按 artist + album 精确匹配音乐库，边读边打包成 zip。
+ *
+ * 两条路由都只认 store 里登记过的 path / 专辑对，不接受任意文件路径 ——
+ * 和 /api/play 的边界一致，避免把音乐目录变成任意文件读取。
+ */
+const DOWNLOAD_MIME: Record<string, string> = {
+    ".m4a": "audio/mp4",
+    ".mp4": "audio/mp4",
+    ".m4v": "video/mp4",
+    ".mov": "video/quicktime",
+    ".flac": "audio/flac",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".aac": "audio/aac",
+    ".mkv": "video/x-matroska",
+    ".webm": "video/webm"
+};
+
+function safeDownloadName(value: string, fallback: string): string {
+    const clean = String(value)
+        .replace(/[\u0000-\u001f\u007f\\/:*?"<>|]/g, "_")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/^\.+$/, "_");
+    return (clean || fallback).slice(0, 180);
+}
+
+function contentDisposition(filename: string): string {
+    const name = safeDownloadName(filename, "download");
+    const ascii = name.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_").slice(0, 120) || "download";
+    const encoded = encodeURIComponent(name).replace(/'/g, "%27");
+    return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+function trackDownloadName(track: { path: string; song: string }): string {
+    const ext = path.extname(track.path);
+    const stem = path.basename(track.path, ext);
+    const name = safeDownloadName(track.song || stem, "track");
+    return ext && !name.toLowerCase().endsWith(ext.toLowerCase()) ? name + ext : name;
+}
+
+function albumDownloadName(artist: string, album: string): string {
+    return safeDownloadName(`${artist || "未知艺人"} - ${album || "未知专辑"}.zip`, "album.zip");
+}
+
+function zipSegment(value: string, fallback: string): string {
+    return safeDownloadName(value, fallback).replace(/^\.+$/, "_");
+}
+
+function audioMime(file: string): string {
+    return DOWNLOAD_MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream";
+}
+
+function fileIsPresent(file: string): boolean {
+    try {
+        return fs.statSync(file).isFile();
+    } catch {
+        return false;
+    }
+}
+
+app.get("/api/library/track", requireAuth, (req: Request, res: Response) => {
+    const wanted = String(req.query["path"] ?? "");
+    if (!wanted) {
+        res.status(400).json({ error: "缺少 path" });
+        return;
+    }
+    const track = store.allTracks().find((t) => t.path === wanted);
+    if (!track) {
+        res.status(404).json({ error: "不在音乐库中" });
+        return;
+    }
+    const source = path.resolve(track.path);
+    if (!fileIsPresent(source)) {
+        res.status(404).json({ error: "文件不存在（可能已被移动或删除）" });
+        return;
+    }
+    res.setHeader("Content-Disposition", contentDisposition(trackDownloadName(track)));
+    res.setHeader("Content-Type", audioMime(source));
+    res.setHeader("Cache-Control", "private, no-store");
+    res.sendFile(source, (err) => {
+        if (err && !res.headersSent) res.status(500).json({ error: String(err) });
+    });
+});
+
+app.get("/api/library/album", requireAuth, (req: Request, res: Response) => {
+    const artist = req.query["artist"];
+    const album = req.query["album"];
+    if (typeof artist !== "string" || typeof album !== "string") {
+        res.status(400).json({ error: "缺少 artist / album" });
+        return;
+    }
+    /* artist 或 album 为空是合法的（引擎可能没解析出艺人），所以只看字段在不在，
+     * 不要求非空；真正的内容匹配仍然精确到 store 里的原始字符串。 */
+    const tracks = store
+        .allTracks()
+        .filter((t) => (t.artist ?? "") === artist && (t.album ?? "") === album)
+        .map((t) => ({ ...t, source: path.resolve(t.path) }))
+        .filter((t) => fileIsPresent(t.source));
+    if (tracks.length === 0) {
+        res.status(404).json({ error: "没有可下载的曲目" });
+        return;
+    }
+
+    const zip = new ZipFile();
+    const folder = `${zipSegment(artist, "未知艺人")}/${zipSegment(album, "未知专辑")}/`;
+    const used = new Set<string>();
+    for (let i = 0; i < tracks.length; i += 1) {
+        const track = tracks[i];
+        const original = path.basename(track.source);
+        let entry = zipSegment(original, `track-${i + 1}`);
+        if (used.has(entry.toLowerCase())) {
+            const ext = path.extname(entry);
+            const stem = entry.slice(0, entry.length - ext.length);
+            entry = `${stem} (${i + 1})${ext}`;
+        }
+        used.add(entry.toLowerCase());
+        /* 音频本身已压缩，zip 再用 deflate 只会多耗 CPU；store 模式更快。 */
+        zip.addFile(track.source, folder + entry, { compress: false });
+    }
+
+    res.setHeader("Content-Disposition", contentDisposition(albumDownloadName(artist, album)));
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Cache-Control", "private, no-store");
+    const output = zip.outputStream as NodeJS.ReadableStream & { destroy?: () => void };
+    output.on("error", (err) => {
+        if (!res.headersSent) res.status(500).json({ error: String(err) });
+        else res.destroy();
+    });
+    res.on("close", () => {
+        if (!res.writableFinished) output.destroy?.();
+    });
+    zip.end();
+    output.pipe(res);
+});
 
 function bootSettings(base: string, res: Response): Boot {
     const engine = tryLoadEngineConfig();

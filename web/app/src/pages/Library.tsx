@@ -21,6 +21,8 @@ type Group = {
   key: string;
   artist: string;
   album: string;
+  rawArtist: string;
+  rawAlbum: string;
   artwork: string;
   tracks: Track[];
   bytes: number;
@@ -31,12 +33,14 @@ type Group = {
 function groupTracks(tracks: Track[]): Group[] {
   const map = new Map<string, Group>();
   for (const t of tracks) {
-    const artist = t.artist || "未知艺人";
-    const album = t.album || "未知专辑";
-    const key = `${artist}\u0000${album}`;
+    const rawArtist = t.artist || "";
+    const rawAlbum = t.album || "";
+    const artist = rawArtist || "未知艺人";
+    const album = rawAlbum || "未知专辑";
+    const key = `${rawArtist}\u0000${rawAlbum}`;
     let g = map.get(key);
     if (!g) {
-      g = { key, artist, album, artwork: "", tracks: [], bytes: 0, latest: 0, jobIds: [] };
+      g = { key, artist, album, rawArtist, rawAlbum, artwork: "", tracks: [], bytes: 0, latest: 0, jobIds: [] };
       map.set(key, g);
     }
     g.tracks.push(t);
@@ -46,6 +50,14 @@ function groupTracks(tracks: Track[]): Group[] {
     if (t.jobId && !g.jobIds.includes(t.jobId)) g.jobIds.push(t.jobId);
   }
   return [...map.values()].sort((a, b) => b.latest - a.latest);
+}
+
+function trackDownloadHref(t: Track): string {
+  return `/api/library/track?${new URLSearchParams({ path: t.path }).toString()}`;
+}
+
+function albumDownloadHref(group: Group): string {
+  return `/api/library/album?${new URLSearchParams({ artist: group.rawArtist, album: group.rawAlbum }).toString()}`;
 }
 
 type Sort = "recent" | "album" | "artist";
@@ -178,6 +190,13 @@ function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string
                   </button>
                   <span className="ellipsis">{t.song}</span>
                   <span className="num">{fmtDuration(t.durationMs)}</span>
+                  <a
+                    className="track-dl"
+                    href={trackDownloadHref(t)}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`下载 ${t.song} 到本机`}
+                    title="下载到本机"
+                  >↓</a>
                 </li>
               );
             })}
@@ -189,6 +208,9 @@ function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string
         <div className="album-artist" title={group.artist}>{group.artist}</div>
         <div className="album-facts">
           {group.bytes > 0 && <span className="chip">{fmtBytes(group.bytes)}</span>}
+          <a className="chip album-download" href={albumDownloadHref(group)} title="下载整张专辑到本机">
+            ↓ 下载专辑
+          </a>
           {group.jobIds.length > 0 && (
             <a className="chip" href={`${base}/jobs?job=${group.jobIds[0]}`}>#{group.jobIds[0]}</a>
           )}

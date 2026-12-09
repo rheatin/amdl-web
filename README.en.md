@@ -30,6 +30,9 @@ open-source components credited below.
 - **Per-job metadata region**: pick “Japan jp” and the link is rewritten to that storefront, so file names
   and tags get the native titles; missing records **fall back** to the link's region with a visible notice,
   and an optional "auto-find an equivalent record" mode requires a matching artist *and* duration (with risk noted).
+- **Download from the library to the local machine**: single tracks are served as their original
+  files; an album is streamed as a zip (audio entries use store mode, so the NAS does not waste CPU
+  re-compressing already-compressed audio). Files land in the browser machine's download folder.
 - **React SPA frontend**: Vite + React 19 + Tailwind v4, with Liquid Glass components (real WebGL2 glass). Express only renders the shell and injects `window.__BOOT__`.
 
 ## 🏗 Architecture
@@ -227,6 +230,8 @@ See `config.example.yaml` in the repo root: a fully commented template covering 
 | GET | `/api/station/next/:id` | Next tracks for a station (two per call, each call advances the cursor) |
 | POST | `/api/radio/prepare` | Prepare one station track as a full-length FLAC |
 | GET | `/api/play?path=` | Play a library file: first play transcodes to FLAC and streams, later plays support Range |
+| GET | `/api/library/track?path=` | Download one library track as its original file (only paths registered in the store) |
+| GET | `/api/library/album?artist=&album=` | Stream an album as a zip in store mode (audio is not re-compressed) |
 | GET | `/api/cover?path=&w=` | Library cover art. Only the cover file itself is exposed, and the path must sit under a download root. `w` sets the thumbnail width |
 | POST | `/api/apple/2fa` | Submit the Apple 2FA code |
 
