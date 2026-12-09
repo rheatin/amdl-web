@@ -71,6 +71,7 @@ import {
     tryLoadEngineConfig,
     writeEngineConfig
 } from "./engineconf.js";
+import { beginDirectDownload, cleanupDirectJob, cleanupDirectJobs, cleanupExpiredDirectJobs, cleanupOrphanDirectDirs, directJobDir, endDirectDownload, isDirectJobPath } from "./direct.js";
 import { cachePath, isCached, keyForPath, transcodeStream, transcodeToCache } from "./playcache.js";
 import { sanitizeJobMeta, store } from "./store.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
@@ -518,6 +519,8 @@ function bootJobs(base: string, res: Response, req: Request): Boot {
         meta: j.meta ?? null,
         region: j.region ?? null,
         options: j.options ?? {},
+        direct: j.direct === true,
+        directCleaned: j.directCleaned === true,
         tracksCount: j.tracks.length,
         progress: progressFromLog(j.log)
     }));
@@ -699,6 +702,90 @@ app.get("/api/library/album", requireAuth, (req: Request, res: Response) => {
     output.pipe(res);
 });
 
+/**
+ * 「仅下载到本机」任务的临时文件下载。
+ *
+ * 只有该任务自己的、位于 data/direct/<jobId> 下的文件会被发送；响应结束
+ * （包括客户端中断）后立刻删除整个临时目录。这样浏览器拿到文件，NAS 上
+ * 不留下可被音乐库索引的副本。
+ */
+app.get("/api/jobs/:id/direct", requireAuth, (req: Request, res: Response) => {
+    const id = Number(req.params.id);
+    const job = store.job(id);
+    if (!job || !job.direct) {
+        res.status(404).json({ error: "no such direct job" });
+        return;
+    }
+    if (job.directCleaned) {
+        res.status(410).json({ error: "临时文件已清理" });
+        return;
+    }
+    if (job.status !== "done" && job.status !== "partial") {
+        res.status(409).json({ error: `job is ${job.status}` });
+        return;
+    }
+    const tracks = job.tracks
+        .map((t) => ({ ...t, source: path.resolve(t.path) }))
+        .filter((t) => isDirectJobPath(id, t.source) && fileIsPresent(t.source));
+    if (tracks.length === 0) {
+        cleanupDirectJob(id);
+        res.status(410).json({ error: "没有可下载的临时文件" });
+        return;
+    }
+
+    let cleaned = false;
+    beginDirectDownload(id);
+    const clean = (): void => {
+        if (cleaned) return;
+        cleaned = true;
+        endDirectDownload(id);
+        cleanupDirectJob(id);
+    };
+    res.on("finish", clean);
+    res.on("close", clean);
+    res.setHeader("Cache-Control", "private, no-store");
+
+    if (tracks.length === 1) {
+        const track = tracks[0];
+        res.setHeader("Content-Disposition", contentDisposition(trackDownloadName(track)));
+        res.setHeader("Content-Type", audioMime(track.source));
+        res.sendFile(track.source, (err) => {
+            if (err && !res.headersSent) res.status(500).json({ error: String(err) });
+        });
+        return;
+    }
+
+    const baseName = safeDownloadName(job.meta?.albumName || job.meta?.title || "amdl-download", "amdl-download");
+    const zipName = baseName.toLowerCase().endsWith(".zip") ? baseName : `${baseName}.zip`;
+    const zip = new ZipFile();
+    const used = new Set<string>();
+    for (let i = 0; i < tracks.length; i += 1) {
+        const track = tracks[i];
+        const original = path.basename(track.source);
+        let entry = zipSegment(original, `track-${i + 1}`);
+        if (used.has(entry.toLowerCase())) {
+            const ext = path.extname(entry);
+            const stem = entry.slice(0, entry.length - ext.length);
+            entry = `${stem} (${i + 1})${ext}`;
+        }
+        used.add(entry.toLowerCase());
+        zip.addFile(track.source, entry, { compress: false });
+    }
+
+    res.setHeader("Content-Disposition", contentDisposition(zipName));
+    res.setHeader("Content-Type", "application/zip");
+    const output = zip.outputStream as NodeJS.ReadableStream & { destroy?: () => void };
+    output.on("error", (err) => {
+        if (!res.headersSent) res.status(500).json({ error: String(err) });
+        else res.destroy();
+    });
+    res.on("close", () => {
+        if (!res.writableFinished) output.destroy?.();
+    });
+    zip.end();
+    output.pipe(res);
+});
+
 function bootSettings(base: string, res: Response): Boot {
     const engine = tryLoadEngineConfig();
     return {
@@ -739,7 +826,8 @@ function bootSettings(base: string, res: Response): Boot {
 function bootJobConfig(base: string, res: Response, id: number): Boot | null {
     const job = store.job(id);
     if (!job) return null;
-    const file = path.join(jobConfigDir(id), "config.yaml");
+    /* 临时下载的 config 在它自己的临时目录里；下载清理后这里会回落到“尚未生成”。 */
+    const file = path.join(job.direct ? directJobDir(id) : jobConfigDir(id), "config.yaml");
     let text = "";
     try {
         text = maskConfigText(fs.readFileSync(file, "utf8"));
@@ -1548,7 +1636,9 @@ app.post("/api/jobs", requireAuth, async (req: Request, res: Response) => {
     const options = explicitJobOptions(req.body?.options);
     const plan = await planRegion(url, regionGiven, req.body?.autoMatch === true);
     const meta = sanitizeJobMeta(req.body?.meta);
-    const job = store.addJob(user.id, plan.effectiveUrl, codec, options, plan, meta);
+    /* 仅下载到本机：任务仍走同一条队列，只是落盘目录改到 data/direct/<id>。 */
+    const direct = req.body?.direct === true;
+    const job = store.addJob(user.id, plan.effectiveUrl, codec, options, plan, meta, direct);
     enqueue(job);
     res.status(201).json({ job });
 });
@@ -1575,7 +1665,9 @@ app.post("/api/jobs/:id/retry", requireAuth, (req: Request, res: Response) => {
     }
     const user = res.locals.user as { id: number };
     // 元数据也一起克隆：重试出来的任务不该退回成「只有一条裸 URL」。
-    const job = store.addJob(user.id, src.url, src.codec, src.options ?? {}, src.region, src.meta);
+    // 临时下载重试时，旧任务的残留文件也顺手清掉。
+    if (src.direct) cleanupDirectJob(src.id);
+    const job = store.addJob(user.id, src.url, src.codec, src.options ?? {}, src.region, src.meta, src.direct === true);
     enqueue(job);
     res.status(201).json({ job });
 });
@@ -1616,6 +1708,7 @@ app.delete("/api/jobs/:id", requireAuth, (req: Request, res: Response) => {
     }
     store.deleteJob(id);
     removeJobConfigDir(id);
+    if (job.direct) cleanupDirectJob(id);
     res.json({ ok: true });
 });
 
@@ -1635,7 +1728,11 @@ app.delete("/api/jobs/:id", requireAuth, (req: Request, res: Response) => {
  * 只动任务记录：音乐库里的文件一个都不碰。
  */
 app.post("/api/jobs/clear-finished", requireAuth, (_req: Request, res: Response) => {
+    const directIds = store.jobs()
+        .filter((j) => j.direct && j.status !== "queued" && j.status !== "running")
+        .map((j) => j.id);
     const removed = store.deleteFinished();
+    cleanupDirectJobs(directIds);
     res.json({ ok: true, removed });
 });
 
@@ -1704,6 +1801,10 @@ app.use((req: Request, res: Response) => {
 
 seedAdmin();
 reconcileOnBoot();
+/* 临时下载的 TTL 清理；unref 让它不阻止测试进程退出。 */
+cleanupOrphanDirectDirs();
+cleanupExpiredDirectJobs();
+setInterval(() => cleanupExpiredDirectJobs(), 10 * 60_000).unref();
 
 /**
  * 监听交给「被 import 的模块」自己做。

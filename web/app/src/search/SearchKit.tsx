@@ -372,6 +372,7 @@ function ResultCard({
   onHover: () => void;
 }) {
   const [panelOpen, setPanelOpen] = useState(false);
+  const [direct, setDirect] = useState(false);
   const byCodec = bestByCodec(formats);
   const art = artUrl(item.artwork, 500);
   const isMV = item.type === "music-video";
@@ -397,8 +398,11 @@ function ResultCard({
     try {
       const body: Record<string, unknown> = { url: item.url, codec, meta: meta() };
       if (region) body.region = region;
+      if (direct) body.direct = true;
       const { job } = await api.createJob(body);
-      toast.success(`已加入队列 #${job.id}`, { description: item.name });
+      toast.success(direct ? `已加入临时下载 #${job.id}` : `已加入队列 #${job.id}`, {
+        description: direct ? `${item.name} · 下载后自动删除 NAS 临时文件` : item.name
+      });
       window.setTimeout(() => go(`${base}/jobs?job=${job.id}`), 350);
     } catch (e) {
       toast.error("加入队列失败", { description: (e as Error).message });
@@ -501,6 +505,10 @@ function ResultCard({
                   )}
                 </>
               )}
+              <label className="dl-direct" onClick={(e) => e.stopPropagation()}>
+                <input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} />
+                <span>仅下载到本机</span>
+              </label>
             </div>
           </div>
         )}

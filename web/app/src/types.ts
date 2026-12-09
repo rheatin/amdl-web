@@ -64,6 +64,8 @@ export type Job = {
   region?: RegionPlan;
   meta?: JobMeta;
   summary?: JobSummary;
+  direct?: boolean;
+  directCleaned?: boolean;
   status: JobStatus;
   createdAt: number;
   startedAt?: number;

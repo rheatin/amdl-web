@@ -791,6 +791,20 @@ a {
 .dl-row:hover { background: rgba(46, 230, 255, 0.2); }
 .dl-row span { font-weight: 600; }
 .dl-row em { font-style: normal; color: var(--muted); font-size: 10.5px; }
+.dl-direct {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 7px 9px 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--muted);
+  font-size: 10.5px;
+  cursor: pointer;
+  user-select: none;
+}
+.dl-direct input { accent-color: var(--accent); width: 12px; height: 12px; }
+.item-direct { margin: 0 0 0 4px; padding: 0; border-top: 0; font-size: 12px; }
 .cover-meta {
   margin-top: 10px;
   min-width: 0;
@@ -937,6 +951,29 @@ a {
   padding-left: 24px;
 }
 .inspector-body { min-width: 0; }
+.direct-ready {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.direct-ready-link {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(46, 230, 255, 0.3);
+  border-radius: 8px;
+  background: rgba(46, 230, 255, 0.1);
+  padding: 7px 12px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.14s, border-color 0.14s;
+}
+.direct-ready-link:hover { background: rgba(46, 230, 255, 0.18); border-color: rgba(46, 230, 255, 0.5); }
+.direct-ready-link:focus-visible { outline: 2px solid rgba(46, 230, 255, 0.72); outline-offset: 2px; }
 .inspector-disclosure {
   margin-top: 18px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);

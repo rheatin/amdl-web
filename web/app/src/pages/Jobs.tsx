@@ -80,6 +80,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
   const [region, setRegion] = useState("");
   const [autoMatch, setAutoMatch] = useState(false);
   const [override, setOverride] = useState(false);
+  const [direct, setDirect] = useState(false);
   const [opts, setOpts] = useState<JobOptions>(boot.opts);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
@@ -175,8 +176,11 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
       if (region) body.region = region;
       if (autoMatch) body.autoMatch = true;
       if (override) body.options = opts;
+      if (direct) body.direct = true;
       const { job } = await api.createJob(body);
-      toast.success(`已加入队列：#${job.id}`, { description: job.meta?.title || "" });
+      toast.success(direct ? `已加入临时下载：#${job.id}` : `已加入队列：#${job.id}`, {
+        description: direct ? `${job.meta?.title || ""} · 下载后自动删除 NAS 临时文件` : job.meta?.title || ""
+      });
       window.setTimeout(() => go(`${boot.base}/jobs?job=${job.id}`), 450);
     } catch (err) {
       setFormError((err as Error).message);
@@ -312,6 +316,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
                 </GlassPopoverContent>
               </GlassPopover>
               <Checkbox label="覆盖歌词选项" checked={override} onChange={setOverride} size="sm" />
+              <Checkbox label="仅下载到本机（下载后删除临时文件）" checked={direct} onChange={setDirect} size="sm" />
             </div>
             {override && (
               <div className="grid gap-3 border-t border-white/[0.07] pt-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -385,6 +390,25 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
 
                   {selectedRow.error && <p className={"mt-3 text-[12px] " + (selectedRow.status === "partial" || selectedRow.status === "cancelled" ? "text-amber-300" : "text-red-300")}>{selectedRow.error}</p>}
 
+                  {selectedRow.direct && (
+                    <div className="direct-ready">
+                      {selectedRow.directCleaned ? (
+                        <p>临时文件已清理（下载完成或超时）。</p>
+                      ) : selectedRow.status === "done" || selectedRow.status === "partial" ? (
+                        <>
+                          <a
+                            className="direct-ready-link"
+                            href={`/api/jobs/${selectedRow.id}/direct`}
+                            onClick={() => window.setTimeout(() => void refresh(), 1500)}
+                          >↓ 下载到本机</a>
+                          <p>浏览器下载完成后，NAS 上的临时文件会自动删除。</p>
+                        </>
+                      ) : (
+                        <p>仅下载到本机：完成后这里会出现下载按钮。</p>
+                      )}
+                    </div>
+                  )}
+
                   <details className="inspector-disclosure">
                     <summary>元数据地区与选项</summary>
                     <div className="space-y-2 text-[12px] text-[var(--muted)]">
@@ -457,6 +481,7 @@ function JobRowView({ row, selected, onSelect, onCancel, onRetry, onDelete }: {
           <span className="truncate text-[13px] font-medium" title={row.url}>{title}</span>
           <span className={"tag " + (row.status === "done" ? "ok" : row.status === "partial" ? "hires" : row.status === "failed" ? "bad" : "")}>{STATUS_TEXT[row.status]}</span>
           <span className="chip hidden sm:inline">{row.codec.toUpperCase()}</span>
+          {row.direct && <span className="chip">仅本机</span>}
         </div>
         <div className="truncate text-[11px] text-[var(--muted)]">
           {row.meta ? [row.meta.artistName, row.meta.albumName].filter(Boolean).join(" · ") || `#${row.id}` : `#${row.id} · ${new Date(row.createdAt).toLocaleDateString()}`}

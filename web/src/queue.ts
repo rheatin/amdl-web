@@ -1,7 +1,9 @@
 import { EventEmitter } from "node:events";
 import { config } from "./config.js";
+import { cleanupDirectJob, prepareDirectDir } from "./direct.js";
 import { applyFileModes } from "./filemode.js";
 import { discoverLandedTracks } from "./landed.js";
+import { KEYS } from "./engineconf.js";
 import { createProgressTracker, withPct, type Progress } from "./progress.js";
 import { rip } from "./ripper.js";
 import { store, type Job, type JobStatus } from "./store.js";
@@ -59,15 +61,22 @@ export function cancelJob(id: number): boolean {
     if (i >= 0) pending.splice(i, 1);
 
     // 先落库再 abort：这样页面立刻能看到「已取消」，而不用等引擎进程真的死掉
+    const wasRunning = job.status === "running";
     store.updateJob(id, {
         status: "cancelled",
         finishedAt: Date.now(),
-        error: job.status === "running" ? "已取消（引擎已终止，已下载的文件保留）" : "已取消（还没开始跑）"
+        error: wasRunning ? "已取消（引擎已终止，已下载的文件保留）" : "已取消（还没开始跑）",
+        ...(job.direct ? { directCleaned: true } : {})
     });
     store.flush();
     emit(id, { type: "status", status: "cancelled", error: "已取消", at: Date.now() });
 
+    /*
+     * 运行中的 direct 任务不在这里删目录：引擎还在写文件，先 abort，
+     * 由 execute() 在子进程真正退出后统一清理。排队中的没有进程，可以直接删。
+     */
     controllers.get(id)?.abort();
+    if (job.direct && !wasRunning) cleanupDirectJob(id);
     return true;
 }
 
@@ -124,7 +133,28 @@ async function execute(jobId: number): Promise<void> {
         }
     };
 
-    const result = await rip(job, say, controller.signal);
+    /*
+     * 仅下载到本机：把引擎的落盘目录整体改到 data/direct/<id>。
+     * 仍然是服务端写文件，但浏览器取走后立即删除，且不会进入音乐库。
+     */
+    let directDir: string | undefined;
+    if (job.direct) {
+        try {
+            directDir = prepareDirectDir(jobId);
+            say("[amdl-web] 仅下载到本机：临时文件将在浏览器取走后删除");
+        } catch (err) {
+            const error = `无法创建临时下载目录：${err instanceof Error ? err.message : String(err)}`;
+            store.updateJob(jobId, { status: "failed", finishedAt: Date.now(), error, directCleaned: true });
+            store.flush();
+            emit(jobId, { type: "status", status: "failed", error, at: Date.now() });
+            controllers.delete(jobId);
+            return;
+        }
+    }
+    const result = await rip(job, say, controller.signal, directDir ? {
+        dir: directDir,
+        extraOverrides: KEYS.saveFolders.map((key) => [key, directDir] as [string, string])
+    } : undefined);
     controllers.delete(jobId);
 
     if (result.summary) {
@@ -136,14 +166,17 @@ async function execute(jobId: number): Promise<void> {
      * 有曲目失败时引擎不打印 `--json` 汇总，落盘清单得自己找回来（见 landed.ts）。
      * 这一步同时决定了任务状态：确实写出了文件 = 「部分完成」，而不是「失败」。
      */
-    const tracks = result.tracks.length > 0 ? result.tracks : discoverLandedTracks(startedAt);
+    const tracks = result.tracks.length > 0
+        ? result.tracks
+        : discoverLandedTracks(startedAt, directDir ? [directDir] : undefined);
     if (!result.ok && result.tracks.length === 0 && tracks.length > 0) {
         say(`[amdl-web] 引擎未给出落盘清单，按 mtime 找回 ${tracks.length} 个文件`);
     }
 
     // 引擎产出的是 0600；按 FILE_MODE 统一权限，否则媒体服务器（别的 uid）读不到。
     // 成功与部分成功都要修：只补下载失败曲目的场景，权限尤其容易被漏掉。
-    const fixed = applyFileModes(tracks);
+    // 临时下载不经过媒体服务器，改权限没有意义，也少碰一次文件系统。
+    const fixed = directDir ? 0 : applyFileModes(tracks);
     if (fixed > 0 && config.fileMode !== null) {
         say(`[amdl-web] 已把 ${fixed} 个文件权限设为 ${config.fileMode.toString(8)}`);
     }
@@ -154,11 +187,13 @@ async function execute(jobId: number): Promise<void> {
      * 已经落盘的曲目照样记上（取消不等于回滚）。
      */
     if (controller.signal.aborted) {
+        if (directDir) cleanupDirectJob(jobId);
         store.updateJob(jobId, {
             status: "cancelled",
             finishedAt: Date.now(),
-            error: `已取消 · ${tracks.length} 首已落盘（文件保留）`,
-            tracks
+            error: directDir ? "已取消（临时文件已清理）" : `已取消 · ${tracks.length} 首已落盘（文件保留）`,
+            tracks,
+            ...(directDir ? { directCleaned: true } : {})
         });
         store.flush();
         emit(jobId, { type: "status", status: "cancelled", error: "已取消", tracks: tracks.length, at: Date.now() });
@@ -173,11 +208,14 @@ async function execute(jobId: number): Promise<void> {
             ? `部分完成：${tracks.length} 首已落盘${result.summary ? `（${result.summary.completed}/${result.summary.total}）` : ""}`
             : (result.error ?? "unknown error");
 
+    const noDirectFiles = Boolean(directDir) && tracks.length === 0;
+    if (noDirectFiles) cleanupDirectJob(jobId);
     store.updateJob(jobId, {
         status,
         finishedAt: Date.now(),
         error,
         tracks,
+        ...(directDir ? { directCleaned: noDirectFiles } : {}),
         // 汇总落库（而不是只打一行日志）：任务页要能直接显示「完成 6/7 · 1 个错误」，
         // 不该要求用户去翻控制台。只在引擎真打印了这行时才写 ——
         // 崩溃退出没有汇总，写一个全 0 的假汇总比没有更误导。
@@ -194,8 +232,10 @@ export function reconcileOnBoot(): void {
             store.updateJob(job.id, {
                 status: "failed",
                 finishedAt: Date.now(),
-                error: "interrupted by restart"
+                error: "interrupted by restart",
+                ...(job.direct ? { directCleaned: true } : {})
             });
+            if (job.direct) cleanupDirectJob(job.id);
         }
     }
     store.flush();

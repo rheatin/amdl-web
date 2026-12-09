@@ -134,6 +134,13 @@ export type Job = {
     meta?: JobMeta;
     /** 引擎收尾的汇总；引擎没打印这一行时为 undefined。 */
     summary?: EngineSummary;
+    /**
+     * 仅下载到本机：引擎写到临时目录，浏览器取走后删除，不进入音乐库。
+     * 任务记录仍保留（状态、日志、错误都能看），但 allTracks 会跳过它。
+     */
+    direct?: boolean;
+    /** 临时文件是否已经清理（下载完成或 TTL 到期）。 */
+    directCleaned?: boolean;
     status: JobStatus;
     createdAt: number;
     startedAt?: number;
@@ -261,7 +268,8 @@ export const store = {
         codec: string,
         options: Partial<JobOptions> = {},
         region?: RegionPlan,
-        meta?: JobMeta
+        meta?: JobMeta,
+        direct = false
     ): Job {
         const job: Job = {
             id: nextId(db.jobs),
@@ -271,6 +279,7 @@ export const store = {
             options,
             ...(region ? { region } : {}),
             ...(meta ? { meta } : {}),
+            ...(direct ? { direct: true } : {}),
             status: "queued",
             createdAt: Date.now(),
             tracks: [],
@@ -332,6 +341,7 @@ export const store = {
      */
     allTracks(): Array<Track & { jobId: number; at: number }> {
         return db.jobs
+            .filter((j) => !j.direct)
             .flatMap((j) =>
                 j.tracks.map((t) => ({
                     ...t,

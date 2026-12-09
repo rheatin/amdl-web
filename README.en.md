@@ -33,6 +33,10 @@ open-source components credited below.
 - **Download from the library to the local machine**: single tracks are served as their original
   files; an album is streamed as a zip (audio entries use store mode, so the NAS does not waste CPU
   re-compressing already-compressed audio). Files land in the browser machine's download folder.
+- **Local-only jobs**: search / item / jobs can create a temporary job that writes to
+  `data/direct/<job>`, streams to the browser, and deletes the directory after the response;
+  it never enters the library. Undownloaded temp files are cleaned after 2 hours. This is still a
+  **brief server-side write** — decryption has to happen on the NAS.
 - **React SPA frontend**: Vite + React 19 + Tailwind v4, with Liquid Glass components (real WebGL2 glass). Express only renders the shell and injects `window.__BOOT__`.
 
 ## 🏗 Architecture
@@ -232,6 +236,7 @@ See `config.example.yaml` in the repo root: a fully commented template covering 
 | GET | `/api/play?path=` | Play a library file: first play transcodes to FLAC and streams, later plays support Range |
 | GET | `/api/library/track?path=` | Download one library track as its original file (only paths registered in the store) |
 | GET | `/api/library/album?artist=&album=` | Stream an album as a zip in store mode (audio is not re-compressed) |
+| GET | `/api/jobs/:id/direct` | Download a local-only job's temp files; `data/direct/<id>` is removed after the response |
 | GET | `/api/cover?path=&w=` | Library cover art. Only the cover file itself is exposed, and the path must sit under a download root. `w` sets the thumbnail width |
 | POST | `/api/apple/2fa` | Submit the Apple 2FA code |
 

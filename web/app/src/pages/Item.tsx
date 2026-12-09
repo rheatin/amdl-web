@@ -17,6 +17,7 @@ export function Item({ boot }: { boot: ItemBoot }) {
   const d = boot.detail;
   const player = usePlayer();
   const [allBusy, setAllBusy] = useState(false);
+  const [direct, setDirect] = useState(false);
   const [formats, setFormats] = useState<Format[] | undefined>();
   const [formatsLoading, setFormatsLoading] = useState(false);
 
@@ -43,8 +44,10 @@ export function Item({ boot }: { boot: ItemBoot }) {
 
   async function download(body: Record<string, unknown>, label: string) {
     try {
-      const { job } = await api.createJob(body);
-      toast.success(`已加入队列 #${job.id}`, { description: label });
+      const { job } = await api.createJob(direct ? { ...body, direct: true } : body);
+      toast.success(direct ? `已加入临时下载 #${job.id}` : `已加入队列 #${job.id}`, {
+        description: direct ? `${label} · 下载后自动删除 NAS 临时文件` : label
+      });
       window.setTimeout(() => go(`${boot.base}/jobs?job=${job.id}`), 400);
     } catch (e) {
       toast.error("加入队列失败", { description: (e as Error).message });
@@ -66,9 +69,12 @@ export function Item({ boot }: { boot: ItemBoot }) {
       }
     };
     if (boot.region) body.region = boot.region;
+    if (direct) body.direct = true;
     try {
       const { job } = await api.createJob(body);
-      toast.success(`已加入队列 #${job.id}`, { description: d.name });
+      toast.success(direct ? `已加入临时下载 #${job.id}` : `已加入队列 #${job.id}`, {
+        description: direct ? `${d.name} · 下载后自动删除 NAS 临时文件` : d.name
+      });
       window.setTimeout(() => go(`${boot.base}/jobs?job=${job.id}`), 800);
     } catch (e) {
       toast.error("加入队列失败", { description: (e as Error).message });
@@ -200,6 +206,10 @@ export function Item({ boot }: { boot: ItemBoot }) {
                           正在读取更多音质…
                         </span>
                       )}
+                      <label className="dl-direct item-direct">
+                        <input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} />
+                        <span>仅下载到本机</span>
+                      </label>
                     </div>
                   )}
                 </div>
