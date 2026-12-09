@@ -326,7 +326,7 @@ export function PlayerBar() {
   const art = p.current?.artwork ? artUrl(p.current.artwork, 120) : "";
   return (
     <div className={"player " + (p.current ? "is-on" : "")} aria-hidden={!p.current}>
-      <div className="mx-auto w-full max-w-[1560px] px-4 pb-3">
+      <div className="player-shell">
         <div className="player-card">
           <div className="player-art">
             {art ? <img src={art} alt="" /> : <span>♪</span>}

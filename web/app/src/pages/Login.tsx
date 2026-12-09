@@ -4,7 +4,6 @@ import type { Boot } from "../boot";
 
 type LoginBoot = Extract<Boot, { path: "login" }>;
 import { GlassButton } from "../components/liquid-glass/glass-button";
-import { Panel } from "../shell/Panel";
 import { GlassInput } from "../components/liquid-glass/glass-input";
 
 export function Login({ boot }: { boot: LoginBoot }) {
@@ -29,9 +28,9 @@ export function Login({ boot }: { boot: LoginBoot }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-6 py-16">
-      <Panel className="w-full max-w-[400px] p-10">
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
+    <div className="login-page">
+      <div className="login-inner">
+        <div className="login-brand">
           <span
             aria-hidden
             className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-400 to-violet-600 shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_18px_44px_-18px_rgba(46,230,255,.45)]"
@@ -49,6 +48,7 @@ export function Login({ boot }: { boot: LoginBoot }) {
           </p>
         </div>
 
+        <div className="login-form-block">
         <h1 className="mb-4 text-center text-2xl font-semibold tracking-tight">
           {firstRun ? "创建管理员账号" : "登录"}
         </h1>
@@ -65,35 +65,42 @@ export function Login({ boot }: { boot: LoginBoot }) {
             void submit();
           }}
         >
-          <GlassInput
-            size="lg"
-            className="w-full"
-            placeholder="用户名"
-            autoComplete="username"
-            value={username}
-            onValueChange={setUsername}
-            required
-            onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
-              e.preventDefault();
-              (e.currentTarget as HTMLInputElement).form?.requestSubmit();
-            }}
-          />
-          <GlassInput
-            size="lg"
-            className="w-full"
-            placeholder="密码"
-            type="password"
-            autoComplete={firstRun ? "new-password" : "current-password"}
-            value={password}
-            onValueChange={setPassword}
-            required
-            onKeyDown={(e) => {
-              if (e.key !== "Enter") return;
-              e.preventDefault();
-              (e.currentTarget as HTMLInputElement).form?.requestSubmit();
-            }}
-          />
+          <label className="block">
+            <span className="mb-2 block text-[12px] text-[var(--muted)]">用户名</span>
+            <GlassInput
+              size="lg"
+              className="w-full"
+              placeholder="用户名"
+              autoComplete="username"
+              autoFocus
+              value={username}
+              onValueChange={setUsername}
+              required
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                (e.currentTarget as HTMLInputElement).form?.requestSubmit();
+              }}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-2 block text-[12px] text-[var(--muted)]">密码</span>
+            <GlassInput
+              size="lg"
+              className="w-full"
+              placeholder="密码"
+              type="password"
+              autoComplete={firstRun ? "new-password" : "current-password"}
+              value={password}
+              onValueChange={setPassword}
+              required
+              onKeyDown={(e) => {
+                if (e.key !== "Enter") return;
+                e.preventDefault();
+                (e.currentTarget as HTMLInputElement).form?.requestSubmit();
+              }}
+            />
+          </label>
           <GlassButton
             material="tinted"
             size="lg"
@@ -103,7 +110,8 @@ export function Login({ boot }: { boot: LoginBoot }) {
             {pending ? "请稍候…" : firstRun ? "创建并登录" : "登录"}
           </GlassButton>
         </form>
-      </Panel>
+        </div>
+      </div>
     </div>
   );
 }

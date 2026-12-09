@@ -357,6 +357,23 @@ a {
   }
 }
 
+/* ---------------------------------------------------------------- notfound */
+.notfound { max-width: 36rem; margin: 14vh auto 0; text-align: center; }
+.notfound-code { font-size: 64px; line-height: 1; font-weight: 650; letter-spacing: -0.04em; color: var(--fg); }
+.notfound p { margin-top: 14px; color: var(--muted); font-size: 14px; }
+
+/* ---------------------------------------------------------------- login */
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 40px 20px;
+}
+.login-inner { width: min(100%, 380px); }
+.login-brand { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; margin-bottom: 34px; }
+.login-form-block { padding-top: 26px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+.login-form-block h1 { text-align: center; }
+
 /* ---------------------------------------------------------------- common */
 .chip {
   display: inline-flex;
@@ -1200,7 +1217,9 @@ body:has(.player.is-on) .settings-savebar { bottom: 84px; }
 /* ---------------------------------------------------------------- player */
 .player {
   position: fixed;
-  inset: auto 0 0 0;
+  left: 248px;
+  right: 0;
+  bottom: 0;
   z-index: 60;
   pointer-events: none;
   opacity: 0;
@@ -1210,16 +1229,26 @@ body:has(.player.is-on) .settings-savebar { bottom: 84px; }
   transition: opacity 0.2s, transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.24s;
 }
 .player.is-on { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition-delay: 0s; }
+.player-shell {
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 0 16px 14px;
+}
 .player-card {
   display: flex;
   align-items: center;
-  gap: 14px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: rgba(10, 13, 20, 0.82);
-  padding: 10px 14px;
-  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
+  gap: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: rgba(10, 13, 20, 0.84);
+  padding: 8px 12px;
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.85);
   backdrop-filter: blur(24px) saturate(1.5);
+}
+@media (max-width: 899px) {
+  .player { left: 0; }
+  .player-shell { max-width: 100%; padding: 0 10px 10px; }
 }
 .player-art {
   height: 40px;
