@@ -2,21 +2,19 @@ name: publish
 
 # 构建两个镜像并推到 GHCR。
 #
-# 触发方式：
-#   · 每周一 04:00 UTC：重新拉上游 wrapper / engine，重建镜像。这是「每周拉一次依赖」。
-#   · push 到 main：代码变了就发新镜像（文档改动不触发）。
+# 发布策略：只有发布 tag 才构建镜像，普通 main push 只跑 ci.yml。
+#   · push tag `v*`：发布 latest / 版本号 / sha / date 镜像。
+#   · 每周一 04:00 UTC：重新拉上游 wrapper / engine，发布 latest。
 #   · 手动：可以指定上游 ref，用于回滚到某个 commit/tag。
 #
-# npm 与基础镜像的更新交给 Dependabot（见 .github/dependabot.yml），
-# 合并它的 PR 会触发这里重新发布。上游 wrapper/engine 不在仓库里，
+# npm 与基础镜像的更新交给 Dependabot（见 .github/dependabot.yml）；
+# 合并 PR 只触发 ci，不发布镜像。上游 wrapper/engine 不在仓库里，
 # Dependabot 看不到，所以由本工作流每周拉取。
 
 on:
   push:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
+    tags:
+      - "v*"
   schedule:
     # GitHub 的 cron 用 UTC。周一 04:00，避开 NAS 夜间备份。
     - cron: "0 4 * * 1"
@@ -37,7 +35,8 @@ permissions:
 
 concurrency:
   group: publish-${{ github.ref }}
-  cancel-in-progress: false
+  # 同一 ref 连续触发时保留最新一次；不同 tag 的 group 不同，不会互相取消。
+  cancel-in-progress: true
 
 env:
   REGISTRY: ghcr.io
@@ -79,6 +78,19 @@ jobs:
             echo "dobby_sha=$dobby_sha"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Resolve image tags
+        id: tags
+        run: |
+          set -euo pipefail
+          web="${REGISTRY}/${IMAGE_WEB}:latest,${REGISTRY}/${IMAGE_WEB}:sha-${GITHUB_SHA::7},${REGISTRY}/${IMAGE_WEB}:date-$(date -u +%Y%m%d)"
+          wrapper="${REGISTRY}/${IMAGE_WRAPPER}:latest,${REGISTRY}/${IMAGE_WRAPPER}:sha-${GITHUB_SHA::7},${REGISTRY}/${IMAGE_WRAPPER}:date-$(date -u +%Y%m%d)"
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            web="${web},${REGISTRY}/${IMAGE_WEB}:${GITHUB_REF_NAME}"
+            wrapper="${wrapper},${REGISTRY}/${IMAGE_WRAPPER}:${GITHUB_REF_NAME}"
+          fi
+          echo "web=${web}" >> "$GITHUB_OUTPUT"
+          echo "wrapper=${wrapper}" >> "$GITHUB_OUTPUT"
+
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -99,10 +111,7 @@ jobs:
           build-args: |
             BUILD_JOBS=4
             NDK_VERSION=23
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}:sha-${{ steps.meta.outputs.short }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}:date-${{ steps.meta.outputs.date }}
+          tags: ${{ steps.tags.outputs.wrapper }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -118,10 +127,7 @@ jobs:
           file: ./Dockerfile.web
           platforms: linux/amd64
           push: true
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_WEB }}:latest
-            ${{ env.REGISTRY }}/${{ env.IMAGE_WEB }}:sha-${{ steps.meta.outputs.short }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_WEB }}:date-${{ steps.meta.outputs.date }}
+          tags: ${{ steps.tags.outputs.web }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

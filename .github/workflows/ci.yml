@@ -1,0 +1,53 @@
+name: ci
+
+# 普通开发提交只跑轻量检查，不构建/发布镜像。
+# 镜像发布见 publish.yml（tag / 每周 / 手动）。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            web/app/package-lock.json
+
+      - name: Install server dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Install SPA dependencies
+        working-directory: web/app
+        run: npm ci
+
+      - name: Server typecheck and tests
+        working-directory: web
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: SPA typecheck and build
+        working-directory: web/app
+        run: |
+          npm run typecheck
+          npm run build

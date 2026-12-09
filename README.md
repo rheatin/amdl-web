@@ -118,6 +118,17 @@ cd web && npm run build && npm start
 Liquid Glass 组件包需要 WebGL2；浏览器不支持时会自动退回 CSS 毛玻璃。
 新增页面时，服务端在 boot 里注入数据，组件只用 `getJson` / `post` / `EventSource` 与现有接口通信。
 
+## 🚀 发布与 CI
+
+- **push / PR 到 main**：只跑 `.github/workflows/ci.yml`，执行服务端 typecheck + 测试、
+  SPA typecheck + 构建；不会构建或推送镜像。
+- **发布 tag**：`git tag -a v2026.12.09 -m "..." && git push origin v2026.12.09`
+  触发 `publish.yml`，发布 `latest`、版本号、`sha-*` 与 `date-*` 镜像。
+- **每周一 04:00 UTC**：`publish.yml` 重新拉取 wrapper / engine，刷新 `latest`。
+- **手动发布**：在 Actions 里运行 `publish`，可指定上游 `wrapper_ref` / `engine_ref`。
+- 仓库与镜像为公开时，标准 GitHub-hosted runner 与公开 GHCR 包不占私有额度；
+  发布节奏按 tag 控制是为了减少无意义的镜像重建和 tag 堆积。
+
 ## 🚀 快速开始
 
 前置：Docker + Compose v2，`linux/amd64` 环境。

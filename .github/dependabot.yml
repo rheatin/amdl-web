@@ -1,6 +1,6 @@
 version: 2
 #
-# 每周检查依赖更新并开 PR。合并 PR 会触发 publish 工作流重建镜像。
+# 每周检查依赖更新并开 PR。合并 PR 触发 ci 工作流；镜像发布只在 tag / 每周 / 手动时发生。
 #
 # 覆盖三类：
 #   · npm（web/）：package.json 与 lockfile
