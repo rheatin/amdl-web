@@ -155,6 +155,9 @@ docker compose up -d
 > `docker-compose.override.yml` 会被 Compose 自动加载，之后所有 `docker compose`
 > 命令都会使用 GHCR 镜像；不需要再本地构建。若网络访问 GHCR 需要认证，先执行
 > `docker login ghcr.io`。
+>
+> 如果只想 **前端走 GHCR、wrapper-lite 保持本地镜像**（避免重新登录触发 Apple 2FA）：
+> `cp docker-compose.ghcr-web.yml docker-compose.override.yml`。
 
 ### 本地构建（开发或需要改代码时）
 
