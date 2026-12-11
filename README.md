@@ -127,7 +127,7 @@ Liquid Glass 组件包需要 WebGL2；浏览器不支持时会自动退回 CSS �
 
 - **push / PR 到 main**：只跑 `.github/workflows/ci.yml`，执行服务端 typecheck + 测试、
   SPA typecheck + 构建；不会构建或推送镜像。
-- **发布 tag**：`git tag -a v2026.12.09 -m "..." && git push origin v2026.12.09`
+- **发布 tag**：`git tag -a v2026.12.11 -m "..." && git push origin v2026.12.11`
   触发 `publish.yml`，发布 `latest`、版本号、`sha-*` 与 `date-*` 镜像。
 - **每周一 04:00 UTC**：`publish.yml` 重新拉取 wrapper / engine，刷新 `latest`。
 - **手动发布**：在 Actions 里运行 `publish`，可指定上游 `wrapper_ref` / `engine_ref`。
@@ -143,19 +143,28 @@ git clone <this repo> amdl-web && cd amdl-web
 cp .env.example .env                 # 填 Apple 账号、音乐目录等
 cp config.example.yaml config.yaml   # 可选：调整引擎默认行为
 
-# 1) 获取上游源码（git 不可用时见下方「上游源码获取」）
-git clone -b lite https://github.com/WorldObservationLog/wrapper.git wrapper-lite
-git clone https://github.com/zhaarey/apple-music-downloader.git engine
+# 1) 使用 GHCR 上已经构建好的镜像（推荐）
+cp docker-compose.ghcr.yml docker-compose.override.yml
+docker compose pull
 
-# 2) 构建（wrapper-lite 需交叉编译 Android 目标，耗时较长）
-docker compose build
-
-# 3) 冒烟测试：验证解密后端能启动（无需 Apple 凭据）
-sh smoke-wrapper.sh
-
-# 4) 起栈
+# 2) 起栈
 docker compose up -d
 # 打开 http://<host>:2000 → 首次访问创建管理员账号
+```
+
+> `docker-compose.override.yml` 会被 Compose 自动加载，之后所有 `docker compose`
+> 命令都会使用 GHCR 镜像；不需要再本地构建。若网络访问 GHCR 需要认证，先执行
+> `docker login ghcr.io`。
+
+### 本地构建（开发或需要改代码时）
+
+```bash
+# 不要加载上面的 override，或先删掉 docker-compose.override.yml
+git clone -b lite https://github.com/WorldObservationLog/wrapper.git wrapper-lite
+git clone https://github.com/zhaarey/apple-music-downloader.git engine
+docker compose build
+sh smoke-wrapper.sh
+docker compose up -d
 ```
 
 ### 接入 Apple 账号

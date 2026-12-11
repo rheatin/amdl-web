@@ -91,19 +91,28 @@ git clone <this repo> amdl-web && cd amdl-web
 cp .env.example .env                 # fill in your Apple account and music directory
 cp config.example.yaml config.yaml   # optional: tweak engine defaults
 
-# 1) fetch upstream sources (see "Fetching upstream sources" if git is unusable)
-git clone -b lite https://github.com/WorldObservationLog/wrapper.git wrapper-lite
-git clone https://github.com/zhaarey/apple-music-downloader.git engine
+# 1) use the images already published on GHCR (recommended)
+cp docker-compose.ghcr.yml docker-compose.override.yml
+docker compose pull
 
-# 2) build (wrapper-lite cross-compiles for Android targets; this takes a while)
-docker compose build
-
-# 3) smoke test: verify the decryption backend starts (no Apple credentials needed)
-sh smoke-wrapper.sh
-
-# 4) start the stack
+# 2) start the stack
 docker compose up -d
 # open http://<host>:2000 → create the admin account on first visit
+```
+
+> Compose loads `docker-compose.override.yml` automatically, so every later
+> `docker compose` command uses the GHCR images; no local build is needed.
+> If GHCR requires authentication on your network, run `docker login ghcr.io` first.
+
+### Local build (development or local code changes)
+
+```bash
+# do not use the override above, or remove docker-compose.override.yml first
+git clone -b lite https://github.com/WorldObservationLog/wrapper.git wrapper-lite
+git clone https://github.com/zhaarey/apple-music-downloader.git engine
+docker compose build
+sh smoke-wrapper.sh
+docker compose up -d
 ```
 
 ### Connecting your Apple account
