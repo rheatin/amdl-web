@@ -11,7 +11,16 @@ const shelves = [
             { id: "s1", type: "song", name: "New Song", artistName: "Artist B", releaseDate: "2026-12-08" }
         ]
     },
-    { title: "Other", items: [{ id: "a3", type: "album", name: "Older", artistName: "Artist C", releaseDate: "2026-01-01" }] }
+    { title: "Other", items: [
+        { id: "a3", type: "album", name: "Older", artistName: "Artist C", releaseDate: "2026-01-01" },
+        ...Array.from({ length: 12 }, (_, i) => ({
+            id: `extra-${i}`,
+            type: "album",
+            name: `Extra ${i}`,
+            artistName: "Artist A",
+            releaseDate: `2024-0${(i % 9) + 1}-01`
+        }))
+    ] }
 ];
 const sections = [
     { type: "song", chartName: "Top", items: [{ id: "s2", type: "song", name: "Chart Song", artistName: "Artist A", releaseDate: "2026-12-11" }] },
@@ -28,7 +37,7 @@ const rec = buildRecommendations(shelves, sections, tracks, now);
 const check = (name, fn) => { try { fn(); console.log(`PASS  ${name}`); } catch (e) { console.log(`FAIL  ${name}\n      ${e.message}`); process.exitCode = 1; } };
 
 check("最新专辑按发行日期倒序", () => {
-    assert.deepEqual(rec.latestAlbums.map((x) => x.id), ["a1", "a4", "a3"]);
+    assert.deepEqual(rec.latestAlbums.slice(0, 3).map((x) => x.id), ["a1", "a4", "a3"]);
 });
 check("最新单曲按发行日期倒序", () => {
     assert.deepEqual(rec.latestSongs.map((x) => x.id), ["s2", "s1"]);
@@ -41,5 +50,9 @@ check("为你精选优先音乐库艺人，并限制同艺人数量", () => {
     assert.equal(rec.forYou[0].artistName, "Artist A");
     const count = rec.forYou.filter((x) => x.artistName === "Artist A").length;
     assert.ok(count <= 2, `Artist A 出现 ${count} 次`);
+});
+check("为你精选不与最新区重复", () => {
+    const latest = new Set([...rec.latestAlbums, ...rec.latestSongs].map((x) => `${x.type}:${x.id}`));
+    assert.ok(rec.forYou.every((x) => !latest.has(`${x.type}:${x.id}`)));
 });
 console.log("全部通过");

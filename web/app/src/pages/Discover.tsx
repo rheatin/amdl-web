@@ -232,10 +232,10 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
             </div>
             <div className="media-sections">
               {recs.latestAlbums.length > 0 && (
-                <ShelfSection shelf={{ title: "最新专辑", items: recs.latestAlbums }} base={boot.base} />
+                <ShelfSection shelf={{ title: "最新专辑", items: recs.latestAlbums }} base={boot.base} showDate />
               )}
               {recs.latestSongs.length > 0 && (
-                <ShelfSection shelf={{ title: "最新单曲", items: recs.latestSongs }} base={boot.base} />
+                <ShelfSection shelf={{ title: "最新单曲", items: recs.latestSongs }} base={boot.base} showDate />
               )}
             </div>
           </section>
@@ -303,7 +303,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
 }
 
 
-function ShelfSection({ shelf, base }: { shelf: Shelf; base: string }) {
+function ShelfSection({ shelf, base, showDate = false }: { shelf: Shelf; base: string; showDate?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const more = shelf.items.length > 6;
   return (
@@ -325,7 +325,7 @@ function ShelfSection({ shelf, base }: { shelf: Shelf; base: string }) {
         )}
       </div>
       <div className={"media-grid shelf-grid" + (expanded ? " is-expanded" : "")}>
-        {shelf.items.map((it) => <Card key={it.id} item={it} base={base} />)}
+        {shelf.items.map((it) => <Card key={it.id} item={it} base={base} showDate={showDate} />)}
       </div>
     </section>
   );
@@ -401,7 +401,7 @@ function SongRow({ item, base, rank }: { item: ShelfItem; base: string; rank: nu
 
 const ITEM_KINDS = new Set(["album", "playlist", "song", "music-video", "artist"]);
 
-function Card({ item, base, rank }: { item: ShelfItem; base: string; rank?: number }) {
+function Card({ item, base, rank, showDate = false }: { item: ShelfItem; base: string; rank?: number; showDate?: boolean }) {
   const player = usePlayer();
   const art = artUrl(item.artwork, 400);
   const isStation = !ITEM_KINDS.has(item.type || "");
@@ -465,7 +465,10 @@ function Card({ item, base, rank }: { item: ShelfItem; base: string; rank?: numb
         )}
       </div>
       <div className="shelf-title" title={item.name}>{item.name}</div>
-      <div className="shelf-sub" title={item.artistName}>{item.artistName || "—"}</div>
+      <div className="shelf-sub" title={item.artistName}>
+        {item.artistName || "—"}
+        {showDate && item.releaseDate ? <span className="shelf-date"> · {item.releaseDate.slice(0, 10)}</span> : null}
+      </div>
     </article>
   );
 }

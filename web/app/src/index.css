@@ -522,6 +522,7 @@ a {
   font-size: 11px;
   color: var(--muted);
 }
+.shelf-date { color: var(--dim); font-size: 9.5px; }
 
 /* ---------------------------------------------------------------- discover */
 .discover-section { margin-bottom: 46px; }

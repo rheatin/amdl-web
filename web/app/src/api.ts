@@ -8,6 +8,7 @@ export type ShelfItem = {
   artwork?: string;
   url?: string;
   previewUrl?: string;
+  releaseDate?: string;
 };
 
 export type Shelf = { title: string; items: ShelfItem[]; nextUpdate?: string };

@@ -136,8 +136,10 @@ export function buildRecommendations(
         .filter((item) => item.type === "song" && !alreadyOwned(item, lib))
         .slice(0, 12);
 
+    /* 最新区已经展示过的条目不重复塞进「为你精选」，否则两个区块看起来像复制粘贴。 */
+    const latestKeys = new Set([...latestAlbums, ...latestSongs].map((item) => `${item.type}:${item.id}`));
     const ranked = pool
-        .filter((item) => !alreadyOwned(item, lib))
+        .filter((item) => !alreadyOwned(item, lib) && !latestKeys.has(`${item.type}:${item.id}`))
         .map((item) => ({ item, score: score(item, lib, now) }))
         .sort((a, b) => b.score - a.score)
         .map((entry) => entry.item);
