@@ -17,6 +17,10 @@ services:
   wrapper-lite:
     image: ghcr.io/rheatin/amdl-web-wrapper-lite:latest
     pull_policy: always
+    volumes:
+      # 修正上游 entrypoint 的 account DB 路径检查；否则每次重启都会重新登录，
+      # token cache 过期时还会再次要求 Apple 2FA。
+      - ./wrapper-entrypoint.sh:/app/entrypoint.sh:ro
 
   amdl-web:
     image: ghcr.io/rheatin/amdl-web:latest

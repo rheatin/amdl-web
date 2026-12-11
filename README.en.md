@@ -103,10 +103,6 @@ docker compose up -d
 > Compose loads `docker-compose.override.yml` automatically, so every later
 > `docker compose` command uses the GHCR images; no local build is needed.
 > If GHCR requires authentication on your network, run `docker login ghcr.io` first.
->
-> To use **GHCR only for the web frontend and keep wrapper-lite local** (avoids
-> re-triggering Apple 2FA on wrapper restarts):
-> `cp docker-compose.ghcr-web.yml docker-compose.override.yml`.
 
 ### Local build (development or local code changes)
 
