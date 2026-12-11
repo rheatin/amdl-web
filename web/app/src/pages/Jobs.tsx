@@ -73,6 +73,7 @@ function pctOf(r: Row): number {
 export function Jobs({ boot }: { boot: JobsBoot }) {
   const [rows, setRows] = useState<Row[]>(boot.jobs);
   const [selectedId, setSelectedId] = useState<number | null>(boot.selectedId);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [detail, setDetail] = useState<Job | null>(null);
   const [lines, setLines] = useState<string[]>([]);
   const [tab, setTab] = useState<Tab>("all");
@@ -150,9 +151,28 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [lines]);
 
+  /* 手机上的检视器是底部抽屉；打开时锁滚动，并允许 Esc 关闭。 */
+  useEffect(() => {
+    if (!inspectorOpen || !window.matchMedia("(max-width: 1080px)").matches) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") setInspectorOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [inspectorOpen]);
+
   function select(id: number) {
-    if (id === selectedId) return;
+    if (id === selectedId) {
+      setInspectorOpen(true);
+      return;
+    }
     setSelectedId(id);
+    setInspectorOpen(true);
     const u = new URL(window.location.href);
     u.searchParams.set("job", String(id));
     window.history.replaceState(null, "", u);
@@ -217,7 +237,10 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
     try {
       await api.deleteJob(id);
       setRows((prev) => prev.filter((r) => r.id !== id));
-      if (selectedId === id) setSelectedId(null);
+      if (selectedId === id) {
+        setSelectedId(null);
+        setInspectorOpen(false);
+      }
       toast(`任务 #${id} 的记录已删除`);
     } catch (e) {
       toast.error("删除失败", { description: (e as Error).message });
@@ -236,6 +259,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
       const { removed } = await api.clearFinished();
       setRows((prev) => prev.filter((r) => ACTIVE.includes(r.status)));
       setSelectedId(null);
+      setInspectorOpen(false);
       toast(`已清空 ${removed} 条记录`);
     } catch (e) {
       toast.error("清空失败", { description: (e as Error).message });
@@ -354,11 +378,24 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
             )}
           </section>
 
-          <aside className="inspector">
+          <button
+            type="button"
+            className={"inspector-backdrop" + (inspectorOpen ? " is-open" : "")}
+            onClick={() => setInspectorOpen(false)}
+            aria-label="关闭任务详情"
+            tabIndex={inspectorOpen ? 0 : -1}
+          />
+          <aside className={"inspector" + (inspectorOpen ? " is-mobile-open" : "")}>
             <div className="inspector-body">
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-4 flex items-center justify-between gap-3">
                 <h2 className="text-[15px] font-semibold">检视器</h2>
                 <span className="text-[11px] text-[var(--muted)]">{selectedRow ? INSPECT_TEXT[selectedRow.status] : ""}</span>
+                <button
+                  type="button"
+                  className="inspector-close"
+                  onClick={() => setInspectorOpen(false)}
+                  aria-label="关闭任务详情"
+                >×</button>
               </div>
               {!selectedRow ? (
                 <p className="text-[13px] text-[var(--muted)]">从左侧队列选一条，这里显示它的详情。</p>
