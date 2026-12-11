@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node test/config-write.test.mjs && node test/playback.test.mjs && node test/preview.test.mjs && node test/progress.test.mjs && node test/cover.test.mjs && node test/ttlcache.test.mjs && node test/search-stream.test.mjs && node test/job-manage.test.mjs && node test/library-download.test.mjs && node test/direct-download.test.mjs",
+    "test": "npm run build && node test/config-write.test.mjs && node test/playback.test.mjs && node test/preview.test.mjs && node test/progress.test.mjs && node test/cover.test.mjs && node test/ttlcache.test.mjs && node test/search-stream.test.mjs && node test/job-manage.test.mjs && node test/library-download.test.mjs && node test/direct-download.test.mjs && node test/recommend.test.mjs",
     "app:typecheck": "npm --prefix app run typecheck",
     "app:build": "npm --prefix app run build"
   },

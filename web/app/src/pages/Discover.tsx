@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, artUrl, type ChartSection, type Shelf, type ShelfItem } from "../api";
+import { api, artUrl, type ChartSection, type RecommendationsPayload, type Shelf, type ShelfItem } from "../api";
 import type { Boot } from "../boot";
 import { readCache, writeCache } from "../cache";
 import { GlassButton } from "../components/liquid-glass/glass-button";
@@ -19,19 +19,33 @@ const CHARTS_TTL = 30 * 60_000;
 
 type CachedDiscover = { shelves: Shelf[]; note?: string; cachedAt?: number };
 type CachedCharts = { sections: ChartSection[]; note?: string; cachedAt?: number };
+type CachedRecommendations = {
+  latestAlbums: ShelfItem[];
+  latestSongs: ShelfItem[];
+  forYou: ShelfItem[];
+  cachedAt?: number;
+};
 
 /** `at` 是这份数据**从上游取到**的时间，用于页面上的「几点更新」；新鲜度看 sessionStorage 的写入时间。 */
-type Snapshot = { shelves: Shelf[]; sections: ChartSection[]; note: string; at: number };
+type Snapshot = {
+  shelves: Shelf[];
+  sections: ChartSection[];
+  recs: CachedRecommendations;
+  note: string;
+  at: number;
+};
 
 function cachedSnapshot(): Snapshot | null {
   const d = readCache<CachedDiscover>("discover");
   const c = readCache<CachedCharts>("charts");
-  if (!d && !c) return null;
+  const r = readCache<CachedRecommendations>("recommendations");
+  if (!d && !c && !r) return null;
   return {
     shelves: d?.value.shelves ?? [],
     sections: c?.value.sections ?? [],
+    recs: r?.value ?? { latestAlbums: [], latestSongs: [], forYou: [] },
     note: d?.value.note || c?.value.note || "",
-    at: Math.max(d?.value.cachedAt ?? 0, c?.value.cachedAt ?? 0)
+    at: Math.max(d?.value.cachedAt ?? 0, c?.value.cachedAt ?? 0, r?.value.cachedAt ?? 0)
   };
 }
 
@@ -56,20 +70,25 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
   const load = useCallback(async (force = false) => {
     const d = readCache<CachedDiscover>("discover");
     const c = readCache<CachedCharts>("charts");
+    const r = readCache<CachedRecommendations>("recommendations");
     const now = Date.now();
     /* 新鲜度按「本地写入时间」算，而不是上游取数时间 —— 否则服务端缓存命中时会
        每进一次页面都再请求一次（因为上游时间一直很旧）。 */
-    const fresh = !force && d && c && now - d.at < DISCOVER_TTL && now - c.at < CHARTS_TTL;
+    const fresh = !force && d && c && r && now - d.at < DISCOVER_TTL && now - c.at < CHARTS_TTL;
     if (fresh) {
       setLoaded(true);
       return;
     }
     setBusy(true);
     try {
-      const [dr, cr] = await Promise.allSettled([api.discover(force), api.charts(force)]);
+      const [dr, cr, rr] = await Promise.allSettled([api.discover(force), api.charts(force), api.recommendations(force)]);
       if (!mounted.current) return;
       const shelves = dr.status === "fulfilled" ? dr.value.shelves || [] : [];
       const sections = cr.status === "fulfilled" ? cr.value.sections || [] : [];
+      const recs: RecommendationsPayload =
+        rr.status === "fulfilled"
+          ? rr.value
+          : r?.value ?? { latestAlbums: [], latestSongs: [], forYou: [] };
       const note =
         (dr.status === "fulfilled" ? dr.value.reason || dr.value.note : "") ||
         (cr.status === "fulfilled" ? cr.value.note : "") ||
@@ -81,21 +100,30 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
       if (cr.status === "fulfilled") {
         writeCache("charts", { sections, note: cr.value.note || "", cachedAt: cr.value.cachedAt });
       }
+      if (rr.status === "fulfilled") {
+        writeCache("recommendations", { ...rr.value, cachedAt: rr.value.cachedAt });
+      }
 
       if (dr.status === "rejected" && !shelves.length) toast.error("获取推荐失败", { description: String(dr.reason) });
       if (cr.status === "rejected" && !sections.length) toast.error("获取榜单失败", { description: String(cr.reason) });
 
       setSnap((prev) => {
         /* 全部失败且已有旧数据：保留旧数据，不要把页面清空 */
-        if (!shelves.length && !sections.length && prev) return prev;
+        if (!shelves.length && !sections.length && !recs.latestAlbums.length && !recs.latestSongs.length && prev) return prev;
         return {
           shelves,
           sections,
+          recs: {
+            latestAlbums: recs.latestAlbums || [],
+            latestSongs: recs.latestSongs || [],
+            forYou: recs.forYou || []
+          },
           note,
           at:
             Math.max(
               dr.status === "fulfilled" ? dr.value.cachedAt ?? 0 : 0,
-              cr.status === "fulfilled" ? cr.value.cachedAt ?? 0 : 0
+              cr.status === "fulfilled" ? cr.value.cachedAt ?? 0 : 0,
+              rr.status === "fulfilled" ? rr.value.cachedAt ?? 0 : 0
             ) || Date.now()
         };
       });
@@ -115,6 +143,8 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
 
   const shelves = snap?.shelves ?? [];
   const sections = snap?.sections ?? [];
+  const recs = snap?.recs ?? { latestAlbums: [], latestSongs: [], forYou: [] };
+  const personalShelves = shelves.filter((shelf) => !/最新|新发行/.test(shelf.title));
   const note = snap?.note ?? "";
   const updated = snap?.at ? new Date(snap.at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) : "";
 
@@ -194,14 +224,43 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
           </section>
         ) : null}
 
-        {!searching && shelves.length > 0 && (
+        {!searching && (recs.latestAlbums.length > 0 || recs.latestSongs.length > 0) && (
           <section className="discover-section">
             <div className="home-section-head">
-              <h2>为你推荐</h2>
-              <span className="home-section-note">{shelves.length} 个编辑货架</span>
+              <h2>最新发行</h2>
+              <span className="home-section-note">按发行日期</span>
             </div>
             <div className="media-sections">
-              {shelves.map((shelf) => <ShelfSection key={shelf.title} shelf={shelf} base={boot.base} />)}
+              {recs.latestAlbums.length > 0 && (
+                <ShelfSection shelf={{ title: "最新专辑", items: recs.latestAlbums }} base={boot.base} />
+              )}
+              {recs.latestSongs.length > 0 && (
+                <ShelfSection shelf={{ title: "最新单曲", items: recs.latestSongs }} base={boot.base} />
+              )}
+            </div>
+          </section>
+        )}
+
+        {!searching && recs.forYou.length > 0 && (
+          <section className="discover-section">
+            <div className="home-section-head">
+              <h2>为你精选</h2>
+              <span className="home-section-note">结合你的音乐库</span>
+            </div>
+            <div className="media-sections">
+              <ShelfSection shelf={{ title: "根据你已下载的音乐", items: recs.forYou }} base={boot.base} />
+            </div>
+          </section>
+        )}
+
+        {!searching && personalShelves.length > 0 && (
+          <section className="discover-section">
+            <div className="home-section-head">
+              <h2>更多推荐</h2>
+              <span className="home-section-note">{personalShelves.length} 个 Apple 货架</span>
+            </div>
+            <div className="media-sections">
+              {personalShelves.map((shelf) => <ShelfSection key={shelf.title} shelf={shelf} base={boot.base} />)}
             </div>
           </section>
         )}

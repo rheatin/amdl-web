@@ -61,6 +61,7 @@ import { explicitJobOptions } from "./jobopts.js";
 import { cancelJob, enqueue, isActive, queueDepth, reconcileOnBoot, subscribe } from "./queue.js";
 import { resolveRegionPlan, regionLabel, type RegionDeps, type RegionPlan } from "./region.js";
 import { progressFromLog } from "./progress.js";
+import { buildRecommendations } from "./recommend.js";
 import { engineConfigPath, jobConfigDir, removeJobConfigDir } from "./ripper.js";
 import {
     editableFields,
@@ -1218,6 +1219,49 @@ app.get("/api/discover", requireAuth, async (req: Request, res: Response) => {
         res.json({
             shelves: [],
             hasUserToken: true,
+            note: `推荐暂时取不到（${err instanceof Error ? err.message : String(err)}）`
+        });
+    }
+});
+
+/**
+ * 首页的「最新发行 / 为你精选」。
+ *
+ * 复用 /api/discover 与 /api/charts 的缓存，不重复打 Apple；库里的曲目
+ * 只参与排序和去重，不把文件内容发给客户端。返回空数组是正常状态。
+ */
+app.get("/api/recommendations", requireAuth, async (req: Request, res: Response) => {
+    const force = req.query["refresh"] === "1";
+    const shelfKey = `discover:${storefront()}:${language()}`;
+    const chartKey = `charts:${storefront()}`;
+    try {
+        const [shelvesR, chartsR] = await Promise.allSettled([
+            hasUserToken()
+                ? cached(shelfKey, DISCOVER_TTL, async () => {
+                    const shelves = await personalShelves(12);
+                    if (shelves.length === 0) throw new Error("Apple 未返回推荐");
+                    return shelves;
+                }, force)
+                : Promise.resolve({ value: [] as Awaited<ReturnType<typeof personalShelves>>, at: 0 }),
+            cached(chartKey, CHARTS_TTL, () => fetchCharts(12), force)
+        ]);
+        const shelves = shelvesR.status === "fulfilled" ? shelvesR.value.value : [];
+        const sections = chartsR.status === "fulfilled" ? chartsR.value.value : [];
+        const rec = buildRecommendations(shelves, sections, store.allTracks());
+        res.json({
+            ...rec,
+            hasUserToken: hasUserToken(),
+            cachedAt: Math.max(
+                shelvesR.status === "fulfilled" ? shelvesR.value.at : 0,
+                chartsR.status === "fulfilled" ? chartsR.value.at : 0
+            )
+        });
+    } catch (err) {
+        res.json({
+            latestAlbums: [],
+            latestSongs: [],
+            forYou: [],
+            hasUserToken: hasUserToken(),
             note: `推荐暂时取不到（${err instanceof Error ? err.message : String(err)}）`
         });
     }

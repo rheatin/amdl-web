@@ -112,6 +112,14 @@ export type ChartsPayload = {
   stale?: boolean;
   hit?: boolean;
 };
+export type RecommendationsPayload = {
+  latestAlbums: ShelfItem[];
+  latestSongs: ShelfItem[];
+  forYou: ShelfItem[];
+  hasUserToken?: boolean;
+  cachedAt?: number;
+  note?: string;
+};
 
 export type CodecsPayload = {
   codecs: string[];
@@ -124,6 +132,8 @@ export type CodecsPayload = {
 export const api = {
   discover: (refresh = false) => getJson<DiscoverPayload>(`/api/discover${refresh ? "?refresh=1" : ""}`),
   charts: (refresh = false) => getJson<ChartsPayload>(`/api/charts${refresh ? "?refresh=1" : ""}`),
+  recommendations: (refresh = false) =>
+    getJson<RecommendationsPayload>(`/api/recommendations${refresh ? "?refresh=1" : ""}`),
   login: (username: string, password: string) => post("/api/login", { username, password }),
   setup: (username: string, password: string) => post("/api/setup", { username, password }),
   logout: () => post("/api/logout", {}),

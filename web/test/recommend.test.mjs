@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { buildRecommendations } from "../dist/recommend.js";
+
+const shelves = [
+    {
+        title: "最新发行",
+        items: [
+            { id: "a1", type: "album", name: "New A", artistName: "Artist A", releaseDate: "2026-12-10" },
+            { id: "a2", type: "album", name: "Owned Album", artistName: "Artist A", releaseDate: "2026-12-09" },
+            { id: "s1", type: "song", name: "New Song", artistName: "Artist B", releaseDate: "2026-12-08" }
+        ]
+    },
+    { title: "Other", items: [{ id: "a3", type: "album", name: "Older", artistName: "Artist C", releaseDate: "2026-01-01" }] }
+];
+const sections = [
+    { type: "song", chartName: "Top", items: [{ id: "s2", type: "song", name: "Chart Song", artistName: "Artist A", releaseDate: "2026-12-11" }] },
+    { type: "album", chartName: "Top", items: [{ id: "a4", type: "album", name: "Chart Album", artistName: "Artist B", releaseDate: "2026-12-07" }] }
+];
+const tracks = [
+    { path: "/x", artist: "Artist A", album: "Owned Album", song: "Old Song" },
+    { path: "/y", artist: "Artist A", album: "Another", song: "Old Song 2" },
+    { path: "/z", artist: "Artist A", album: "Third", song: "Old Song 3" }
+];
+const now = Date.parse("2026-12-11T12:00:00Z");
+const rec = buildRecommendations(shelves, sections, tracks, now);
+
+const check = (name, fn) => { try { fn(); console.log(`PASS  ${name}`); } catch (e) { console.log(`FAIL  ${name}\n      ${e.message}`); process.exitCode = 1; } };
+
+check("最新专辑按发行日期倒序", () => {
+    assert.deepEqual(rec.latestAlbums.map((x) => x.id), ["a1", "a4", "a3"]);
+});
+check("最新单曲按发行日期倒序", () => {
+    assert.deepEqual(rec.latestSongs.map((x) => x.id), ["s2", "s1"]);
+});
+check("已入库专辑不再出现在最新里", () => {
+    assert.ok(!rec.latestAlbums.some((x) => x.id === "a2"));
+});
+check("为你精选优先音乐库艺人，并限制同艺人数量", () => {
+    assert.ok(rec.forYou.length > 0);
+    assert.equal(rec.forYou[0].artistName, "Artist A");
+    const count = rec.forYou.filter((x) => x.artistName === "Artist A").length;
+    assert.ok(count <= 2, `Artist A 出现 ${count} 次`);
+});
+console.log("全部通过");

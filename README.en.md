@@ -30,6 +30,9 @@ open-source components credited below.
 - **Per-job metadata region**: pick “Japan jp” and the link is rewritten to that storefront, so file names
   and tags get the native titles; missing records **fall back** to the link's region with a visible notice,
   and an optional "auto-find an equivalent record" mode requires a matching artist *and* duration (with risk noted).
+- **Latest releases + library affinity**: Discover lists recent albums/songs by release
+  date and ranks “For You” with downloaded-artist affinity + freshness; owned items are
+  excluded and each artist is capped for diversity.
 - **Download from the library to the local machine**: single tracks are served as their original
   files; an album is streamed as a zip (audio entries use store mode, so the NAS does not waste CPU
   re-compressing already-compressed audio). Files land in the browser machine's download folder.
