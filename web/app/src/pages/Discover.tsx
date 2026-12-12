@@ -313,6 +313,24 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
           </section>
         )}
 
+        {!loaded && !searching && (
+          <section className="discover-section" aria-busy="true">
+            <div className="home-section-head">
+              <h2>正在读取今日推荐</h2>
+              <span className="home-section-note">Apple Music</span>
+            </div>
+            <div className="media-grid discover-skeleton" aria-hidden>
+              {Array.from({ length: 6 }, (_, i) => (
+                <div className="skeleton-card" key={i}>
+                  <span className="skeleton-art" />
+                  <span className="skeleton-line" />
+                  <span className="skeleton-line short" />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {!searching && (
           <section className="discover-section">
             <div className="home-section-head">

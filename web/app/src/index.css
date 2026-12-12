@@ -569,6 +569,29 @@ a {
   gap: 20px 16px;
 }
 .media-grid .shelf-card { width: auto; min-width: 0; }
+.discover-skeleton .skeleton-card { min-width: 0; }
+.skeleton-art {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: linear-gradient(100deg, rgba(255,255,255,.045) 20%, rgba(255,255,255,.10) 38%, rgba(255,255,255,.045) 56%);
+  background-size: 220% 100%;
+  animation: skeleton-sheen 1.6s ease-in-out infinite;
+}
+.skeleton-line {
+  display: block;
+  height: 10px;
+  width: 78%;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.075);
+  animation: skeleton-sheen 1.6s ease-in-out infinite;
+}
+.skeleton-line.short { width: 48%; margin-top: 8px; }
+@keyframes skeleton-sheen { from { background-position: 180% 0; } to { background-position: -40% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-art, .skeleton-line { animation: none; }
+}
 .chart-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 /* 桌面端每个货架只铺一行，按“全部”展开；手机端由下面的横向滚动接管。 */
 @media (min-width: 641px) {
