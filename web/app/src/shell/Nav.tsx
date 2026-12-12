@@ -31,6 +31,27 @@ const HREF: Record<string, string> = {
   settings: "/settings"
 };
 
+function shortAge(sec: number | null): string {
+  if (sec === null) return "—";
+  if (sec < 90) return "刚刚";
+  if (sec < 3600) return `${Math.floor(sec / 60)}m`;
+  if (sec < 86_400) return `${Math.floor(sec / 3600)}h`;
+  return `${Math.floor(sec / 86_400)}d`;
+}
+
+function healthLine(s: RuntimeStatus | null): string {
+  if (!s) return "检查运行状态…";
+  switch (s.state) {
+    case "ok":
+      return `服务正常 · ${s.wrapper.regions.join("/") || "—"} · token ${shortAge(s.wrapper.tokenAgeSec)}`;
+    case "twofa": return "需要 Apple 验证码";
+    case "unreachable": return "解密后端不可达";
+    case "error": return "解密后端异常";
+    case "degraded": return s.tokenStale ? "服务可用 · token 较旧" : "服务可用 · 最近有鉴权失败";
+    default: return "检查运行状态…";
+  }
+}
+
 /**
  * 左侧常驻导航；<900px 变成顶部栏 + 抽屉。
  *
@@ -151,18 +172,20 @@ export function Nav({ base, user, current, queue }: NavProps) {
           >
             <span className={"side-queue-dot" + (q.running ? " is-live" : "")} />
             <span className="min-w-0 flex-1">
-              <span className="side-queue-title-row">
-                <span className="side-queue-title">下载队列</span>
-                <span
-                  className={`side-health-dot ${health?.state ?? "unknown"}`}
-                  title={health?.label ?? "正在检查运行状态"}
-                  aria-label={health?.label ?? "正在检查运行状态"}
-                  role="img"
-                />
-              </span>
+              <span className="side-queue-title">下载队列</span>
               <span className="side-queue-sub">{q.running} 进行中 · {q.pending} 等待</span>
             </span>
             <span className="side-queue-arrow" aria-hidden>→</span>
+          </a>
+
+          <a
+            className={`side-runtime ${health?.state ?? "unknown"}`}
+            href={`${base}/settings#tfa`}
+            title={health?.detail ?? health?.label ?? "正在检查运行状态"}
+            onClick={close}
+          >
+            <span className="side-health-dot" aria-hidden />
+            <span className="side-runtime-text">{healthLine(health)}</span>
           </a>
 
           <CommandPalette base={base} full />

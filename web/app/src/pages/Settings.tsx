@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Boot } from "../boot";
-import { api, type RuntimeStatus } from "../api";
+import { api } from "../api";
 import { clearCache } from "../cache";
 import type { Field } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
@@ -61,43 +61,6 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
   const [tfa, setTfa] = useState("");
   const [fileOpen, setFileOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [status, setStatus] = useState<RuntimeStatus | null>(null);
-  const [statusError, setStatusError] = useState("");
-  const [statusBusy, setStatusBusy] = useState(false);
-
-  const loadStatus = async (force = false) => {
-    setStatusBusy(true);
-    try {
-      setStatus(await api.status(force));
-      setStatusError("");
-    } catch (err) {
-      setStatusError((err as Error).message || "无法读取运行状态");
-    } finally {
-      setStatusBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    let alive = true;
-    const tick = async () => {
-      try {
-        const next = await api.status();
-        if (alive) {
-          setStatus(next);
-          setStatusError("");
-        }
-      } catch (err) {
-        if (alive) setStatusError((err as Error).message || "无法读取运行状态");
-      }
-    };
-    void tick();
-    const id = window.setInterval(tick, 30_000);
-    return () => {
-      alive = false;
-      window.clearInterval(id);
-    };
-  }, []);
-
   const dirty = useMemo(() => fields.filter((f) => values[f.name] !== f.value), [fields, values]);
   const byName = useMemo(() => new Map(fields.map((f) => [f.name, f])), [fields]);
 
@@ -219,12 +182,6 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
         <div className="settings-columns">
           <section className="settings-section">
             <div className="settings-section-head"><h2>运行信息</h2></div>
-            <RuntimePanel
-              status={status}
-              error={statusError}
-              busy={statusBusy}
-              onRefresh={() => void loadStatus(true)}
-            />
             <dl className="kv">
               <Row k="wrapper-lite 后端" v={rt.liteServer} note="LITE_SERVER" />
               <Row k="ripper 可执行" v={rt.engineBin} note="ENGINE_BIN" />
@@ -330,68 +287,6 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
         </footer>
         <Toaster />
       </main>
-    </div>
-  );
-}
-
-function ageText(sec: number | null): string {
-  if (sec === null) return "未记录";
-  if (sec < 90) return "刚刚";
-  if (sec < 3600) return `${Math.floor(sec / 60)} 分钟前`;
-  if (sec < 86_400) return `${Math.floor(sec / 3600)} 小时前`;
-  return `${Math.floor(sec / 86_400)} 天前`;
-}
-
-function RuntimePanel({
-  status,
-  error,
-  busy,
-  onRefresh
-}: {
-  status: RuntimeStatus | null;
-  error: string;
-  busy: boolean;
-  onRefresh: () => void;
-}) {
-  const state = status?.state ?? "unknown";
-  const twofa = state === "twofa";
-  return (
-    <div className={`runtime-panel ${state}`}>
-      <div className="runtime-head">
-        <span className="runtime-dot" aria-hidden />
-        <div className="runtime-copy">
-          <strong>{status?.label ?? "正在检查服务状态"}</strong>
-          <span>{status?.detail ?? error ?? "等待 wrapper-lite 返回状态…"}</span>
-        </div>
-        <GlassButton size="sm" onClick={onRefresh} disabled={busy}>
-          {busy ? "检查中…" : "刷新"}
-        </GlassButton>
-      </div>
-      {status && (
-        <div className="runtime-grid">
-          <div>
-            <span>解密后端</span>
-            <b>{status.wrapper.reachable ? status.wrapper.msg || "在线" : "不可达"}</b>
-            <small>{status.wrapper.latencyMs === null ? "—" : `${status.wrapper.latencyMs} ms`}</small>
-          </div>
-          <div>
-            <span>账号 token</span>
-            <b>{ageText(status.wrapper.tokenAgeSec)}{status.tokenStale ? " · 较旧" : ""}</b>
-            <small>{status.wrapper.regions.length ? status.wrapper.regions.join(" / ") : "无区域"}</small>
-          </div>
-          <div>
-            <span>队列</span>
-            <b>{status.queue.running} 进行中</b>
-            <small>{status.queue.pending} 等待</small>
-          </div>
-          <div>
-            <span>任务记录</span>
-            <b>{status.jobs} 条</b>
-            <small>{status.cached ? "5 秒缓存" : "实时检查"}</small>
-          </div>
-        </div>
-      )}
-      {twofa && <a className="runtime-cta" href="#tfa">填入验证码 ↓</a>}
     </div>
   );
 }
