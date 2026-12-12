@@ -1599,29 +1599,42 @@ body:has(.player.is-on) { padding-bottom: 88px; }
 
 
 .side-health-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   flex: none;
   border-radius: 999px;
   background: var(--dim);
 }
-.side-health-dot.ok { background: #6ee7b7; box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.1); }
-.side-health-dot.twofa, .side-health-dot.degraded { background: #fbbf24; }
-.side-health-dot.unreachable, .side-health-dot.error { background: #fca5a5; }
 .side-runtime {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  width: 100%;
   min-width: 0;
-  padding: 0 4px;
-  color: var(--dim);
-  font-size: 10px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--muted);
+  font-size: 11px;
   line-height: 1.5;
   text-decoration: none;
-  transition: color 0.14s;
+  transition: color 0.14s, border-color 0.14s, background 0.14s;
 }
-.side-runtime:hover { color: var(--fg); }
+.side-runtime:hover {
+  color: var(--fg);
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+}
 .side-runtime-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-runtime.ok .side-health-dot {
+  background: #6ee7b7;
+  box-shadow: 0 0 0 3px rgba(110, 231, 183, 0.1);
+}
+.side-runtime.twofa .side-health-dot,
+.side-runtime.degraded .side-health-dot { background: #fbbf24; }
+.side-runtime.unreachable .side-health-dot,
+.side-runtime.error .side-health-dot { background: #fca5a5; }
 .side-runtime.ok { color: #a9d9c7; }
 .side-runtime.twofa, .side-runtime.degraded { color: #e6c37b; }
 .side-runtime.unreachable, .side-runtime.error { color: #e8a3a3; }
