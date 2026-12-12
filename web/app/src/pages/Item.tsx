@@ -174,6 +174,11 @@ export function Item({ boot }: { boot: ItemBoot }) {
                     {!!d.trackCount && <span className="chip">{d.trackCount} 首</span>}
                     {(d.genreNames || []).slice(0, 2).map((g) => <span key={g} className="chip">{g}</span>)}
                     <span className="chip">{boot.regionName}</span>
+                    {d.url && (
+                      <a className="chip item-source" href={d.url} target="_blank" rel="noreferrer">
+                        在 Apple Music 打开 ↗
+                      </a>
+                    )}
                   </div>
                   {d.description && <p className="mt-4 max-w-3xl text-[13px] leading-6 text-[var(--muted)]">{d.description}</p>}
                   {(d.kind === "album" || d.kind === "playlist" || d.kind === "song" || d.kind === "music-video") && d.url && (
@@ -270,13 +275,6 @@ export function Item({ boot }: { boot: ItemBoot }) {
             </section>
             )}
 
-            {d.url && (
-              <div className="item-footer">
-                <GlassButton size="sm" asChild>
-                  <a href={d.url} target="_blank" rel="noreferrer">在 Apple Music 打开</a>
-                </GlassButton>
-              </div>
-            )}
           </>
         )}
         <Toaster />

@@ -420,6 +420,12 @@ a {
 .chip.hires { border-color: rgba(46, 230, 255, 0.32); color: #67e8f9; }
 .chip.atmos { border-color: rgba(167, 139, 250, 0.32); color: #c4b5fd; }
 .chip.bad { border-color: rgba(248, 113, 113, 0.3); color: #fca5a5; }
+.item-source {
+  color: var(--dim);
+  transition: color 0.14s, border-color 0.14s;
+}
+.item-source:hover { color: var(--fg); border-color: rgba(255, 255, 255, 0.24); }
+.item-source:focus-visible { outline: 2px solid rgba(46, 230, 255, 0.72); outline-offset: 2px; }
 .tag {
   border-radius: 999px;
   padding: 1px 7px;
@@ -828,8 +834,11 @@ a {
 .cover-chips {
   display: flex;
   flex-wrap: wrap;
+  align-content: flex-start;
   gap: 4px;
   margin-top: 6px;
+  /* 两行芯片的高度先占住：同一行的卡片不会再因为音质标签换行而高低不齐 */
+  min-height: 48px;
 }
 
 /* ---------------------------------------------------------------- jobs */
@@ -1277,7 +1286,6 @@ a {
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 .item-tracks { margin-bottom: 30px; }
-.item-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; }
 .item-format-loading {
   display: inline-flex;
   align-items: center;
