@@ -376,7 +376,7 @@ function RuntimePanel({
           </div>
           <div>
             <span>账号 token</span>
-            <b>{ageText(status.wrapper.tokenAgeSec)}</b>
+            <b>{ageText(status.wrapper.tokenAgeSec)}{status.tokenStale ? " · 较旧" : ""}</b>
             <small>{status.wrapper.regions.length ? status.wrapper.regions.join(" / ") : "无区域"}</small>
           </div>
           <div>
@@ -387,7 +387,7 @@ function RuntimePanel({
           <div>
             <span>任务记录</span>
             <b>{status.jobs} 条</b>
-            <small>{status.cached ? "缓存状态" : "实时检查"}</small>
+            <small>{status.cached ? "5 秒缓存" : "实时检查"}</small>
           </div>
         </div>
       )}

@@ -36,6 +36,7 @@ export type RuntimeStatus = {
     queue: { running: number; pending: number };
     jobs: number;
     authWarning: string | null;
+    tokenStale: boolean;
 };
 
 const CACHE_MS = 5_000;
@@ -71,6 +72,7 @@ async function probe(): Promise<RuntimeStatus> {
     const tokenPath = path.join(config.wrapperDataDir, "token_cache.json");
     const twofaPending = fs.existsSync(twofaPath);
     const tokenAgeSec = ageOf(tokenPath);
+    const tokenStale = tokenAgeSec !== null && tokenAgeSec > 6 * 3600;
     const authWarning = recentAuthWarning();
 
     let reachable = false;
@@ -114,7 +116,7 @@ async function probe(): Promise<RuntimeStatus> {
     if (twofaPending) state = "twofa";
     else if (!reachable) state = "unreachable";
     else if (failure) state = /2fa|verify|verification|login/i.test(failure) ? "twofa" : "error";
-    else if (authWarning) state = "degraded";
+    else if (authWarning || tokenStale) state = "degraded";
     else state = "ok";
 
     const regionText = regions.length ? ` · 区域 ${regions.join(" / ")}` : "";
@@ -124,7 +126,10 @@ async function probe(): Promise<RuntimeStatus> {
         twofa: ["需要 Apple 验证码", "wrapper-lite 正在等待 2FA，请在下方表单提交验证码。"],
         unreachable: ["解密后端不可达", `无法连接 ${config.liteServer}${failure ? `：${failure}` : ""}`],
         error: ["解密后端异常", failure || "wrapper-lite 返回了异常状态。"],
-        degraded: ["服务可用，但最近有鉴权失败", authWarning || "最近有任务因鉴权失败；如果持续失败，请提交新的 2FA 验证码。"],
+        degraded: [
+            authWarning ? "服务可用，但最近有鉴权失败" : "服务可用，token 缓存较旧",
+            authWarning || (tokenAgeSec !== null ? `token 缓存已 ${Math.floor(tokenAgeSec / 3600)} 小时未更新；如果下载或播放失败，请提交新的 2FA 验证码。` : "请检查 wrapper-lite 会话。")
+        ],
         unknown: ["正在检查服务状态", "尚未取得 wrapper-lite 的状态。"]
     };
     const [label, detail] = labels[state];
@@ -147,7 +152,8 @@ async function probe(): Promise<RuntimeStatus> {
         },
         queue: { running: 0, pending: 0 },
         jobs: store.jobs().length,
-        authWarning
+        authWarning,
+        tokenStale
     };
 }
 

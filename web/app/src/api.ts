@@ -151,6 +151,7 @@ export type RuntimeStatus = {
   queue: QueueState;
   jobs: number;
   authWarning: string | null;
+  tokenStale: boolean;
 };
 
 const codecsMemo = new Map<string, { at: number; value: Promise<CodecsPayload> }>();
