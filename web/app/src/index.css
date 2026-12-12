@@ -432,60 +432,37 @@ a {
 }
 .item-source:hover { color: var(--fg); border-color: rgba(255, 255, 255, 0.24); }
 .item-source:focus-visible { outline: 2px solid rgba(46, 230, 255, 0.72); outline-offset: 2px; }
-/* 发现页标题下的商店切换：保持正文大小，只让商店名可点。 */
-.region-picker { position: relative; display: inline-flex; vertical-align: baseline; }
-.region-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  height: 22px;
-  padding: 0 3px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 22px;
-  cursor: pointer;
+/* 发现页右上角的商店切换：用 Liquid Glass 下拉，而不是系统原生 select。 */
+.region-trigger-glass {
+  height: 44px !important;
+  padding: 0 14px !important;
+  gap: 5px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--fg) !important;
 }
-.region-trigger:hover { color: var(--fg); background: rgba(255, 255, 255, 0.06); }
-.region-trigger:focus-visible { outline: 2px solid rgba(46, 230, 255, 0.72); outline-offset: 3px; }
-.region-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 60;
+.region-menu {
+  width: 17rem;
+  padding: 6px;
+}
+.region-menu [data-glass-list] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
-  width: min(17rem, calc(100vw - 24px));
-  padding: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  background: #0a0e17;
-  box-shadow: 0 24px 70px -22px rgba(0, 0, 0, 0.9);
+  border-radius: 12px;
+  background: rgba(8, 11, 18, 0.90);
+  padding: 2px;
 }
-.region-option {
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: left;
+.region-item {
+  height: 32px !important;
+  padding: 0 10px !important;
+  font-size: 12px !important;
   white-space: nowrap;
 }
-.region-option:hover { color: var(--fg); background: rgba(255, 255, 255, 0.07); }
-.region-option.is-current { color: var(--fg); background: rgba(46, 230, 255, 0.10); font-weight: 600; }
-.region-option:focus-visible { outline: 2px solid rgba(46, 230, 255, 0.72); outline-offset: -2px; }
-@media (max-width: 640px) {
-  /* 手机上居中对齐会向左越出屏幕，改成从触发器的左边展开。 */
-  .region-popover {
-    left: 0;
-    transform: none;
-    width: min(17rem, calc(100vw - 104px));
-  }
+.region-item.is-current {
+  color: var(--fg);
+  background: rgba(46, 230, 255, 0.10);
+  font-weight: 600;
 }
 .tag {
   border-radius: 999px;

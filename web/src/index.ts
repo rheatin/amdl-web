@@ -89,6 +89,8 @@ app.disable("x-powered-by");
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json({ limit: "64kb" }));
 app.use("/static", express.static(path.join(here, "..", "public")));
+/* 有些浏览器/书签仍会直接请求 /favicon.ico；转到真正的 SVG，避免又一次 404。 */
+app.get("/favicon.ico", (_req: Request, res: Response) => res.redirect(308, "/static/favicon.svg"));
 /* React 前端（迁移预览）：/app 提供构建产物，/next 提供带 boot 数据的 HTML 外壳。 */
 /*
  * app.js 不带版本查询：Vite 的 chunk 会 import "../app.js"（无查询），
