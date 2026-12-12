@@ -286,12 +286,12 @@ async function formatsFor(id: string): Promise<AudioFormat[]> {
  */
 const FORMAT_PROBE_BUDGET_MS = 20_000;
 
-async function attachFormats(cap: TrackCapability, storefrontOverride?: string): Promise<TrackCapability> {
+async function attachFormats(cap: TrackCapability, storefrontOverride?: string, limit?: number): Promise<TrackCapability> {
     const budget = new Promise<TrackCapability>((resolve) =>
         setTimeout(() => resolve(cap), FORMAT_PROBE_BUDGET_MS)
     );
     try {
-        return await Promise.race([withFormats(cap, storefrontOverride), budget]);
+        return await Promise.race([withFormats(cap, storefrontOverride, limit), budget]);
     } catch {
         return cap;
     }
@@ -849,6 +849,29 @@ function bootJobConfig(base: string, res: Response, id: number): Boot | null {
     };
 }
 
+function normalizedName(value: string | undefined): string {
+    return (value ?? "").trim().toLocaleLowerCase();
+}
+
+/** 旧下载的专辑名通常不带 Apple 的 " - EP / - Single" 后缀，比较时一起认。 */
+function albumNames(value: string): string[] {
+    const name = normalizedName(value);
+    return [...new Set([name, name.replace(/\s+-\s+(?:ep|single)$/i, "").trim()])].filter(Boolean);
+}
+
+function libraryCountFor(detail: ItemDetail): number {
+    const tracks = store.allTracks();
+    const artist = normalizedName(detail.artistName);
+    if (detail.kind === "song") {
+        return tracks.filter((t) => normalizedName(t.song) === normalizedName(detail.name) && (!artist || normalizedName(t.artist) === artist)).length;
+    }
+    if (detail.kind === "album") {
+        const names = albumNames(detail.name);
+        return tracks.filter((t) => names.includes(normalizedName(t.album)) && (!artist || normalizedName(t.artist) === artist)).length;
+    }
+    return 0;
+}
+
 async function bootItem(base: string, res: Response, kind: string, id: string, region: string): Promise<Boot> {
     let detail: ItemDetail | null = null;
     let error: string | null = null;
@@ -867,7 +890,8 @@ async function bootItem(base: string, res: Response, kind: string, id: string, r
         id,
         region,
         regionName: regionLabel(region || storefront()),
-        ceilings: qualityCeilingsFromConfig()
+        ceilings: qualityCeilingsFromConfig(),
+        libraryCount: detail ? libraryCountFor(detail) : 0
     };
 }
 
@@ -1597,7 +1621,9 @@ app.get("/api/codecs", requireAuth, async (req: Request, res: Response) => {
             });
             return;
         }
-        const withQuality = await attachFormats(cap, plan.effective || link.storefront);
+        /* 详情页/解析预览：最多探前 6 首，第一屏约从十几秒降到 2 秒级；
+           重复打开同一张专辑时，逐曲缓存和客户端缓存会把这一层再吃掉。 */
+        const withQuality = await attachFormats(cap, plan.effective || link.storefront, cap.trackIds.length > 1 ? 6 : undefined);
         res.json({
             codecs: withQuality.codecs,
             traits: withQuality.traits,

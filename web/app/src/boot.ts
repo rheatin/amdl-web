@@ -42,6 +42,7 @@ export type Boot = Base &
         region: string;
         regionName: string;
         ceilings: Ceilings;
+        libraryCount: number;
       }
     | {
         path: "settings";

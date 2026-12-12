@@ -131,6 +131,9 @@ export type CodecsPayload = {
   ceilings?: Ceilings;
 };
 
+const codecsMemo = new Map<string, { at: number; value: Promise<CodecsPayload> }>();
+const CODECS_MEMO_TTL = 10 * 60_000;
+
 function query(params: Record<string, string | undefined>): string {
   const u = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v) u.set(k, v);
@@ -161,8 +164,18 @@ export const api = {
   submit2fa: (code: string) => post<{ ok: true; file: string; hint: string }>("/api/apple/2fa", { code }),
   format: (id: string, hls?: string) =>
     getJson<{ formats: SearchItem["formats"] }>(`/api/format?id=${encodeURIComponent(id)}${hls ? `&hls=${encodeURIComponent(hls)}` : ""}`),
-  codecs: (url: string, region?: string) =>
-    getJson<CodecsPayload>(`/api/codecs?url=${encodeURIComponent(url)}${region ? `&region=${encodeURIComponent(region)}` : ""}`),
+  codecs: (url: string, region?: string) => {
+    const key = `${region || ""}|${url}`;
+    const hit = codecsMemo.get(key);
+    if (hit && Date.now() - hit.at < CODECS_MEMO_TTL) return hit.value;
+    const value = getJson<CodecsPayload>(
+      `/api/codecs?url=${encodeURIComponent(url)}${region ? `&region=${encodeURIComponent(region)}` : ""}`
+    );
+    codecsMemo.set(key, { at: Date.now(), value });
+    /* 失败不缓存：wrapper 刚重启时的一次 502 不该把整张专辑钉住十分钟。 */
+    value.catch(() => codecsMemo.delete(key));
+    return value;
+  },
   prepareRadio: (trackId: string, url: string) => post<{ path: string; cached: boolean }>("/api/radio/prepare", { trackId, url }),
   stationNext: (id: string, from?: string) =>
     getJson<{ tracks: SearchItem[]; hasUserToken: boolean; note?: string }>(

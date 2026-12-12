@@ -26,6 +26,22 @@ export type SearchCat = "all" | "song" | "album" | "artist" | "music-video";
 export type SearchState = "idle" | "streaming" | "done" | "error";
 
 const CAT_LABEL: Record<string, string> = { song: "单曲", album: "专辑", artist: "艺人", "music-video": "MV" };
+const FORMAT_MEMO_TTL = 10 * 60_000;
+const formatMemo = new Map<string, { formats: Format[]; at: number }>();
+
+function memoizedFormats(id: string): Format[] | undefined {
+  const hit = formatMemo.get(id);
+  if (!hit) return undefined;
+  if (Date.now() - hit.at > FORMAT_MEMO_TTL) {
+    formatMemo.delete(id);
+    return undefined;
+  }
+  return hit.formats;
+}
+
+function rememberFormats(id: string, formats: Format[]): void {
+  if (formats.length > 0) formatMemo.set(id, { formats, at: Date.now() });
+}
 
 export function useCatalogSearch(
   scope: SearchScope,
@@ -138,11 +154,18 @@ export function useCatalogSearch(
 
   const hydrate = useCallback(async (item: SearchItem) => {
     if (item.type !== "song" || asked.current.has(item.id) || realFormats.current.has(item.id)) return;
+    const memo = memoizedFormats(item.id);
+    if (memo) {
+      realFormats.current.set(item.id, memo);
+      bump((v) => v + 1);
+      return;
+    }
     asked.current.add(item.id);
     try {
       const j = await api.format(item.id, item.enhancedHls);
       if (j.formats?.length) {
         realFormats.current.set(item.id, j.formats);
+        rememberFormats(item.id, j.formats);
         bump((v) => v + 1);
       }
     } catch {
@@ -151,7 +174,7 @@ export function useCatalogSearch(
   }, []);
 
   const formatsOf = useCallback(
-    (item: SearchItem): Format[] | undefined => realFormats.current.get(item.id) || item.formats,
+    (item: SearchItem): Format[] | undefined => realFormats.current.get(item.id) || memoizedFormats(item.id) || item.formats,
     []
   );
 

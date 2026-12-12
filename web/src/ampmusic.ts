@@ -11,6 +11,8 @@
  *
  * The JWT is the public web-player developer token, not a user credential.
  */
+import fs from "node:fs";
+import path from "node:path";
 import { config, language, storefront } from "./config.js";
 import { mapLimit } from "./concurrency.js";
 import { mergeFormats, parseMasterPlaylist, type AudioFormat } from "./format.js";
@@ -612,7 +614,8 @@ export async function collectionTracks(
  */
 export async function withFormats(
     cap: TrackCapability,
-    storefrontOverride?: string
+    storefrontOverride?: string,
+    limit?: number
 ): Promise<TrackCapability> {
     try {
         if (cap.trackIds.length <= 1) {
@@ -622,9 +625,10 @@ export async function withFormats(
                 formats: await formatsFromCatalog(id, cap.trackHls[0], storefrontOverride)
             };
         }
-        // 专辑/播放列表：逐曲取（并发受限、去重合并）—— 不限首数，用户要的就是这张专辑全貌
+        /* 专辑/播放列表：只探前 `limit` 首（页面要的是"这张有哪些规格"，
+           不是逐首验货；同一张专辑绝大多数曲目规格一致）。limit 为空时全探。 */
         const tracks = cap.trackIds.map((id, i) => ({ id, enhancedHls: cap.trackHls[i] }));
-        return { ...cap, formats: await collectionFormats(tracks, undefined, storefrontOverride) };
+        return { ...cap, formats: await collectionFormats(tracks, limit, storefrontOverride) };
     } catch {
         return cap;
     }
@@ -660,8 +664,45 @@ export async function capabilityFor(
 
 type CacheEntry = { formats: AudioFormat[]; at: number };
 const formatCache = new Map<string, CacheEntry>();
-const FORMAT_TTL_MS = 10 * 60_000;
+/* 音质规格随专辑稳定存在；6 小时内存 + 磁盘缓存，服务重启后也不必重新逐首问 wrapper。 */
+const FORMAT_TTL_MS = 6 * 3600_000;
 const FORMAT_CACHE_MAX = 500;
+const FORMAT_CACHE_FILE = path.join(config.dataDir, "format-cache.json");
+
+function loadFormatCache(): void {
+    try {
+        if (!fs.existsSync(FORMAT_CACHE_FILE)) return;
+        const raw = JSON.parse(fs.readFileSync(FORMAT_CACHE_FILE, "utf8")) as Record<string, CacheEntry>;
+        const now = Date.now();
+        for (const [id, entry] of Object.entries(raw)) {
+            if (!/^\d+$/.test(id) || !entry || !Array.isArray(entry.formats)) continue;
+            if (now - Number(entry.at) > FORMAT_TTL_MS) continue;
+            formatCache.set(id, { formats: entry.formats, at: Number(entry.at) || now });
+        }
+    } catch {
+        /* 缓存损坏 / 权限问题：忽略，音质功能自己会重新取。 */
+    }
+}
+
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleFormatPersist(): void {
+    if (persistTimer) return;
+    persistTimer = setTimeout(() => {
+        persistTimer = null;
+        try {
+            const data: Record<string, CacheEntry> = {};
+            for (const [id, entry] of formatCache) data[id] = entry;
+            const tmp = `${FORMAT_CACHE_FILE}.tmp`;
+            fs.writeFileSync(tmp, JSON.stringify(data));
+            fs.renameSync(tmp, FORMAT_CACHE_FILE);
+        } catch {
+            /* 缓存写失败不影响请求；下次还会再试。 */
+        }
+    }, 1200);
+    persistTimer.unref?.();
+}
+
+loadFormatCache();
 
 /** 向 wrapper-lite 要某首歌的 master playlist URL（这是唯一的"额外"依赖）。 */
 async function masterPlaylistUrl(adamId: string): Promise<string | null> {
@@ -748,6 +789,7 @@ function remember(key: string, formats: AudioFormat[]): AudioFormat[] {
     if (formats.length > 0) {
         if (formatCache.size >= FORMAT_CACHE_MAX) formatCache.clear();
         formatCache.set(key, { formats, at: Date.now() });
+        scheduleFormatPersist();
     }
     return formats;
 }
@@ -761,6 +803,11 @@ function remember(key: string, formats: AudioFormat[]): AudioFormat[] {
  */
 export function clearFormatCache(): void {
     formatCache.clear();
+    try {
+        fs.rmSync(FORMAT_CACHE_FILE, { force: true });
+    } catch {
+        /* ignore */
+    }
 }
 
 /** 有上限的并发映射 —— 见 concurrency.ts 的说明（这一条是保护 NAS 上的 wrapper）。 */

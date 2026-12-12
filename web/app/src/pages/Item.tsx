@@ -174,6 +174,11 @@ export function Item({ boot }: { boot: ItemBoot }) {
                     {!!d.trackCount && <span className="chip">{d.trackCount} 首</span>}
                     {(d.genreNames || []).slice(0, 2).map((g) => <span key={g} className="chip">{g}</span>)}
                     <span className="chip">{boot.regionName}</span>
+                    {boot.libraryCount > 0 && (
+                      <a className="chip ok item-source" href={`${boot.base}/library`} title="打开音乐库">
+                        已在音乐库{boot.libraryCount > 1 ? ` · ${boot.libraryCount} 首` : ""}
+                      </a>
+                    )}
                     {d.url && (
                       <a className="chip item-source" href={d.url} target="_blank" rel="noreferrer">
                         在 Apple Music 打开 ↗
