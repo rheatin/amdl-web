@@ -131,11 +131,20 @@ export type CodecsPayload = {
   ceilings?: Ceilings;
 };
 
+function query(params: Record<string, string | undefined>): string {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v) u.set(k, v);
+  const s = u.toString();
+  return s ? `?${s}` : "";
+}
+
 export const api = {
-  discover: (refresh = false) => getJson<DiscoverPayload>(`/api/discover${refresh ? "?refresh=1" : ""}`),
-  charts: (refresh = false) => getJson<ChartsPayload>(`/api/charts${refresh ? "?refresh=1" : ""}`),
-  recommendations: (refresh = false) =>
-    getJson<RecommendationsPayload>(`/api/recommendations${refresh ? "?refresh=1" : ""}`),
+  discover: (refresh = false, region = "") =>
+    getJson<DiscoverPayload>(`/api/discover${query({ refresh: refresh ? "1" : "", region })}`),
+  charts: (refresh = false, region = "") =>
+    getJson<ChartsPayload>(`/api/charts${query({ refresh: refresh ? "1" : "", region })}`),
+  recommendations: (refresh = false, region = "") =>
+    getJson<RecommendationsPayload>(`/api/recommendations${query({ refresh: refresh ? "1" : "", region })}`),
   login: (username: string, password: string) => post("/api/login", { username, password }),
   setup: (username: string, password: string) => post("/api/setup", { username, password }),
   logout: () => post("/api/logout", {}),

@@ -235,6 +235,9 @@ a {
   gap: 8px !important;
   border-radius: 12px !important;
 }
+/* 触发器的文字被包在一层 span 里；让这层占满，箭头才会停在胶囊最右侧。 */
+.side-user-trigger > span { flex: 1 1 auto; min-width: 0; width: 100%; }
+.side-user-trigger > span > svg { flex: none; margin-left: auto !important; }
 .side-avatar {
   display: grid;
   place-items: center;
@@ -426,6 +429,28 @@ a {
 }
 .item-source:hover { color: var(--fg); border-color: rgba(255, 255, 255, 0.24); }
 .item-source:focus-visible { outline: 2px solid rgba(46, 230, 255, 0.72); outline-offset: 2px; }
+/* 发现页标题下的商店切换：保持正文大小，只让商店名可点。 */
+.region-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin: 0 1px;
+  color: var(--muted);
+  vertical-align: baseline;
+}
+.region-switch select {
+  appearance: none;
+  max-width: 9rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.region-switch select:hover { color: var(--fg); }
+.region-switch select:focus-visible { outline: 2px solid rgba(46, 230, 255, 0.72); outline-offset: 3px; border-radius: 3px; }
+.region-switch svg { pointer-events: none; }
 .tag {
   border-radius: 999px;
   padding: 1px 7px;

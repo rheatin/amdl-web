@@ -104,15 +104,39 @@ function score(item: SearchItem, lib: ReturnType<typeof libraryIndex>, now: numb
     return 0.50 * freshness(item, now) + 0.35 * affinity + 0.15 * 0.5;
 }
 
-/** 每个艺人最多保留 `maxPerArtist` 条，避免「为你精选」被一个歌手刷屏。 */
-function diversify(items: SearchItem[], limit: number, maxPerArtist = 2): SearchItem[] {
-    const counts = new Map<string, number>();
+/** 最新单曲：同一张专辑只留第一首，并限制同艺人数量，避免一张新专辑霸屏。 */
+function latestSongsFor(items: SearchItem[], limit: number): SearchItem[] {
+    const albums = new Set<string>();
+    const artists = new Map<string, number>();
     const out: SearchItem[] = [];
     for (const item of items) {
         const artist = norm(item.artistName) || "__unknown__";
+        const album = norm(item.albumName) || norm(item.artwork) || norm(item.name);
+        const key = `${artist}|${album}`;
+        if (albums.has(key)) continue;
+        const n = artists.get(artist) ?? 0;
+        if (n >= 2) continue;
+        albums.add(key);
+        artists.set(artist, n + 1);
+        out.push(item);
+        if (out.length >= limit) break;
+    }
+    return out;
+}
+
+/** 每个艺人最多保留 `maxPerArtist` 条，同一张专辑最多一条，避免刷屏。 */
+function diversify(items: SearchItem[], limit: number, maxPerArtist = 2): SearchItem[] {
+    const counts = new Map<string, number>();
+    const albums = new Set<string>();
+    const out: SearchItem[] = [];
+    for (const item of items) {
+        const artist = norm(item.artistName) || "__unknown__";
+        const album = norm(item.albumName) ? albumKey(item.artistName, item.albumName) : "";
+        if (album && albums.has(album)) continue;
         const n = counts.get(artist) ?? 0;
         if (n >= maxPerArtist) continue;
         counts.set(artist, n + 1);
+        if (album) albums.add(album);
         out.push(item);
         if (out.length >= limit) break;
     }
@@ -132,9 +156,7 @@ export function buildRecommendations(
     const latestAlbums = byDate
         .filter((item) => item.type === "album" && !alreadyOwned(item, lib))
         .slice(0, 12);
-    const latestSongs = byDate
-        .filter((item) => item.type === "song" && !alreadyOwned(item, lib))
-        .slice(0, 12);
+    const latestSongs = latestSongsFor(byDate.filter((item) => item.type === "song" && !alreadyOwned(item, lib)), 12);
 
     /* 最新区已经展示过的条目不重复塞进「为你精选」，否则两个区块看起来像复制粘贴。 */
     const latestKeys = new Set([...latestAlbums, ...latestSongs].map((item) => `${item.type}:${item.id}`));

@@ -436,6 +436,7 @@ app.get("/api/search/stream", requireAuth, async (req: Request, res: Response) =
 const NEXT_BASE = "/next";
 const NEXT_REGIONS = [
     { value: "", label: "默认" },
+    { value: "cn", label: "中国 cn" },
     { value: "jp", label: "日本 jp" },
     { value: "us", label: "美国 us" },
     { value: "gb", label: "英国 gb" },
@@ -480,14 +481,16 @@ function bootLogin(base: string, req: Request): Boot {
 function bootDiscover(base: string, res: Response, req: Request): Boot {
     const q = String(req.query["q"] ?? "").trim();
     const region = normalizeRegion(req.query["region"]) ?? "";
+    /* 发现页的商店可以按链接切换；没有 ?region 时沿用 config 的默认商店。 */
+    const active = region || storefront();
     return {
         path: "discover",
         base,
         user: username(res),
         ...(q ? { q } : {}),
         ...(region ? { region } : {}),
-        storefront: storefront(),
-        regionLabel: regionLabel(storefront()),
+        storefront: active,
+        regionLabel: regionLabel(active),
         regions: NEXT_REGIONS,
         ceilings: qualityCeilingsFromConfig()
     };
@@ -1157,8 +1160,9 @@ app.get("/api/search", requireAuth, async (req: Request, res: Response) => {
  */
 app.get("/api/charts", requireAuth, async (req: Request, res: Response) => {
     const force = req.query["refresh"] === "1";
+    const region = normalizeRegion(req.query["region"]) || storefront();
     try {
-        const r = await cached(`charts:${storefront()}`, CHARTS_TTL, () => fetchCharts(12), force);
+        const r = await cached(`charts:${region}`, CHARTS_TTL, () => fetchCharts(12, region), force);
         res.json({ sections: r.value, cachedAt: r.at, stale: r.stale, hit: r.hit });
     } catch (err) {
         res.json({
@@ -1188,9 +1192,10 @@ app.get("/api/discover", requireAuth, async (req: Request, res: Response) => {
         return;
     }
     const force = req.query["refresh"] === "1";
+    const region = normalizeRegion(req.query.region) || storefront();
     try {
         const r = await cached(
-            `discover:${storefront()}:${language()}`,
+            `discover:${region}:${language()}`,
             DISCOVER_TTL,
             async () => {
                 const shelves = await personalShelves(12);
@@ -1230,8 +1235,9 @@ app.get("/api/discover", requireAuth, async (req: Request, res: Response) => {
  */
 app.get("/api/recommendations", requireAuth, async (req: Request, res: Response) => {
     const force = req.query["refresh"] === "1";
-    const shelfKey = `discover:${storefront()}:${language()}`;
-    const chartKey = `charts:${storefront()}`;
+    const region = normalizeRegion(req.query.region) || storefront();
+    const shelfKey = `discover:${region}:${language()}`;
+    const chartKey = `charts:${region}`;
     try {
         const [shelvesR, chartsR] = await Promise.allSettled([
             hasUserToken()
@@ -1241,7 +1247,7 @@ app.get("/api/recommendations", requireAuth, async (req: Request, res: Response)
                     return shelves;
                 }, force)
                 : Promise.resolve({ value: [] as Awaited<ReturnType<typeof personalShelves>>, at: 0 }),
-            cached(chartKey, CHARTS_TTL, () => fetchCharts(12), force)
+            cached(chartKey, CHARTS_TTL, () => fetchCharts(12, region), force)
         ]);
         const shelves = shelvesR.status === "fulfilled" ? shelvesR.value.value : [];
         const sections = chartsR.status === "fulfilled" ? chartsR.value.value : [];

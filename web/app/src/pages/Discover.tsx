@@ -36,10 +36,10 @@ type Snapshot = {
   at: number;
 };
 
-function cachedSnapshot(): Snapshot | null {
-  const d = readCache<CachedDiscover>("discover");
-  const c = readCache<CachedCharts>("charts");
-  const r = readCache<CachedRecommendations>("recommendations");
+function cachedSnapshot(region: string): Snapshot | null {
+  const d = readCache<CachedDiscover>(`discover:${region}`);
+  const c = readCache<CachedCharts>(`charts:${region}`);
+  const r = readCache<CachedRecommendations>(`recommendations:${region}`);
   if (!d && !c && !r) return null;
   return {
     shelves: d?.value.shelves ?? [],
@@ -51,7 +51,7 @@ function cachedSnapshot(): Snapshot | null {
 }
 
 export function Discover({ boot }: { boot: DiscoverBoot }) {
-  const [snap, setSnap] = useState<Snapshot | null>(() => cachedSnapshot());
+  const [snap, setSnap] = useState<Snapshot | null>(() => cachedSnapshot(boot.storefront));
   const [loaded, setLoaded] = useState(() => snap !== null);
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(() => Boolean(boot.q));
@@ -70,9 +70,10 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
   const searching = search.state !== "idle";
 
   const load = useCallback(async (force = false) => {
-    const d = readCache<CachedDiscover>("discover");
-    const c = readCache<CachedCharts>("charts");
-    const r = readCache<CachedRecommendations>("recommendations");
+    const region = boot.storefront;
+    const d = readCache<CachedDiscover>(`discover:${region}`);
+    const c = readCache<CachedCharts>(`charts:${region}`);
+    const r = readCache<CachedRecommendations>(`recommendations:${region}`);
     const now = Date.now();
     /* 新鲜度按「本地写入时间」算，而不是上游取数时间 —— 否则服务端缓存命中时会
        每进一次页面都再请求一次（因为上游时间一直很旧）。 */
@@ -83,7 +84,11 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
     }
     setBusy(true);
     try {
-      const [dr, cr, rr] = await Promise.allSettled([api.discover(force), api.charts(force), api.recommendations(force)]);
+      const [dr, cr, rr] = await Promise.allSettled([
+        api.discover(force, region),
+        api.charts(force, region),
+        api.recommendations(force, region)
+      ]);
       if (!mounted.current) return;
       const shelves = dr.status === "fulfilled" ? dr.value.shelves || [] : [];
       const sections = cr.status === "fulfilled" ? cr.value.sections || [] : [];
@@ -97,13 +102,13 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
         "";
 
       if (dr.status === "fulfilled") {
-        writeCache("discover", { shelves, note: dr.value.reason || dr.value.note || "", cachedAt: dr.value.cachedAt });
+        writeCache(`discover:${region}`, { shelves, note: dr.value.reason || dr.value.note || "", cachedAt: dr.value.cachedAt });
       }
       if (cr.status === "fulfilled") {
-        writeCache("charts", { sections, note: cr.value.note || "", cachedAt: cr.value.cachedAt });
+        writeCache(`charts:${region}`, { sections, note: cr.value.note || "", cachedAt: cr.value.cachedAt });
       }
       if (rr.status === "fulfilled") {
-        writeCache("recommendations", { ...rr.value, cachedAt: rr.value.cachedAt });
+        writeCache(`recommendations:${region}`, { ...rr.value, cachedAt: rr.value.cachedAt });
       }
 
       if (dr.status === "rejected" && !shelves.length) toast.error("获取推荐失败", { description: String(dr.reason) });
@@ -133,7 +138,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
     } finally {
       if (mounted.current) setBusy(false);
     }
-  }, []);
+  }, [boot.storefront]);
 
   useEffect(() => {
     mounted.current = true;
@@ -199,7 +204,12 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
           <div className="min-w-0 shrink-0">
             <h1 className="text-[34px] font-semibold tracking-[-0.03em]">发现</h1>
             <p className="mt-1 text-[13px] text-[var(--muted)]">
-              每日更新 · {boot.regionLabel}
+              每日更新 ·{" "}
+              {searchOpen ? (
+                boot.regionLabel
+              ) : (
+                <RegionMenu base={boot.base} region={boot.region} storefront={boot.storefront} regionLabel={boot.regionLabel} regions={boot.regions} />
+              )}
               {updated ? ` · ${updated} 更新` : ""}
             </p>
           </div>
@@ -368,6 +378,46 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
   );
 }
 
+
+function RegionMenu({
+  base,
+  region,
+  storefront,
+  regionLabel,
+  regions
+}: {
+  base: string;
+  region?: string;
+  storefront: string;
+  regionLabel: string;
+  regions: { value: string; label: string }[];
+}) {
+  const options = regions.some((r) => r.value === storefront)
+    ? regions
+    : [{ value: storefront, label: regionLabel }, ...regions];
+  const active = region || (options.some((r) => r.value === storefront) ? storefront : "");
+  function switchRegion(value: string) {
+    go(value ? `${base}/?region=${encodeURIComponent(value)}` : `${base}/`);
+  }
+  return (
+    <span className="region-switch">
+      <select
+        value={active}
+        aria-label={`切换商店，当前 ${regionLabel}`}
+        onChange={(e) => switchRegion(e.target.value)}
+      >
+        {options.map((r) => (
+          <option key={r.value || "default"} value={r.value}>
+            {r.label}
+          </option>
+        ))}
+      </select>
+      <svg viewBox="0 0 24 24" className="h-3 w-3 fill-none stroke-current stroke-2" aria-hidden>
+        <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
 
 function ShelfSection({ shelf, base, showDate = false }: { shelf: Shelf; base: string; showDate?: boolean }) {
   const [expanded, setExpanded] = useState(false);

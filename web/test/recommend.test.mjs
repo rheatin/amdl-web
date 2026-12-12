@@ -45,6 +45,17 @@ check("最新单曲按发行日期倒序", () => {
 check("已入库专辑不再出现在最新里", () => {
     assert.ok(!rec.latestAlbums.some((x) => x.id === "a2"));
 });
+check("最新单曲同一张专辑只保留一首", () => {
+    const same = buildRecommendations([{
+        title: "New",
+        items: [
+            { id: "x1", type: "song", name: "One", artistName: "Artist X", albumName: "Same", releaseDate: "2026-12-10" },
+            { id: "x2", type: "song", name: "Two", artistName: "Artist X", albumName: "Same", releaseDate: "2026-12-09" },
+            { id: "x3", type: "song", name: "Three", artistName: "Artist X", albumName: "Other", releaseDate: "2026-12-08" }
+        ]
+    }], [], [], now);
+    assert.deepEqual(same.latestSongs.map((x) => x.id), ["x1", "x3"]);
+});
 check("为你精选优先音乐库艺人，并限制同艺人数量", () => {
     assert.ok(rec.forYou.length > 0);
     assert.equal(rec.forYou[0].artistName, "Artist A");
