@@ -276,10 +276,10 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
             </div>
             <div className="media-sections">
               {recs.latestAlbums.length > 0 && (
-                <ShelfSection shelf={{ title: "最新专辑", items: recs.latestAlbums }} base={boot.base} showDate />
+                <ShelfSection shelf={{ title: "最新专辑", items: recs.latestAlbums }} base={boot.base} region={boot.storefront} showDate />
               )}
               {recs.latestSongs.length > 0 && (
-                <ShelfSection shelf={{ title: "最新单曲", items: recs.latestSongs }} base={boot.base} showDate />
+                <ShelfSection shelf={{ title: "最新单曲", items: recs.latestSongs }} base={boot.base} region={boot.storefront} showDate />
               )}
             </div>
           </section>
@@ -297,6 +297,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
               <ShelfSection
                 shelf={{ title: recs.libraryCount === 0 ? "近期值得一听" : "根据你已下载的音乐", items: recs.forYou }}
                 base={boot.base}
+                region={boot.storefront}
               />
             </div>
           </section>
@@ -318,7 +319,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
               )}
             </div>
             <div className="media-sections">
-              {visibleShelves.map((shelf) => <ShelfSection key={shelf.title} shelf={shelf} base={boot.base} />)}
+              {visibleShelves.map((shelf) => <ShelfSection key={shelf.title} shelf={shelf} base={boot.base} region={boot.storefront} />)}
             </div>
           </section>
         )}
@@ -360,10 +361,10 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
                       <span className="media-count">{sec.items.length} 项</span>
                     </div>
                     {sec.type === "song" ? (
-                      <SongGrid items={sec.items} base={boot.base} />
+                      <SongGrid items={sec.items} base={boot.base} region={boot.storefront} />
                     ) : (
                       <div className="media-grid chart-grid">
-                        {sec.items.map((it, i) => <Card key={it.id} item={it} base={boot.base} rank={i + 1} />)}
+                        {sec.items.map((it, i) => <Card key={it.id} item={it} base={boot.base} region={boot.storefront} rank={i + 1} />)}
                       </div>
                     )}
                   </section>
@@ -419,7 +420,7 @@ function RegionMenu({
   );
 }
 
-function ShelfSection({ shelf, base, showDate = false }: { shelf: Shelf; base: string; showDate?: boolean }) {
+function ShelfSection({ shelf, base, region, showDate = false }: { shelf: Shelf; base: string; region: string; showDate?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const more = shelf.items.length > 6;
   return (
@@ -441,28 +442,28 @@ function ShelfSection({ shelf, base, showDate = false }: { shelf: Shelf; base: s
         )}
       </div>
       <div className={"media-grid shelf-grid" + (expanded ? " is-expanded" : "")}>
-        {shelf.items.map((it) => <Card key={it.id} item={it} base={base} showDate={showDate} />)}
+        {shelf.items.map((it) => <Card key={it.id} item={it} base={base} region={region} showDate={showDate} />)}
       </div>
     </section>
   );
 }
 
-function SongGrid({ items, base }: { items: ShelfItem[]; base: string }) {
+function SongGrid({ items, base, region }: { items: ShelfItem[]; base: string; region: string }) {
   return (
     <div className="chart-songs">
-      {items.map((it, i) => <SongRow key={it.id} item={it} base={base} rank={i + 1} />)}
+      {items.map((it, i) => <SongRow key={it.id} item={it} base={base} region={region} rank={i + 1} />)}
     </div>
   );
 }
 
-function SongRow({ item, base, rank }: { item: ShelfItem; base: string; rank: number }) {
+function SongRow({ item, base, region, rank }: { item: ShelfItem; base: string; region: string; rank: number }) {
   const player = usePlayer();
   const art = artUrl(item.artwork, 96);
   const current = player.current?.key === item.id;
   const playing = current && player.playing;
 
   function open() {
-    go(`${base}/item?kind=song&id=${encodeURIComponent(item.id)}`);
+    go(`${base}/item?kind=song&id=${encodeURIComponent(item.id)}${region ? `&region=${encodeURIComponent(region)}` : ""}`);
   }
 
   function toggle(e: React.MouseEvent) {
@@ -517,7 +518,7 @@ function SongRow({ item, base, rank }: { item: ShelfItem; base: string; rank: nu
 
 const ITEM_KINDS = new Set(["album", "playlist", "song", "music-video", "artist"]);
 
-function Card({ item, base, rank, showDate = false }: { item: ShelfItem; base: string; rank?: number; showDate?: boolean }) {
+function Card({ item, base, region, rank, showDate = false }: { item: ShelfItem; base: string; region: string; rank?: number; showDate?: boolean }) {
   const player = usePlayer();
   const art = artUrl(item.artwork, 400);
   const isStation = !ITEM_KINDS.has(item.type || "");
@@ -534,7 +535,7 @@ function Card({ item, base, rank, showDate = false }: { item: ShelfItem; base: s
     }
     if (!item.url) return;
     const kind = item.type || "song";
-    go(`${base}/item?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(item.id)}`);
+    go(`${base}/item?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(item.id)}${region ? `&region=${encodeURIComponent(region)}` : ""}`);
   }
 
   function togglePreview(e: React.MouseEvent) {
