@@ -131,6 +131,28 @@ export type CodecsPayload = {
   ceilings?: Ceilings;
 };
 
+export type RuntimeState = "ok" | "twofa" | "unreachable" | "error" | "degraded" | "unknown";
+export type RuntimeStatus = {
+  state: RuntimeState;
+  label: string;
+  detail: string;
+  checkedAt: number;
+  cached: boolean;
+  wrapper: {
+    url: string;
+    reachable: boolean;
+    code: number | null;
+    msg: string;
+    regions: string[];
+    latencyMs: number | null;
+    tokenAgeSec: number | null;
+    twofaPending: boolean;
+  };
+  queue: QueueState;
+  jobs: number;
+  authWarning: string | null;
+};
+
 const codecsMemo = new Map<string, { at: number; value: Promise<CodecsPayload> }>();
 const CODECS_MEMO_TTL = 10 * 60_000;
 
@@ -152,6 +174,7 @@ export const api = {
   setup: (username: string, password: string) => post("/api/setup", { username, password }),
   logout: () => post("/api/logout", {}),
   jobs: () => getJson<JobList>("/api/jobs"),
+  status: (refresh = false) => getJson<RuntimeStatus>(`/api/status${refresh ? "?refresh=1" : ""}`),
   createJob: (body: Record<string, unknown>) => post<{ job: Job }>("/api/jobs", body),
   retryJob: (id: number) => post<{ job: Job }>(`/api/jobs/${id}/retry`, {}),
   cancelJob: (id: number) => post<{ ok: true; job: Job }>(`/api/jobs/${id}/cancel`, {}),

@@ -75,6 +75,7 @@ import {
 import { beginDirectDownload, cleanupDirectJob, cleanupDirectJobs, cleanupExpiredDirectJobs, cleanupOrphanDirectDirs, directJobDir, endDirectDownload, isDirectJobPath } from "./direct.js";
 import { cachePath, isCached, keyForPath, transcodeStream, transcodeToCache } from "./playcache.js";
 import { sanitizeJobMeta, store } from "./store.js";
+import { getRuntimeStatus } from "./runtime.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
 import { cached, clearCache } from "./ttlcache.js";
 
@@ -1310,6 +1311,19 @@ app.get("/api/recommendations", requireAuth, async (req: Request, res: Response)
  * 任务数量通常在两位数，扫描量很小；真要担心就在这里加个按任务缓存，
  * 但那会引入"缓存何时失效"的另一套问题，收益不抵复杂度。
  */
+/**
+ * 运行状态：给侧栏和配置页共用。默认走 5 秒缓存，refresh=1 强刷。
+ * queue 在这里补，而不是让 runtime 反向 import queue，保持依赖单向。
+ */
+app.get("/api/status", requireAuth, async (req: Request, res: Response) => {
+    try {
+        const status = await getRuntimeStatus(String(req.query["refresh"] ?? "") === "1");
+        res.json({ ...status, queue: queueDepth() });
+    } catch (err) {
+        res.status(503).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
 app.get("/api/jobs", requireAuth, (_req: Request, res: Response) => {
     const jobs = store.jobs().map((j) => ({ ...store.jobView(j.id), progress: progressFromLog(j.log) }));
     res.json({ jobs, queue: queueDepth() });

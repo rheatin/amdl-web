@@ -228,6 +228,7 @@ See `config.example.yaml` in the repo root: a fully commented template covering 
 | Method | Path | Description |
 |---|---|---|
 | GET | `/healthz` | Health check (no auth) |
+| GET | `/api/status` | Runtime status: wrapper-lite, 2FA, token cache, queue and job count (auth required) |
 | POST | `/api/setup` | Create the first admin account |
 | POST | `/api/login` · `/api/logout` | Session |
 | GET | `/api/codecs?url=&region=&autoMatch=1` | Resolve a link and return its **real available codecs** plus the region plan (fallback / auto-match) |

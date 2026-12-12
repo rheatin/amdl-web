@@ -273,6 +273,7 @@ docker compose logs -f wrapper-lite
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/healthz` | 健康检查（免登录） |
+| GET | `/api/status` | 运行状态：wrapper-lite、2FA、token 缓存、队列与任务数（需登录） |
 | POST | `/api/setup` | 首次运行创建管理员 |
 | POST | `/api/login` · `/api/logout` | 会话 |
 | GET | `/api/codecs?url=&region=&autoMatch=1` | 解析链接并返回**真实可用编码** + 地区计划（会不会回退 / 有没有自动匹配） |

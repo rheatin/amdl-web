@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { QueueState } from "../types";
-import { api } from "../api";
+import { api, type RuntimeStatus } from "../api";
 import {
   GlassDropdownMenu,
   GlassDropdownMenuContent,
@@ -39,8 +39,24 @@ const HREF: Record<string, string> = {
  */
 export function Nav({ base, user, current, queue }: NavProps) {
   const [open, setOpen] = useState(false);
+  const [health, setHealth] = useState<RuntimeStatus | null>(null);
   const q = queue || { pending: 0, running: 0 };
   const initial = (user || "账").slice(0, 1).toUpperCase();
+
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      api.status()
+        .then((next) => { if (alive) setHealth(next); })
+        .catch(() => undefined);
+    };
+    load();
+    const id = window.setInterval(load, 60_000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -135,7 +151,15 @@ export function Nav({ base, user, current, queue }: NavProps) {
           >
             <span className={"side-queue-dot" + (q.running ? " is-live" : "")} />
             <span className="min-w-0 flex-1">
-              <span className="side-queue-title">下载队列</span>
+              <span className="side-queue-title-row">
+                <span className="side-queue-title">下载队列</span>
+                <span
+                  className={`side-health-dot ${health?.state ?? "unknown"}`}
+                  title={health?.label ?? "正在检查运行状态"}
+                  aria-label={health?.label ?? "正在检查运行状态"}
+                  role="img"
+                />
+              </span>
               <span className="side-queue-sub">{q.running} 进行中 · {q.pending} 等待</span>
             </span>
             <span className="side-queue-arrow" aria-hidden>→</span>
