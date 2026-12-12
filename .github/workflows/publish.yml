@@ -49,7 +49,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Check out
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Resolve build metadata
         id: meta
@@ -92,17 +92,17 @@ jobs:
           echo "wrapper=${wrapper}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push wrapper-lite
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./wrapper-lite
           file: ./wrapper-lite/Dockerfile.amdl
@@ -121,7 +121,7 @@ jobs:
           cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_WRAPPER }}:buildcache,mode=max
 
       - name: Build and push amdl-web
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./Dockerfile.web
