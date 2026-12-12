@@ -1281,7 +1281,7 @@ app.get("/api/recommendations", requireAuth, async (req: Request, res: Response)
  * 但那会引入"缓存何时失效"的另一套问题，收益不抵复杂度。
  */
 app.get("/api/jobs", requireAuth, (_req: Request, res: Response) => {
-    const jobs = store.jobs().map((j) => ({ ...j, progress: progressFromLog(j.log) }));
+    const jobs = store.jobs().map((j) => ({ ...store.jobView(j.id), progress: progressFromLog(j.log) }));
     res.json({ jobs, queue: queueDepth() });
 });
 
@@ -1815,7 +1815,7 @@ app.get("/api/jobs/:id/events", requireAuth, (req: Request, res: Response) => {
         else staged.push(ev);
     });
 
-    send({ type: "hello", job: store.job(id) ?? job, queue: queueDepth() });
+    send({ type: "hello", job: store.jobView(id) ?? job, queue: queueDepth() });
     live = true;
     for (const ev of staged) send(ev);
 

@@ -271,6 +271,18 @@ export const store = {
     job(id: number): Job | undefined {
         return db.jobs.find((j) => j.id === id);
     },
+    /**
+     * 给界面用的任务视图：补上历史任务缺失的文件大小。
+     * 不改写 db —— `updateJob` 仍然操作真实记录；这里只返回带 size 的副本。
+     */
+    jobView(id: number): Job | undefined {
+        const job = this.job(id);
+        if (!job) return undefined;
+        return {
+            ...job,
+            tracks: job.tracks.map((t) => ({ ...t, size: t.size ?? fileSize(t.path) }))
+        };
+    },
     addJob(
         userId: number,
         url: string,
