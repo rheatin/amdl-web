@@ -203,7 +203,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
         <section className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end">
           <div className="min-w-0 shrink-0">
             <h1 className="text-[34px] font-semibold tracking-[-0.03em]">发现</h1>
-            <p className="mt-1 text-[13px] text-[var(--muted)]">
+            <div className="mt-1 text-[13px] text-[var(--muted)]">
               每日更新 ·{" "}
               {searchOpen ? (
                 boot.regionLabel
@@ -211,7 +211,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
                 <RegionMenu base={boot.base} region={boot.region} storefront={boot.storefront} regionLabel={boot.regionLabel} regions={boot.regions} />
               )}
               {updated ? ` · ${updated} 更新` : ""}
-            </p>
+            </div>
           </div>
 
           {/* 搜索从右侧向左展开：不跳页，收起即回到发现 */}
@@ -400,22 +400,59 @@ function RegionMenu({
   function switchRegion(value: string) {
     go(value ? `${base}/?region=${encodeURIComponent(value)}` : `${base}/`);
   }
+  const [open, setOpen] = useState(false);
+  const picker = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!picker.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
   return (
-    <span className="region-switch">
-      <select
-        value={active}
+    <span className="region-picker" ref={picker}>
+      <button
+        type="button"
+        className="region-trigger"
+        aria-haspopup="menu"
+        aria-expanded={open}
         aria-label={`切换商店，当前 ${regionLabel}`}
-        onChange={(e) => switchRegion(e.target.value)}
+        onClick={() => setOpen((v) => !v)}
       >
-        {options.map((r) => (
-          <option key={r.value || "default"} value={r.value}>
-            {r.label}
-          </option>
-        ))}
-      </select>
-      <svg viewBox="0 0 24 24" className="h-3 w-3 fill-none stroke-current stroke-2" aria-hidden>
-        <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+        {regionLabel}
+        <svg viewBox="0 0 24 24" className="h-3 w-3 fill-none stroke-current stroke-2" aria-hidden>
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className="region-popover" role="menu" aria-label="选择商店">
+          {options.map((r) => (
+            <button
+              key={r.value || "default"}
+              type="button"
+              role="menuitemradio"
+              aria-checked={r.value === active}
+              className={"region-option" + (r.value === active ? " is-current" : "")}
+              onClick={() => {
+                setOpen(false);
+                switchRegion(r.value);
+              }}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+      )}
     </span>
   );
 }

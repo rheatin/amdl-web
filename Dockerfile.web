@@ -82,6 +82,8 @@ COPY --from=web-build /app/dist ./dist
 COPY web/views ./views
 # public/ 在源码里只剩构建产物（不入库）：只从构建阶段拿。
 COPY --from=web-build /app/public ./public
+# Vite 只输出 public/app；根目录 favicon 必须单独带进镜像，否则浏览器只能显示默认地球图标。
+COPY web/public/favicon.svg ./public/favicon.svg
 COPY web/package.json ./package.json
 
 # COPY 保留源文件的权限位、并把属主设为 root，而本容器以 uid 1000 运行 ——
