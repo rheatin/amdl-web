@@ -1209,6 +1209,11 @@ a {
   min-height: 24px;
   transition: border-color 0.14s, color 0.14s, background-color 0.14s;
 }
+.album-job {
+  padding-inline: 6px;
+  font-size: 10px;
+  color: var(--dim);
+}
 .album-download:hover {
   border-color: rgba(46, 230, 255, 0.28);
   background: rgba(46, 230, 255, 0.08);

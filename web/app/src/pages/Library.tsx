@@ -212,7 +212,7 @@ function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string
             ↓ 下载专辑
           </a>
           {group.jobIds.length > 0 && (
-            <a className="chip" href={`${base}/jobs?job=${group.jobIds[0]}`}>#{group.jobIds[0]}</a>
+            <a className="chip album-job" href={`${base}/jobs?job=${group.jobIds[0]}`} title={`任务 #${group.jobIds[0]}`}>#{group.jobIds[0]}</a>
           )}
         </div>
       </div>
