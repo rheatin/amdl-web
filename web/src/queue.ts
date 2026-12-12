@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import fs from "node:fs";
 import { config } from "./config.js";
 import { cleanupDirectJob, prepareDirectDir } from "./direct.js";
 import { applyFileModes } from "./filemode.js";
@@ -6,7 +7,7 @@ import { discoverLandedTracks } from "./landed.js";
 import { KEYS } from "./engineconf.js";
 import { createProgressTracker, withPct, type Progress } from "./progress.js";
 import { rip } from "./ripper.js";
-import { store, type Job, type JobStatus } from "./store.js";
+import { store, type Job, type JobStatus, type Track } from "./store.js";
 
 export type JobEvent =
     | { type: "log"; line: string; at: number }
@@ -30,6 +31,22 @@ export function subscribe(jobId: number, listener: (ev: JobEvent) => void): () =
 
 function emit(jobId: number, ev: JobEvent): void {
     bus.emit(`job:${jobId}`, ev);
+}
+
+/**
+ * 引擎的 `--json` 清单只有路径，不带文件大小；落盘后补一次 stat。
+ * 这样任务检视器能显示体积，音乐库也能按专辑汇总大小，而不是一直显示「—」。
+ */
+function withFileSizes(tracks: Track[]): Track[] {
+    return tracks.map((track) => {
+        if (!track.path) return track;
+        try {
+            const stat = fs.statSync(track.path);
+            return stat.isFile() ? { ...track, size: stat.size } : track;
+        } catch {
+            return track;
+        }
+    });
 }
 
 const pending: number[] = [];
@@ -166,9 +183,11 @@ async function execute(jobId: number): Promise<void> {
      * 有曲目失败时引擎不打印 `--json` 汇总，落盘清单得自己找回来（见 landed.ts）。
      * 这一步同时决定了任务状态：确实写出了文件 = 「部分完成」，而不是「失败」。
      */
-    const tracks = result.tracks.length > 0
-        ? result.tracks
-        : discoverLandedTracks(startedAt, directDir ? [directDir] : undefined);
+    const tracks = withFileSizes(
+        result.tracks.length > 0
+            ? result.tracks
+            : discoverLandedTracks(startedAt, directDir ? [directDir] : undefined)
+    );
     if (!result.ok && result.tracks.length === 0 && tracks.length > 0) {
         say(`[amdl-web] 引擎未给出落盘清单，按 mtime 找回 ${tracks.length} 个文件`);
     }

@@ -222,6 +222,15 @@ function persist(): void {
     fs.renameSync(tmp, DB_FILE);
 }
 
+/** 历史任务没有 size；音乐库打开时补一次 stat，失败就保持缺失。 */
+function fileSize(file: string): number | undefined {
+    try {
+        return fs.statSync(file).size;
+    } catch {
+        return undefined;
+    }
+}
+
 export const store = {
     users(): User[] {
         return db.users;
@@ -351,6 +360,7 @@ export const store = {
                      * 且做了落盘目录包含性校验，不把整个音乐目录变成可下载。
                      */
                     artwork: t.artwork ?? (coverBeside(t.path) || j.meta?.artwork || ""),
+                    size: t.size ?? fileSize(t.path),
                     jobId: j.id,
                     at: j.finishedAt ?? j.createdAt
                 }))
