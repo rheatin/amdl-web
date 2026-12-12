@@ -117,6 +117,7 @@ export type RecommendationsPayload = {
   latestAlbums: ShelfItem[];
   latestSongs: ShelfItem[];
   forYou: ShelfItem[];
+  libraryCount?: number;
   hasUserToken?: boolean;
   cachedAt?: number;
   note?: string;

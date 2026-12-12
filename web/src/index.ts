@@ -1247,9 +1247,11 @@ app.get("/api/recommendations", requireAuth, async (req: Request, res: Response)
         ]);
         const shelves = shelvesR.status === "fulfilled" ? shelvesR.value.value : [];
         const sections = chartsR.status === "fulfilled" ? chartsR.value.value : [];
-        const rec = buildRecommendations(shelves, sections, store.allTracks());
+        const tracks = store.allTracks();
+        const rec = buildRecommendations(shelves, sections, tracks);
         res.json({
             ...rec,
+            libraryCount: tracks.length,
             hasUserToken: hasUserToken(),
             cachedAt: Math.max(
                 shelvesR.status === "fulfilled" ? shelvesR.value.at : 0,

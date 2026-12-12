@@ -23,6 +23,7 @@ type CachedRecommendations = {
   latestAlbums: ShelfItem[];
   latestSongs: ShelfItem[];
   forYou: ShelfItem[];
+  libraryCount?: number;
   cachedAt?: number;
 };
 
@@ -144,7 +145,23 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
   const shelves = snap?.shelves ?? [];
   const sections = snap?.sections ?? [];
   const recs = snap?.recs ?? { latestAlbums: [], latestSongs: [], forYou: [] };
-  const personalShelves = shelves.filter((shelf) => !/最新|新发行/.test(shelf.title));
+  /* 首页已经展示过的条目不再出现在「更多推荐」里；跨货架也去重，
+     否则 Apple 的几个货架经常把同一张专辑重复推给用户。 */
+  const shown = new Set(
+    [...recs.latestAlbums, ...recs.latestSongs, ...recs.forYou].map((item) => `${item.type}:${item.id}`)
+  );
+  const personalShelves = shelves
+    .filter((shelf) => !/最新|新发行/.test(shelf.title))
+    .map((shelf) => {
+      const items = shelf.items.filter((item) => {
+        const key = `${item.type}:${item.id}`;
+        if (shown.has(key)) return false;
+        shown.add(key);
+        return true;
+      });
+      return { ...shelf, items };
+    })
+    .filter((shelf) => shelf.items.length > 0);
   const note = snap?.note ?? "";
   const updated = snap?.at ? new Date(snap.at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) : "";
 
@@ -245,7 +262,9 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
           <section className="discover-section">
             <div className="home-section-head">
               <h2>为你精选</h2>
-              <span className="home-section-note">结合你的音乐库</span>
+              <span className="home-section-note">
+                {recs.libraryCount === 0 ? "下载几首后推荐会更贴近你" : "结合你的音乐库"}
+              </span>
             </div>
             <div className="media-sections">
               <ShelfSection shelf={{ title: "根据你已下载的音乐", items: recs.forYou }} base={boot.base} />
