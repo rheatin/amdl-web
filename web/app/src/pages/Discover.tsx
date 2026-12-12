@@ -55,6 +55,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
   const [loaded, setLoaded] = useState(() => snap !== null);
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [allShelves, setAllShelves] = useState(false);
   const mounted = useRef(true);
   const player = usePlayer();
 
@@ -162,6 +163,8 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
       return { ...shelf, items };
     })
     .filter((shelf) => shelf.items.length > 0);
+  /* 「更多推荐」默认只展示前三个货架，避免首页被十几排 Apple 货架拉得过长。 */
+  const visibleShelves = allShelves ? personalShelves : personalShelves.slice(0, 3);
   const note = snap?.note ?? "";
   const updated = snap?.at ? new Date(snap.at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" }) : "";
 
@@ -267,7 +270,10 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
               </span>
             </div>
             <div className="media-sections">
-              <ShelfSection shelf={{ title: "根据你已下载的音乐", items: recs.forYou }} base={boot.base} />
+              <ShelfSection
+                shelf={{ title: recs.libraryCount === 0 ? "近期值得一听" : "根据你已下载的音乐", items: recs.forYou }}
+                base={boot.base}
+              />
             </div>
           </section>
         )}
@@ -276,10 +282,19 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
           <section className="discover-section">
             <div className="home-section-head">
               <h2>更多推荐</h2>
-              <span className="home-section-note">{personalShelves.length} 个 Apple 货架</span>
+              {personalShelves.length > 3 ? (
+                <button type="button" className="media-more" aria-expanded={allShelves} onClick={() => setAllShelves((v) => !v)}>
+                  {allShelves ? "收起" : `展开全部 ${personalShelves.length}`}
+                  <svg viewBox="0 0 24 24" className={"h-3 w-3 fill-none stroke-current stroke-2" + (allShelves ? " rotate-180" : "")} aria-hidden>
+                    <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              ) : (
+                <span className="home-section-note">{personalShelves.length} 个 Apple 货架</span>
+              )}
             </div>
             <div className="media-sections">
-              {personalShelves.map((shelf) => <ShelfSection key={shelf.title} shelf={shelf} base={boot.base} />)}
+              {visibleShelves.map((shelf) => <ShelfSection key={shelf.title} shelf={shelf} base={boot.base} />)}
             </div>
           </section>
         )}
