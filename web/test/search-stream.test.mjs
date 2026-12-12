@@ -89,6 +89,16 @@ const check = async (name, fn) => {
 
 /* ---- 页面外壳 ---- */
 {
+    const legacy = await fetch(`${base}/search?q=test&region=jp`, {
+        headers: { cookie: cookieHeader },
+        redirect: "manual"
+    });
+    check("旧搜索页 302 到发现页，并带上关键词与商店", () => {
+        assert.equal(legacy.status, 302);
+        const location = legacy.headers.get("location") || "";
+        assert.match(location, /^\/\?q=test&region=jp$/);
+    });
+
     const r = await fetch(`${base}/search?q=test`, { headers: { cookie: cookieHeader } });
     const html = await r.text();
     check("页面路由返回 React 外壳（带 boot 与构建产物）", () => {

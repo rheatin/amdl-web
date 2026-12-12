@@ -39,8 +39,7 @@ export function CommandPalette({ base, full = false }: { base: string; full?: bo
       label: "页面",
       icon: pageIcon,
       items: [
-        { value: "/", label: "发现", description: "个性化推荐与榜单" },
-        { value: "/search", label: "搜索", description: "按关键词搜 Apple Music" },
+        { value: "/", label: "发现", description: "搜索、个性化推荐与榜单" },
         { value: "/jobs", label: "任务", description: "下载队列与实时控制台" },
         { value: "/library", label: "音乐库", description: "已下载的专辑与曲目" },
         { value: "/settings", label: "配置", description: "引擎配置、2FA 与运行信息" }

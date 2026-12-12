@@ -4,7 +4,6 @@ import { readBoot, type Boot } from "./boot";
 import { NavProvider, pageTitle } from "./nav";
 import { Discover } from "./pages/Discover";
 import { Login } from "./pages/Login";
-import { Search } from "./pages/Search";
 import { Jobs } from "./pages/Jobs";
 import { Library } from "./pages/Library";
 import { Item } from "./pages/Item";
@@ -52,8 +51,6 @@ function renderPage(b: Boot) {
       return <Login key={key} boot={b} />;
     case "discover":
       return <Discover key={key} boot={b} />;
-    case "search":
-      return <Search key={key} boot={b} />;
     case "jobs":
       return <Jobs key={key} boot={b} />;
     case "library":

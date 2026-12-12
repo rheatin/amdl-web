@@ -11,8 +11,7 @@ import { go } from "../nav";
 import { bestByCodec } from "../quality";
 
 /**
- * 搜索的共享实现：独立搜索页与「发现页内联搜索」用同一份流式逻辑，
- * 避免两套代码在音质芯片 / 下载入口上慢慢分叉。
+ * 搜索的共享实现：发现页的内联搜索使用这份流式逻辑。
  */
 export type SearchScope = {
   base: string;
@@ -30,7 +29,7 @@ const CAT_LABEL: Record<string, string> = { song: "单曲", album: "专辑", art
 
 export function useCatalogSearch(
   scope: SearchScope,
-  initial?: { q?: string; region?: string; syncUrl?: boolean }
+  initial?: { q?: string; region?: string }
 ) {
   const [q, setQ] = useState(initial?.q ?? "");
   const [region, setRegion] = useState(initial?.region ?? "");
@@ -44,7 +43,6 @@ export function useCatalogSearch(
   const realFormats = useRef(new Map<string, Format[]>());
   const asked = useRef(new Set<string>());
   const [, bump] = useState(0);
-  const syncUrl = initial?.syncUrl ?? true;
 
   const run = useCallback(
     async (keyword: string, store: string) => {
@@ -62,7 +60,6 @@ export function useCatalogSearch(
       asked.current.clear();
       const params = new URLSearchParams({ q: word });
       if (store) params.set("region", store);
-      if (syncUrl) window.history.replaceState(null, "", `${scope.base}/search?${params}`);
       try {
         const res = await fetch(`/api/search/stream?${params}`, { credentials: "same-origin", signal: ac.signal });
         if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
@@ -101,7 +98,7 @@ export function useCatalogSearch(
         setState("error");
       }
     },
-    [scope.base, scope.regionName, syncUrl]
+    [scope.regionName]
   );
 
   useEffect(() => {

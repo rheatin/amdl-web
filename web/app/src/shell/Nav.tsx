@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
 import type { QueueState } from "../types";
 import { api } from "../api";
-import { go } from "../nav";
 import {
   GlassDropdownMenu,
   GlassDropdownMenuContent,
   GlassDropdownMenuItem,
-  GlassDropdownMenuSeparator,
   GlassDropdownMenuTrigger
 } from "../components/liquid-glass/glass-dropdown-menu";
 import { CommandPalette } from "./CommandPalette";
@@ -21,7 +19,6 @@ type NavProps = {
 
 const ITEMS = [
   { key: "discover", label: "发现", icon: "M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm3.5 5.5-2 5-5 2 2-5Z" },
-  { key: "search", label: "搜索", icon: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm5 10.5L20 19" },
   { key: "jobs", label: "任务", icon: "M12 3v12m-5-5 5 5 5-5M4 20h16" },
   { key: "library", label: "音乐库", icon: "M9 18V5l10 2v11M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3Zm10 0a3 3 0 1 1-3-3 3 3 0 0 1 3 3Z" },
   { key: "settings", label: "配置", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7-3a7 7 0 0 0-.1-1l2-1.6-2-3.4-2.3.9a7 7 0 0 0-1.7-1L14.5 3h-4l-.4 2.9a7 7 0 0 0-1.7 1L6.1 6l-2 3.4L6.1 11a7 7 0 0 0 0 2l-2 1.6 2 3.4 2.3-.9a7 7 0 0 0 1.7 1l.4 2.9h4l.4-2.9a7 7 0 0 0 1.7-1l2.3.9 2-3.4-2-1.6a7 7 0 0 0 .1-1Z" }
@@ -29,7 +26,6 @@ const ITEMS = [
 
 const HREF: Record<string, string> = {
   discover: "",
-  search: "/search",
   jobs: "/jobs",
   library: "/library",
   settings: "/settings"
@@ -156,8 +152,6 @@ export function Nav({ base, user, current, queue }: NavProps) {
               </svg>
             </GlassDropdownMenuTrigger>
             <GlassDropdownMenuContent align="start">
-              <GlassDropdownMenuItem onSelect={() => go((base + "/settings") || "/settings")}>配置</GlassDropdownMenuItem>
-              <GlassDropdownMenuSeparator />
               <GlassDropdownMenuItem
                 destructive
                 onSelect={async () => {

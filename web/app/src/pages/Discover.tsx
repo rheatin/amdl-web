@@ -54,7 +54,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
   const [snap, setSnap] = useState<Snapshot | null>(() => cachedSnapshot());
   const [loaded, setLoaded] = useState(() => snap !== null);
   const [busy, setBusy] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(() => Boolean(boot.q));
   const [allShelves, setAllShelves] = useState(false);
   const mounted = useRef(true);
   const player = usePlayer();
@@ -66,7 +66,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
     regions: boot.regions,
     ceilings: boot.ceilings
   };
-  const search = useCatalogSearch(scope, { syncUrl: false });
+  const search = useCatalogSearch(scope, { q: boot.q, region: boot.region });
   const searching = search.state !== "idle";
 
   const load = useCallback(async (force = false) => {
@@ -172,9 +172,23 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
     setSearchOpen(true);
   }
 
+  /** 内联搜索也写回 URL，刷新/分享后仍能回到同一组结果。 */
+  function runSearch() {
+    const params = new URLSearchParams();
+    if (search.q.trim()) params.set("q", search.q.trim());
+    if (search.region) params.set("region", search.region);
+    const query = params.toString();
+    window.history.replaceState(null, "", `${boot.base || ""}/${query ? `?${query}` : ""}`);
+    void search.run(search.q, search.region);
+  }
+
   function closeSearch() {
     setSearchOpen(false);
     search.reset();
+    const u = new URL(window.location.href);
+    u.searchParams.delete("q");
+    u.searchParams.delete("region");
+    window.history.replaceState(null, "", u);
   }
 
   return (
@@ -199,7 +213,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
                 autoFocus
                 compact
                 className="min-w-0 flex-1"
-                onSubmit={() => void search.run(search.q, search.region)}
+                onSubmit={runSearch}
                 onCancel={closeSearch}
               />
             ) : (

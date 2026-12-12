@@ -261,7 +261,7 @@ live only for that one download.
 |---|---|
 | `/` | **Discover**: personalised shelves (Apple refreshes them daily) and popular charts. Search sits in a collapsible button |
 | `/jobs` | **Jobs**: paste a link or a keyword, queue it, watch progress, inspect it |
-| `/search?q=` | Search results, grouped by category tabs |
+| `/search?q=` | Legacy link, 302 to Discover with inline search open |
 | `/library` | Downloaded tracks, grouped by album. Every track plays in the browser |
 | `/settings` | Engine and deployment settings |
 

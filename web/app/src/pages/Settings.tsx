@@ -132,7 +132,6 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
   }
 
   const rt = boot.runtime;
-  const c = boot.ceilings;
 
   return (
     <div className="shell">
@@ -204,27 +203,13 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
           </section>
 
           <section className="settings-section">
-            <div className="settings-section-head"><h2>音质与画质上限</h2></div>
-            <dl className="kv">
-              <Row k="ALAC 采样率上限" v={c.alacMaxHz ? `${c.alacMaxHz} Hz` : "未设置（引擎用自身默认值）"} note="alac-max" />
-              <Row k="Dolby Atmos 码率上限" v={c.atmosMaxKbps ? `${c.atmosMaxKbps} kbps` : "未设置"} note="atmos-max" />
-              <Row k="MV 分辨率 / 音轨" v={c.mvMax ? `${c.mvMax}p${c.mvAudioType ? ` · 音轨 ${c.mvAudioType}` : ""}` : "未设置"} note="mv-max / mv-audio-type" />
-              <Row k="AAC 流配置" v={c.aacType || "未设置"} note="aac-type" />
-            </dl>
-            <p className="mt-4 text-[12px] leading-6 text-[var(--muted)]">
-              界面报的是 Apple 的能力，落盘的是引擎上限。两者不一致时，下载面板会标出 ⚠。单位不可换算（Hz / kbps），这里不做猜测。
-            </p>
-
-            <h3 className="mt-6 mb-3 text-[16px] font-semibold">播放音量（本次会话）</h3>
+            <div className="settings-section-head"><h2>播放</h2></div>
             <div className="max-w-xs">
               <RangeSlider value={player.volume} onChange={player.setVolume} min={0} max={1} step={0.01} size="sm" label="音量" />
             </div>
-
-            <h2 className="mt-6 mb-3 text-[16px] font-semibold">地区与语言</h2>
-            <dl className="kv">
-              <Row k="店铺地区" v={boot.storefront} note="storefront" />
-              <Row k="元数据语言" v={boot.language} note="language" />
-            </dl>
+            <p className="mt-4 text-[12px] leading-6 text-[var(--muted)]">
+              音质、地区与语言以上方「下载设置」为准；这里只保留本次会话的播放音量。
+            </p>
           </section>
         </div>
 

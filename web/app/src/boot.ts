@@ -7,17 +7,10 @@ export type Boot = Base &
     | { path: "login"; firstRun: boolean; error: string | null }
     | {
         path: "discover";
+        q?: string;
+        region?: string;
         storefront: string;
         regionLabel: string;
-        regions: Option[];
-        ceilings: Ceilings;
-      }
-    | {
-        path: "search";
-        q: string;
-        region: string;
-        regionName: string;
-        defaultRegionName: string;
         regions: Option[];
         ceilings: Ceilings;
       }

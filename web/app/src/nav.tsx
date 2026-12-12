@@ -20,7 +20,6 @@ const Ctx = createContext<NavApi | null>(null);
 const TITLES: Record<string, string> = {
   login: "登录",
   discover: "发现",
-  search: "搜索",
   jobs: "任务",
   library: "音乐库",
   settings: "配置",

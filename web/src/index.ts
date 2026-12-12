@@ -415,8 +415,7 @@ async function streamSearchResults(req: Request, res: Response, q: string, regio
     }
 }
 
-/** 搜索结果的流式接口：搜索页在有 JS 时走这条；没有 JS 仍是 /search 的服务端渲染。 */
-/** 同一份流式搜索，JSON 版本（React 前端用；不渲染 EJS 卡片）。 */
+/** 搜索结果流式接口：发现页的内联搜索走这条；旧的 /search 链接会重定向到发现页。 */
 app.get("/api/search/stream", requireAuth, async (req: Request, res: Response) => {
     const q = String(req.query["q"] ?? "").trim();
     const region = normalizeRegion(req.query["region"]) ?? "";
@@ -478,11 +477,15 @@ function bootLogin(base: string, req: Request): Boot {
     };
 }
 
-function bootDiscover(base: string, res: Response): Boot {
+function bootDiscover(base: string, res: Response, req: Request): Boot {
+    const q = String(req.query["q"] ?? "").trim();
+    const region = normalizeRegion(req.query["region"]) ?? "";
     return {
         path: "discover",
         base,
         user: username(res),
+        ...(q ? { q } : {}),
+        ...(region ? { region } : {}),
         storefront: storefront(),
         regionLabel: regionLabel(storefront()),
         regions: NEXT_REGIONS,
@@ -490,20 +493,15 @@ function bootDiscover(base: string, res: Response): Boot {
     };
 }
 
-function bootSearch(base: string, res: Response, req: Request): Boot {
+/** 旧的独立搜索页已取消；把链接与任务页的关键词搜索转进发现页的内联搜索。 */
+function redirectToDiscoverSearch(base: string, req: Request, res: Response): void {
+    const params = new URLSearchParams();
     const q = String(req.query["q"] ?? "").trim();
     const region = normalizeRegion(req.query["region"]) ?? "";
-    return {
-        path: "search",
-        base,
-        user: username(res),
-        q,
-        region,
-        regionName: regionLabel(region || storefront()),
-        defaultRegionName: regionLabel(storefront()),
-        regions: NEXT_REGIONS,
-        ceilings: qualityCeilingsFromConfig()
-    };
+    if (q) params.set("q", q);
+    if (region) params.set("region", region);
+    const query = params.toString();
+    res.redirect(302, `${base}/${query ? `?${query}` : ""}`);
 }
 
 function bootJobs(base: string, res: Response, req: Request): Boot {
@@ -894,12 +892,12 @@ app.post("/logout", (_req: Request, res: Response) => {
     res.redirect("/login");
 });
 
-app.get("/", requireAuth, (_req: Request, res: Response) => {
-    renderNext(res, bootDiscover("", res));
+app.get("/", requireAuth, (req: Request, res: Response) => {
+    renderNext(res, bootDiscover("", res, req));
 });
 
 app.get("/search", requireAuth, (req: Request, res: Response) => {
-    renderNext(res, bootSearch("", res, req));
+    redirectToDiscoverSearch("", req, res);
 });
 
 app.get("/jobs", requireAuth, (req: Request, res: Response) => {
@@ -946,12 +944,12 @@ app.get(NEXT_BASE + "/login", (req: Request, res: Response) => {
     renderNext(res, bootLogin(NEXT_BASE, req));
 });
 
-app.get(NEXT_BASE, requireNextAuth, (_req: Request, res: Response) => {
-    renderNext(res, bootDiscover(NEXT_BASE, res));
+app.get(NEXT_BASE, requireNextAuth, (req: Request, res: Response) => {
+    renderNext(res, bootDiscover(NEXT_BASE, res, req));
 });
 
 app.get(NEXT_BASE + "/search", requireNextAuth, (req: Request, res: Response) => {
-    renderNext(res, bootSearch(NEXT_BASE, res, req));
+    redirectToDiscoverSearch(NEXT_BASE, req, res);
 });
 
 app.get(NEXT_BASE + "/jobs", requireNextAuth, (req: Request, res: Response) => {
