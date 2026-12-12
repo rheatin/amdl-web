@@ -243,14 +243,15 @@ export function SearchForm({
   const cancel = onCancel ? (
     <GlassButton
       size="md"
-      className="h-12 w-12 shrink-0 justify-center !px-0"
+      className="h-12 shrink-0 gap-2 !px-3 sm:!px-4"
       onClick={onCancel}
-      aria-label="收起搜索"
-      title="收起搜索"
+      aria-label="返回发现"
+      title="返回发现"
     >
       <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
-        <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
+        <path d="M19 12H5m6-6-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
+      <span className="hidden text-[12px] sm:inline">返回发现</span>
     </GlassButton>
   ) : null;
 

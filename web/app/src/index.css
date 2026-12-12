@@ -1382,6 +1382,7 @@ a {
 body:has(.player.is-on) .settings-savebar { bottom: 84px; }
 body:has(.settings-savebar) .page { padding-bottom: 150px; }
 .settings-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+.settings-stack { display: grid; align-content: start; }
 @media (max-width: 1080px) { .settings-columns { grid-template-columns: 1fr; gap: 0; } }
 .settings-footer {
   display: flex;

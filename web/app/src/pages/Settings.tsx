@@ -202,15 +202,32 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
             </dl>
           </section>
 
-          <section className="settings-section">
-            <div className="settings-section-head"><h2>播放</h2></div>
-            <div className="max-w-xs">
-              <RangeSlider value={player.volume} onChange={player.setVolume} min={0} max={1} step={0.01} size="sm" label="音量" />
-            </div>
-            <p className="mt-4 text-[12px] leading-6 text-[var(--muted)]">
-              音质、地区与语言以上方「下载设置」为准；这里只保留本次会话的播放音量。
-            </p>
-          </section>
+          <div className="settings-stack">
+            <section className="settings-section">
+              <div className="settings-section-head"><h2>播放</h2></div>
+              <div className="max-w-xs">
+                <RangeSlider value={player.volume} onChange={player.setVolume} min={0} max={1} step={0.01} size="sm" label="音量" />
+              </div>
+              <p className="mt-4 text-[12px] leading-6 text-[var(--muted)]">
+                音质、地区与语言以上方「下载设置」为准；这里只保留本次会话的播放音量。
+              </p>
+            </section>
+
+            <section className="settings-section">
+              <div className="settings-section-head"><h2>提交 Apple 2FA 验证码</h2></div>
+              <p className="mb-4 text-[12px] leading-6 text-[var(--muted)]">
+                wrapper-lite 需要重新验证 Apple 账号时，在这里填入手机上收到的验证码即可，无需登录 NAS 改文件。
+              </p>
+              <form onSubmit={submit2fa} className="flex flex-wrap items-end gap-3">
+                <label className="w-full sm:w-52">
+                  <span className="mb-2 block text-[12px] text-[var(--muted)]">验证码</span>
+                  <GlassInput size="lg" className="w-full" value={code} onValueChange={setCode} inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码" />
+                </label>
+                <GlassButton type="submit" material="tinted" className="h-11 bg-sky-500 px-5 text-white">提交</GlassButton>
+                {tfa && <span className="text-[12px] text-[var(--muted)]">{tfa}</span>}
+              </form>
+            </section>
+          </div>
         </div>
 
         <section className="settings-section">
@@ -247,20 +264,6 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
           </GlassDialog>}
         </section>
 
-        <section className="settings-section">
-          <div className="settings-section-head"><h2>提交 Apple 2FA 验证码</h2></div>
-          <p className="mb-4 text-[12px] leading-6 text-[var(--muted)]">
-            wrapper-lite 需要重新验证 Apple 账号时，在这里填入手机上收到的验证码即可，无需登录 NAS 改文件。
-          </p>
-          <form onSubmit={submit2fa} className="flex flex-wrap items-end gap-3">
-            <label className="w-full sm:w-52">
-              <span className="mb-2 block text-[12px] text-[var(--muted)]">验证码</span>
-              <GlassInput size="lg" className="w-full" value={code} onValueChange={setCode} inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码" />
-            </label>
-            <GlassButton type="submit" material="tinted" className="h-11 bg-sky-500 px-5 text-white">提交</GlassButton>
-            {tfa && <span className="text-[12px] text-[var(--muted)]">{tfa}</span>}
-          </form>
-        </section>
 
         {dirty.length > 0 && (
           <div className="settings-savebar">
