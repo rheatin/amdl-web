@@ -171,6 +171,11 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                 if (!list.length) return null;
                 const bools = list.filter((f) => f.bool);
                 const rest = list.filter((f) => !f.bool);
+                const note = g.title === "MV"
+                  ? "源不支持所选分辨率时自动降级。"
+                  : g.title === "地区与语言"
+                    ? "只影响元数据与商店，不改动已下载文件。"
+                    : null;
                 return (
                   <div key={g.title} className="settings-group">
                     <h3 className="mb-3 text-[12px] font-semibold tracking-[0.08em] text-[var(--muted)]">{g.title}</h3>
@@ -189,6 +194,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                     ) : (
                       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                         {list.map(renderField)}
+                        {note && <p className="hidden self-end pb-3 text-[11px] leading-5 text-[var(--dim)] lg:block">{note}</p>}
                       </div>
                     )}
                   </div>
