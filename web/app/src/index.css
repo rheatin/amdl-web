@@ -380,10 +380,21 @@ a {
   place-items: center;
   padding: 40px 20px;
 }
-.login-inner { width: min(100%, 380px); }
-.login-brand { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; margin-bottom: 34px; }
-.login-form-block { padding-top: 26px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+.login-inner { width: min(100%, 420px); }
+.login-brand { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; margin-bottom: 24px; }
+.login-form-block {
+  padding: 26px 26px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018));
+  box-shadow: 0 30px 80px -46px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px) saturate(1.15);
+}
 .login-form-block h1 { text-align: center; }
+@media (max-width: 480px) {
+  .login-page { padding: 28px 16px; }
+  .login-form-block { padding: 22px 18px 20px; border-radius: 18px; }
+}
 
 /* 自定义链接/行没有原生按钮的 focus 样式，补一个统一的键盘可见环。 */
 .side-link:focus-visible,
