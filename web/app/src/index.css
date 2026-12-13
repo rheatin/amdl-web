@@ -369,7 +369,16 @@ a {
 }
 
 /* ---------------------------------------------------------------- notfound */
-.notfound { max-width: 32rem; margin: 12vh auto 0; text-align: center; }
+.notfound {
+  max-width: 32rem;
+  margin: 0 auto;
+  min-height: calc(100vh - 136px);
+  min-height: calc(100dvh - 136px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
 .notfound-card {
   padding: 44px 32px;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -380,8 +389,13 @@ a {
 }
 .notfound-code { font-size: 64px; line-height: 1; font-weight: 650; letter-spacing: -0.04em; color: var(--fg); }
 .notfound p { margin-top: 14px; color: var(--muted); font-size: 14px; }
+@media (max-width: 899px) {
+  .notfound { min-height: calc(100dvh - 192px); }
+}
+@media (max-width: 640px) {
+  .notfound { min-height: calc(100dvh - 144px); }
+}
 @media (max-width: 480px) {
-  .notfound { margin-top: 10vh; }
   .notfound-card { padding: 34px 20px; border-radius: 20px; }
   .notfound-code { font-size: 56px; }
 }
