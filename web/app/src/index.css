@@ -537,6 +537,19 @@ a {
   width: 168px;
   flex: none;
 }
+.shelf-scroll { position: relative; }
+@media (max-width: 640px) {
+  .shelf-scroll.has-overflow::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: calc(100% - 8px);
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(5, 7, 12, 0.94));
+  }
+}
 .shelf-art {
   position: relative;
   aspect-ratio: 1;

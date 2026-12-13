@@ -453,8 +453,10 @@ function ShelfSection({ shelf, base, region, showDate = false }: { shelf: Shelf;
           </button>
         )}
       </div>
-      <div className={"media-grid shelf-grid" + (expanded ? " is-expanded" : "")}>
-        {shelf.items.map((it) => <Card key={it.id} item={it} base={base} region={region} showDate={showDate} />)}
+      <div className={"shelf-scroll" + (shelf.items.length > 2 ? " has-overflow" : "")}>
+        <div className={"media-grid shelf-grid" + (expanded ? " is-expanded" : "")}>
+          {shelf.items.map((it) => <Card key={it.id} item={it} base={base} region={region} showDate={showDate} />)}
+        </div>
       </div>
     </section>
   );
