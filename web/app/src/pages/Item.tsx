@@ -241,11 +241,11 @@ export function Item({ boot }: { boot: ItemBoot }) {
                     <li key={t.id}>
                       <span className="tr-no">{t.trackNo || String(i + 1).padStart(2, "0")}</span>
                       <span className="tr-main">
-                        <span className="tr-name">{t.name}</span>
-                        <span className="tr-sub">
-                          {t.artistName !== d.artistName ? t.artistName : ""}
-                          {t.hasTimeSyncedLyrics ? <span className="chip ml-2">逐字歌词</span> : t.hasLyrics ? <span className="chip ml-2">歌词</span> : null}
+                        <span className="tr-name-row">
+                          <span className="tr-name">{t.name}</span>
+                          {t.hasTimeSyncedLyrics ? <span className="chip tr-lyric">逐字歌词</span> : t.hasLyrics ? <span className="chip tr-lyric">歌词</span> : null}
                         </span>
+                        {t.artistName && t.artistName !== d.artistName ? <span className="tr-sub">{t.artistName}</span> : null}
                       </span>
                       <span className="tr-dur">{fmtDuration(t.durationMs)}</span>
                       <span className="track-actions">
