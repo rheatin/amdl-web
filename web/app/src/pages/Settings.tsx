@@ -132,6 +132,17 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
 
   const rt = boot.runtime;
 
+  const renderField = (f: Field) => (
+    <FieldControl
+      key={f.name}
+      field={f}
+      value={values[f.name] ?? ""}
+      onChange={(v) => setValues((prev) => ({ ...prev, [f.name]: v }))}
+      dirty={values[f.name] !== f.value}
+      className={f.name === "aacType" ? "col-span-2 lg:col-span-1" : ""}
+    />
+  );
+
   return (
     <div className="shell">
       <Nav base={boot.base} user={boot.user || ""} current="settings" queue={boot.queue} />
@@ -158,21 +169,28 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               {GROUPS.map((g) => {
                 const list = g.names.map((n) => byName.get(n)).filter(Boolean) as Field[];
                 if (!list.length) return null;
+                const bools = list.filter((f) => f.bool);
+                const rest = list.filter((f) => !f.bool);
                 return (
                   <div key={g.title} className="settings-group">
                     <h3 className="mb-3 text-[12px] font-semibold tracking-[0.08em] text-[var(--muted)]">{g.title}</h3>
-                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-                      {list.map((f) => (
-                        <FieldControl
-                          key={f.name}
-                          field={f}
-                          value={values[f.name] ?? ""}
-                          onChange={(v) => setValues((prev) => ({ ...prev, [f.name]: v }))}
-                          dirty={values[f.name] !== f.value}
-                          className={f.name === "aacType" ? "col-span-2 lg:col-span-1" : ""}
-                        />
-                      ))}
-                    </div>
+                    {g.title === "歌词" ? (
+                      <>
+                        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                          {bools.map(renderField)}
+                          <p className="hidden self-end pb-3 text-[11px] leading-5 text-[var(--dim)] lg:block">
+                            歌词写入音频标签；需要独立文件时再开「另存 .lrc」。
+                          </p>
+                        </div>
+                        <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                          {rest.map(renderField)}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                        {list.map(renderField)}
+                      </div>
+                    )}
                   </div>
                 );
               })}
