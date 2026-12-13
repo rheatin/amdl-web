@@ -539,15 +539,9 @@ a {
 }
 .shelf-scroll { position: relative; }
 @media (max-width: 640px) {
-  .shelf-scroll.has-overflow::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    width: 44px;
-    height: calc(100% - 8px);
-    pointer-events: none;
-    background: linear-gradient(90deg, transparent, rgba(5, 7, 12, 0.94));
+  .shelf-scroll.has-overflow .shelf-grid {
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 30px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 30px), transparent 100%);
   }
 }
 .shelf-art {
