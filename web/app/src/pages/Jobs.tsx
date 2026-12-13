@@ -515,7 +515,7 @@ function JobRowView({ row, selected, onSelect, onCancel, onRetry, onDelete }: {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-[13px] font-medium" title={row.url}>{title}</span>
+          <span className="job-title truncate text-[13px] font-medium" title={row.url}>{title}</span>
           <span className={"tag " + (row.status === "done" ? "ok" : row.status === "partial" ? "hires" : row.status === "failed" ? "bad" : "")}>{STATUS_TEXT[row.status]}</span>
           <span className="chip hidden sm:inline">{row.codec.toUpperCase()}</span>
           {row.direct && <span className="chip">仅本机</span>}

@@ -161,7 +161,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                 return (
                   <div key={g.title} className="settings-group">
                     <h3 className="mb-3 text-[12px] font-semibold tracking-[0.08em] text-[var(--muted)]">{g.title}</h3>
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                       {list.map((f) => (
                         <FieldControl
                           key={f.name}
@@ -169,6 +169,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                           value={values[f.name] ?? ""}
                           onChange={(v) => setValues((prev) => ({ ...prev, [f.name]: v }))}
                           dirty={values[f.name] !== f.value}
+                          className={f.name === "aacType" ? "col-span-2 lg:col-span-1" : ""}
                         />
                       ))}
                     </div>
@@ -303,11 +304,12 @@ function Row({ k, v, note }: { k: string; v: string; note?: string }) {
   );
 }
 
-function FieldControl({ field, value, onChange, dirty }: { field: Field; value: string; onChange: (v: string) => void; dirty: boolean }) {
+function FieldControl({ field, value, onChange, dirty, className = "" }: { field: Field; value: string; onChange: (v: string) => void; dirty: boolean; className?: string }) {
   const meta = META[field.name] || { label: field.name };
+  const rootClass = (dirty ? "field is-dirty" : "field") + (className ? " " + className : "");
   if (field.bool) {
     return (
-      <div className={dirty ? "field is-dirty" : "field"}>
+      <div className={rootClass}>
         <Switch
           label={meta.label}
           checked={value === "true"}
@@ -324,7 +326,7 @@ function FieldControl({ field, value, onChange, dirty }: { field: Field; value: 
     const options = raw.map((v) => ({ value: v === "" ? "__none" : v, label: OPTION[field.name]?.[v] ?? (v || "无") }));
     const shown = hasEmpty && value === "" ? "__none" : value;
     return (
-      <div className={dirty ? "field is-dirty" : "field"}>
+      <div className={rootClass}>
         <span className="mb-2 block text-[12px] text-[var(--muted)]">{meta.label}</span>
         <GlassSelect label="" value={shown} onValueChange={(v) => onChange(!v || v === "__none" ? "" : v)} options={options} className="w-full" />
         {dirty && <span className="field-dirty">未保存</span>}
@@ -332,7 +334,7 @@ function FieldControl({ field, value, onChange, dirty }: { field: Field; value: 
     );
   }
   return (
-    <label className={dirty ? "field is-dirty" : "field"}>
+    <label className={rootClass}>
       <span className="mb-2 block text-[12px] text-[var(--muted)]">{meta.label}{meta.unit ? `（${meta.unit}）` : ""}</span>
       <GlassInput
         size="lg"

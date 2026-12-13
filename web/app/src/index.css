@@ -1588,6 +1588,16 @@ body:has(.player.is-on) { padding-bottom: 88px; }
   .shelf-play { opacity: 1; }
 }
 
+@media (max-width: 640px) {
+  .job-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
 /* 小屏两列：搜索/音乐库的封面不再一张占满一屏 */
 @media (max-width: 640px) {
   .cover-wall,
