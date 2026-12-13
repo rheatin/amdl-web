@@ -77,7 +77,7 @@ import { cachePath, isCached, keyForPath, transcodeStream, transcodeToCache } fr
 import { sanitizeJobMeta, store } from "./store.js";
 import { getRuntimeStatus } from "./runtime.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
-import { cached, clearCache } from "./ttlcache.js";
+import { cached, clearCache, hydrate as hydrateTtlCache, setPersist as persistTtlCache, type CacheSnapshot } from "./ttlcache.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -1290,7 +1290,8 @@ app.get("/api/recommendations", requireAuth, async (req: Request, res: Response)
             )
         });
     } catch (err) {
-        res.json({
+        res.status(503).json({
+            error: "recommendations unavailable",
             latestAlbums: [],
             latestSongs: [],
             forYou: [],
@@ -1891,6 +1892,43 @@ app.use((req: Request, res: Response) => {
 
 /* ---------------------------------------------------------------- startup */
 
+/** 启动后在后台预热发现页依赖；缓存已新鲜时几乎无成本。 */
+async function warmHomeData(): Promise<void> {
+    const region = storefront();
+    try {
+        await cached(`charts:${region}`, CHARTS_TTL, () => fetchCharts(12, region));
+    } catch {
+        /* 预热失败不阻塞服务，下一次请求会重试 */
+    }
+    if (!hasUserToken()) return;
+    try {
+        await cached(`discover:${region}:${language()}`, DISCOVER_TTL, async () => {
+            const shelves = await personalShelves(12);
+            if (shelves.length === 0) throw new Error("Apple 未返回推荐");
+            return shelves;
+        });
+    } catch {
+        /* 同上 */
+    }
+}
+
+/* 目录缓存落盘：重启后仍能先给出上次的榜单/推荐，再按 TTL 决定是否刷新。 */
+const ttlCachePath = path.join(config.dataDir, "ttl-cache.json");
+try {
+    hydrateTtlCache(JSON.parse(fs.readFileSync(ttlCachePath, "utf8")) as CacheSnapshot);
+} catch {
+    /* 首次启动或文件损坏：从空缓存开始 */
+}
+persistTtlCache((data) => {
+    try {
+        const tmp = `${ttlCachePath}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(data));
+        fs.renameSync(tmp, ttlCachePath);
+    } catch (err) {
+        console.warn(`[amdl-web] 无法写入目录缓存: ${err instanceof Error ? err.message : String(err)}`);
+    }
+});
+
 seedAdmin();
 reconcileOnBoot();
 /* 临时下载的 TTL 清理；unref 让它不阻止测试进程退出。 */
@@ -1914,5 +1952,7 @@ if (!process.env.AMDL_NO_LISTEN) {
         if (store.users().length === 0) {
             console.log("[amdl-web] no users yet — open /login to create the first admin account");
         }
+        setTimeout(() => void warmHomeData(), 6_000).unref();
+        setTimeout(() => void warmHomeData(), 30_000).unref();
     });
 }

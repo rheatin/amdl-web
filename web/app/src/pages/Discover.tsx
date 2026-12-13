@@ -98,10 +98,12 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
       if (!mounted.current) return;
       const shelves = dr.status === "fulfilled" ? dr.value.shelves || [] : [];
       const sections = cr.status === "fulfilled" ? cr.value.sections || [] : [];
-      const recs: RecommendationsPayload =
-        rr.status === "fulfilled"
-          ? rr.value
-          : r?.value ?? { latestAlbums: [], latestSongs: [], forYou: [] };
+      const rrValue = rr.status === "fulfilled" ? rr.value : null;
+      const hasRecData = (value: RecommendationsPayload | null | undefined) =>
+        Boolean(value && (value.latestAlbums?.length || value.latestSongs?.length || value.forYou?.length));
+      const recs: RecommendationsPayload = hasRecData(rrValue)
+        ? rrValue!
+        : r?.value ?? { latestAlbums: [], latestSongs: [], forYou: [] };
       const note =
         (dr.status === "fulfilled" ? dr.value.reason || dr.value.note : "") ||
         (cr.status === "fulfilled" ? cr.value.note : "") ||
@@ -113,8 +115,8 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
       if (cr.status === "fulfilled") {
         writeCache(`charts:${region}`, { sections, note: cr.value.note || "", cachedAt: cr.value.cachedAt });
       }
-      if (rr.status === "fulfilled") {
-        writeCache(`recommendations:${region}`, { ...rr.value, cachedAt: rr.value.cachedAt });
+      if (hasRecData(rrValue)) {
+        writeCache(`recommendations:${region}`, { ...rrValue!, cachedAt: rrValue!.cachedAt });
       }
 
       if (dr.status === "rejected" && !shelves.length) toast.error("获取推荐失败", { description: String(dr.reason) });
@@ -136,7 +138,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
             Math.max(
               dr.status === "fulfilled" ? dr.value.cachedAt ?? 0 : 0,
               cr.status === "fulfilled" ? cr.value.cachedAt ?? 0 : 0,
-              rr.status === "fulfilled" ? rr.value.cachedAt ?? 0 : 0
+              rrValue?.cachedAt ?? 0
             ) || Date.now()
         };
       });
@@ -157,6 +159,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
   const shelves = snap?.shelves ?? [];
   const sections = snap?.sections ?? [];
   const recs = snap?.recs ?? { latestAlbums: [], latestSongs: [], forYou: [] };
+  const hasRecs = Boolean(recs.latestAlbums.length || recs.latestSongs.length || recs.forYou.length);
   /* 首页已经展示过的条目不再出现在「更多推荐」里；跨货架也去重，
      否则 Apple 的几个货架经常把同一张专辑重复推给用户。 */
   const shown = new Set(
@@ -333,7 +336,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
           </section>
         )}
 
-        {!loaded && !searching && (
+        {(!loaded || (busy && !hasRecs)) && !searching && (
           <section className="discover-section" aria-busy="true">
             <div className="home-section-head">
               <h2>正在读取今日推荐</h2>

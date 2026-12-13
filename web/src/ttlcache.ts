@@ -11,10 +11,33 @@
  *   · 上游失败时**返回旧值**并标记 stale —— 有旧数据总比整页报错好；
  *   · `force` 用于界面上的「刷新」按钮，绕过新鲜度检查。
  */
-type Entry = { at: number; value: unknown };
+export type CacheEntry = { at: number; value: unknown };
+export type CacheSnapshot = Record<string, CacheEntry>;
 
-const entries = new Map<string, Entry>();
+const entries = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<unknown>>();
+let persist: ((snapshot: CacheSnapshot) => void) | null = null;
+
+/** 进程重启后把上次成功取到的目录数据装回来；TTL 仍按原来的 at 判断。 */
+export function hydrate(data: CacheSnapshot): void {
+    for (const [key, entry] of Object.entries(data || {})) {
+        if (!entry || typeof entry.at !== "number" || !("value" in entry)) continue;
+        entries.set(key, { at: entry.at, value: entry.value });
+    }
+}
+
+export function snapshot(): CacheSnapshot {
+    return Object.fromEntries(entries.entries());
+}
+
+/** 注册持久化回调；写失败不能影响请求，回调内部自行处理错误。 */
+export function setPersist(fn: ((snapshot: CacheSnapshot) => void) | null): void {
+    persist = fn;
+}
+
+function save(): void {
+    if (persist) persist(snapshot());
+}
 
 export type CachedResult<T> = {
     value: T;
@@ -36,6 +59,7 @@ export function peek<T>(key: string): { value: T; at: number } | null {
 export function clearCache(): void {
     entries.clear();
     inflight.clear();
+    save();
 }
 
 export async function cached<T>(
@@ -67,6 +91,7 @@ export async function cached<T>(
     const task = load()
         .then((value) => {
             entries.set(key, { at: Date.now(), value });
+            save();
             return value;
         })
         .finally(() => {
