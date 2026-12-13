@@ -586,6 +586,31 @@ a {
   height: 100%;
   object-fit: cover;
   display: block;
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.shelf-art,
+.card-art,
+.album-art {
+  transition: border-color 0.2s ease, box-shadow 0.25s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .shelf-card:hover .shelf-art img,
+  .cover-card:hover .card-art img,
+  .album-card:hover .album-art img { transform: scale(1.035); }
+  .shelf-card:hover .shelf-art,
+  .cover-card:hover .card-art,
+  .album-card:hover .album-art {
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 0 18px 44px -28px rgba(0, 0, 0, 0.95);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf-art img,
+  .card-art img,
+  .album-art img { transition: none; }
+  .shelf-card:hover .shelf-art img,
+  .cover-card:hover .card-art img,
+  .album-card:hover .album-art img { transform: none; }
 }
 .shelf-title {
   margin-top: 9px;
