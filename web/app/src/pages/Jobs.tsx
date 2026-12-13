@@ -325,20 +325,22 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
                 {busy ? "解析中…" : /^https?:\/\/(music|classical)\.apple\.com\//i.test(url.trim()) ? "加入队列" : "搜索"}
               </GlassButton>
             </div>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-[var(--muted)]">
-              <Checkbox label="目标区没有时自动找等价记录（有下错风险）" checked={autoMatch} onChange={setAutoMatch} size="sm" />
-              <GlassPopover from="top">
-                <GlassPopoverTrigger className="h-6 px-2 text-[11px]">自动匹配说明</GlassPopoverTrigger>
-                <GlassPopoverContent>
-                  <div className="w-64 p-4">
-                    <GlassPopoverTitle className="text-sm font-semibold">自动匹配</GlassPopoverTitle>
-                    <GlassPopoverDescription className="mt-2 text-[12px] leading-5 text-[var(--muted)]">
-                      目标商店没有这条记录时，按「艺人相同 + 时长 ±1 秒」在目标区找等价记录。可能找不到（于是回退），也可能匹配到同名翻唱，下载前请核对任务里的匹配信息。
-                    </GlassPopoverDescription>
-                    <GlassPopoverClose className="mt-3 text-[12px]">知道了</GlassPopoverClose>
-                  </div>
-                </GlassPopoverContent>
-              </GlassPopover>
+            <div className="job-options">
+              <div className="job-option-line">
+                <Checkbox label="目标区没有时自动找等价记录（有下错风险）" checked={autoMatch} onChange={setAutoMatch} size="sm" />
+                <GlassPopover from="top">
+                  <GlassPopoverTrigger className="h-6 px-2 text-[11px]">自动匹配说明</GlassPopoverTrigger>
+                  <GlassPopoverContent>
+                    <div className="w-64 p-4">
+                      <GlassPopoverTitle className="text-sm font-semibold">自动匹配</GlassPopoverTitle>
+                      <GlassPopoverDescription className="mt-2 text-[12px] leading-5 text-[var(--muted)]">
+                        目标商店没有这条记录时，按「艺人相同 + 时长 ±1 秒」在目标区找等价记录。可能找不到（于是回退），也可能匹配到同名翻唱，下载前请核对任务里的匹配信息。
+                      </GlassPopoverDescription>
+                      <GlassPopoverClose className="mt-3 text-[12px]">知道了</GlassPopoverClose>
+                    </div>
+                  </GlassPopoverContent>
+                </GlassPopover>
+              </div>
               <Checkbox label="覆盖歌词选项" checked={override} onChange={setOverride} size="sm" />
               <Checkbox label="仅下载到本机（下载后删除临时文件）" checked={direct} onChange={setDirect} size="sm" />
             </div>

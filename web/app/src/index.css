@@ -944,6 +944,19 @@ a {
   padding-bottom: 22px;
   margin-bottom: 22px;
 }
+.job-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.job-option-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+@media (max-width: 640px) {
+  .job-options { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .job-option-line { flex-wrap: wrap; }
+}
 .queue-head {
   display: flex;
   flex-wrap: wrap;
