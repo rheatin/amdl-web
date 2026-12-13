@@ -369,9 +369,22 @@ a {
 }
 
 /* ---------------------------------------------------------------- notfound */
-.notfound { max-width: 36rem; margin: 14vh auto 0; text-align: center; }
+.notfound { max-width: 32rem; margin: 12vh auto 0; text-align: center; }
+.notfound-card {
+  padding: 44px 32px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018));
+  box-shadow: 0 30px 80px -46px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px) saturate(1.15);
+}
 .notfound-code { font-size: 64px; line-height: 1; font-weight: 650; letter-spacing: -0.04em; color: var(--fg); }
 .notfound p { margin-top: 14px; color: var(--muted); font-size: 14px; }
+@media (max-width: 480px) {
+  .notfound { margin-top: 10vh; }
+  .notfound-card { padding: 34px 20px; border-radius: 20px; }
+  .notfound-code { font-size: 56px; }
+}
 
 /* ---------------------------------------------------------------- login */
 .login-page {

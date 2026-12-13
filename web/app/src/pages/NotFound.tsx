@@ -10,11 +10,13 @@ export function NotFound({ boot }: { boot: NotFoundBoot }) {
       <Nav base={boot.base} user={boot.user || ""} current="" />
       <main className="page">
         <div className="notfound">
-          <h1 className="notfound-code">404</h1>
-          <p>{boot.message}</p>
-          <GlassButton asChild material="tinted" className="mt-6 bg-sky-500 text-white">
-            <a href={boot.backHref}>{boot.backLabel}</a>
-          </GlassButton>
+          <div className="notfound-card">
+            <h1 className="notfound-code">404</h1>
+            <p>{boot.message}</p>
+            <GlassButton asChild material="tinted" className="mt-6 bg-sky-500 text-white">
+              <a href={boot.backHref}>{boot.backLabel}</a>
+            </GlassButton>
+          </div>
         </div>
       </main>
     </div>
