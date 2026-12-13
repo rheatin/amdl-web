@@ -329,7 +329,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
               <div className="job-option-line">
                 <Checkbox label="目标区没有时自动找等价记录（有下错风险）" checked={autoMatch} onChange={setAutoMatch} size="sm" />
                 <GlassPopover from="top">
-                  <GlassPopoverTrigger className="h-6 px-2 text-[11px]">自动匹配说明</GlassPopoverTrigger>
+                  <GlassPopoverTrigger className="h-6 w-6 shrink-0 px-0 text-[11px]" aria-label="自动匹配说明" title="自动匹配说明">?</GlassPopoverTrigger>
                   <GlassPopoverContent>
                     <div className="w-64 p-4">
                       <GlassPopoverTitle className="text-sm font-semibold">自动匹配</GlassPopoverTitle>
