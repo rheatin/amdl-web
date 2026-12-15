@@ -76,6 +76,19 @@ import { beginDirectDownload, cleanupDirectJob, cleanupDirectJobs, cleanupExpire
 import { cachePath, isCached, keyForPath, transcodeStream, transcodeToCache } from "./playcache.js";
 import { sanitizeJobMeta, store } from "./store.js";
 import { getRuntimeStatus } from "./runtime.js";
+import {
+    jellyfinAlbum,
+    jellyfinAlbums,
+    jellyfinArtist,
+    jellyfinArtists,
+    jellyfinConfigured,
+    jellyfinImage,
+    jellyfinLyrics,
+    jellyfinSearch,
+    jellyfinStatus,
+    jellyfinStream,
+    jellyfinTracks
+} from "./jellyfin.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
 import { cached, clearCache, hydrate as hydrateTtlCache, setPersist as persistTtlCache, type CacheSnapshot } from "./ttlcache.js";
 
@@ -546,6 +559,20 @@ function bootJobs(base: string, res: Response, req: Request): Boot {
     };
 }
 
+/** 本地音乐（Jellyfin）页面：数据由前端按需拉，boot 只带身份与当前详情目标。 */
+function bootJellyfin(base: string, res: Response, req: Request): Boot {
+    const album = String(req.query["album"] ?? "").trim();
+    const artist = String(req.query["artist"] ?? "").trim();
+    return {
+        path: "jellyfin",
+        base,
+        user: username(res),
+        configured: jellyfinConfigured(),
+        ...(album ? { albumId: album } : {}),
+        ...(artist ? { artistId: artist } : {})
+    };
+}
+
 function bootLibrary(base: string, res: Response): Boot {
     return {
         path: "library",
@@ -938,6 +965,10 @@ app.get("/library", requireAuth, (_req: Request, res: Response) => {
     renderNext(res, bootLibrary("", res));
 });
 
+app.get("/jellyfin", requireAuth, (req: Request, res: Response) => {
+    renderNext(res, bootJellyfin("", res, req));
+});
+
 app.get("/settings", requireAuth, (_req: Request, res: Response) => {
     renderNext(res, bootSettings("", res));
 });
@@ -994,6 +1025,10 @@ app.get(NEXT_BASE + "/jobs/:id/config", requireNextAuth, (req: Request, res: Res
 
 app.get(NEXT_BASE + "/library", requireNextAuth, (_req: Request, res: Response) => {
     renderNext(res, bootLibrary(NEXT_BASE, res));
+});
+
+app.get(NEXT_BASE + "/jellyfin", requireNextAuth, (req: Request, res: Response) => {
+    renderNext(res, bootJellyfin(NEXT_BASE, res, req));
 });
 
 app.get(NEXT_BASE + "/item", requireNextAuth, async (req: Request, res: Response) => {
@@ -1323,6 +1358,110 @@ app.get("/api/status", requireAuth, async (req: Request, res: Response) => {
     } catch (err) {
         res.status(503).json({ error: err instanceof Error ? err.message : String(err) });
     }
+});
+
+/* ------------------------------------------------------------ Jellyfin 本地音乐 */
+
+function queryInt(value: unknown, fallback: number): number {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.trunc(n) : fallback;
+}
+
+app.get("/api/jellyfin/status", requireAuth, async (req: Request, res: Response) => {
+    res.json(await jellyfinStatus(String(req.query["refresh"] ?? "") === "1"));
+});
+
+app.get("/api/jellyfin/albums", requireAuth, async (req: Request, res: Response) => {
+    try {
+        res.json(await jellyfinAlbums({
+            offset: queryInt(req.query["offset"], 0),
+            limit: queryInt(req.query["limit"], 48),
+            sort: String(req.query["sort"] ?? "name"),
+            q: String(req.query["q"] ?? ""),
+            force: String(req.query["refresh"] ?? "") === "1"
+        }));
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.get("/api/jellyfin/artists", requireAuth, async (req: Request, res: Response) => {
+    try {
+        res.json(await jellyfinArtists({
+            offset: queryInt(req.query["offset"], 0),
+            limit: queryInt(req.query["limit"], 60),
+            q: String(req.query["q"] ?? ""),
+            force: String(req.query["refresh"] ?? "") === "1"
+        }));
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.get("/api/jellyfin/tracks", requireAuth, async (req: Request, res: Response) => {
+    try {
+        res.json(await jellyfinTracks({
+            offset: queryInt(req.query["offset"], 0),
+            limit: queryInt(req.query["limit"], 60),
+            q: String(req.query["q"] ?? ""),
+            force: String(req.query["refresh"] ?? "") === "1"
+        }));
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.get("/api/jellyfin/album/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+        res.json(await jellyfinAlbum(String(req.params["id"] ?? "")));
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.get("/api/jellyfin/artist/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+        res.json(await jellyfinArtist(String(req.params["id"] ?? "")));
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.get("/api/jellyfin/search", requireAuth, async (req: Request, res: Response) => {
+    try {
+        res.json(await jellyfinSearch(String(req.query["q"] ?? "")));
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.get("/api/jellyfin/lyrics/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+        res.json(await jellyfinLyrics(String(req.params["id"] ?? "")));
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.get("/api/jellyfin/image/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+        const upstream = await jellyfinImage(
+            String(req.params["id"] ?? ""),
+            queryInt(req.query["w"], 400),
+            typeof req.query["tag"] === "string" ? req.query["tag"] : undefined
+        );
+        const body = Buffer.from(await upstream.arrayBuffer());
+        res.setHeader("content-type", upstream.headers.get("content-type") || "image/jpeg");
+        res.setHeader("cache-control", "private, max-age=86400");
+        if (upstream.headers.get("etag")) res.setHeader("etag", upstream.headers.get("etag")!);
+        res.end(body);
+    } catch (err) {
+        res.status(404).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.get("/api/jellyfin/stream/:id", requireAuth, (req: Request, res: Response) => {
+    void jellyfinStream(req, res);
 });
 
 app.get("/api/jobs", requireAuth, (_req: Request, res: Response) => {

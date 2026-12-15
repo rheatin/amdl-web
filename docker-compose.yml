@@ -119,6 +119,10 @@ services:
       NO_PROXY: ${NO_PROXY:-}
       # wrapper-lite 的 data 目录（只用于写 2fa.txt）
       WRAPPER_DATA_DIR: /wrapper-data
+      # 本地音乐（Jellyfin）。留空则页面隐藏本地音乐；API key 只留在服务端。
+      JELLYFIN_URL: ${JELLYFIN_URL:-}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
+      JELLYFIN_USER_ID: ${JELLYFIN_USER_ID:-}
     volumes:
       # 引擎的配置 —— 下载语义（音质/歌词/命名/转码/地区/Apple 凭据）的唯一出处。
       # 每个任务都会复制这份文件再叠加几个覆盖键，所以这里的改动对新任务立即生效。

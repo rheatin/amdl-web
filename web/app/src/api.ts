@@ -1,4 +1,21 @@
-import type { Ceilings, Field, Format, Job, JobRow, QueueState, SearchItem } from "./types";
+import type {
+  Ceilings,
+  Field,
+  Format,
+  JfAlbum,
+  JfAlbumDetail,
+  JfArtist,
+  JfArtistDetail,
+  JfLyrics,
+  JfPage,
+  JfSearch,
+  JfStatus,
+  JfTrack,
+  Job,
+  JobRow,
+  QueueState,
+  SearchItem
+} from "./types";
 
 export type ShelfItem = {
   id: string;
@@ -34,6 +51,11 @@ export function coverUrl(path: string | undefined, size = 400): string {
 
 export function playUrl(path: string): string {
   return `/api/play?path=${encodeURIComponent(path)}`;
+}
+
+export function jfCover(id: string | null | undefined, tag?: string | null, size = 400): string {
+  if (!id) return "";
+  return `/api/jellyfin/image/${encodeURIComponent(id)}?w=${size}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}`;
 }
 
 export function fmtDuration(ms: number | null | undefined): string {
@@ -205,5 +227,38 @@ export const api = {
     getJson<{ tracks: SearchItem[]; hasUserToken: boolean; note?: string }>(
       `/api/station/next/${encodeURIComponent(id)}${from ? `?from=${encodeURIComponent(from)}` : ""}`
     ),
-  ceilings: async (): Promise<Ceilings> => (await getJson<{ ceilings: Ceilings }>("/api/config")).ceilings
+  ceilings: async (): Promise<Ceilings> => (await getJson<{ ceilings: Ceilings }>("/api/config")).ceilings,
+  jellyfinStatus: (refresh = false) => getJson<JfStatus>(`/api/jellyfin/status${refresh ? "?refresh=1" : ""}`),
+  jellyfinAlbums: (params: { offset?: number; limit?: number; sort?: string; q?: string; refresh?: boolean } = {}) =>
+    getJson<JfPage<JfAlbum>>(
+      `/api/jellyfin/albums${query({
+        offset: params.offset !== undefined ? String(params.offset) : "",
+        limit: params.limit !== undefined ? String(params.limit) : "",
+        sort: params.sort,
+        q: params.q,
+        refresh: params.refresh ? "1" : ""
+      })}`
+    ),
+  jellyfinArtists: (params: { offset?: number; limit?: number; q?: string; refresh?: boolean } = {}) =>
+    getJson<JfPage<JfArtist>>(
+      `/api/jellyfin/artists${query({
+        offset: params.offset !== undefined ? String(params.offset) : "",
+        limit: params.limit !== undefined ? String(params.limit) : "",
+        q: params.q,
+        refresh: params.refresh ? "1" : ""
+      })}`
+    ),
+  jellyfinTracks: (params: { offset?: number; limit?: number; q?: string; refresh?: boolean } = {}) =>
+    getJson<JfPage<JfTrack>>(
+      `/api/jellyfin/tracks${query({
+        offset: params.offset !== undefined ? String(params.offset) : "",
+        limit: params.limit !== undefined ? String(params.limit) : "",
+        q: params.q,
+        refresh: params.refresh ? "1" : ""
+      })}`
+    ),
+  jellyfinAlbum: (id: string) => getJson<JfAlbumDetail>(`/api/jellyfin/album/${encodeURIComponent(id)}`),
+  jellyfinArtist: (id: string) => getJson<JfArtistDetail>(`/api/jellyfin/artist/${encodeURIComponent(id)}`),
+  jellyfinSearch: (q: string) => getJson<JfSearch>(`/api/jellyfin/search?q=${encodeURIComponent(q)}`),
+  jellyfinLyrics: (id: string) => getJson<JfLyrics>(`/api/jellyfin/lyrics/${encodeURIComponent(id)}`)
 };

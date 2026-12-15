@@ -3,16 +3,28 @@ import { api, artUrl, fmtClock, playUrl } from "../api";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { toast } from "../shell/Toaster";
 import type { Playable, SearchItem } from "../types";
+import { NowPlaying } from "./NowPlaying";
 
-type PlayerApi = {
+export type RepeatMode = "off" | "all" | "one";
+
+export type PlayerApi = {
   queue: Playable[];
   current: Playable | null;
+  currentIndex: number;
   playing: boolean;
+  buffering: boolean;
   time: number;
   duration: number;
   volume: number;
   radioId: string | null;
+  expanded: boolean;
+  setExpanded: (v: boolean) => void;
+  repeat: RepeatMode;
+  setRepeat: (v: RepeatMode) => void;
+  shuffle: boolean;
+  setShuffle: (v: boolean) => void;
   play: (list: Playable[], at?: number) => boolean;
+  jumpTo: (index: number) => void;
   toggle: () => void;
   next: () => Promise<void>;
   prev: () => void;
@@ -46,9 +58,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [duration, setDuration] = useState(0);
   const [volume, setVolumeState] = useState(0.9);
   const [radioId, setRadioId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [repeat, setRepeat] = useState<RepeatMode>("off");
+  const [shuffle, setShuffle] = useState(false);
+  const [buffering, setBuffering] = useState(false);
   const queueRef = useRef<Playable[]>([]);
   const indexRef = useRef(-1);
   const radioRef = useRef<string | null>(null);
+  const repeatRef = useRef<RepeatMode>("off");
+  const shuffleRef = useRef(false);
   const pending = useRef<SearchItem[]>([]);
   const pendingFor = useRef<string | null>(null);
   const current = index >= 0 ? queue[index] || null : null;
@@ -62,6 +80,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     radioRef.current = radioId;
   }, [radioId]);
+  useEffect(() => {
+    repeatRef.current = repeat;
+  }, [repeat]);
+  useEffect(() => {
+    shuffleRef.current = shuffle;
+  }, [shuffle]);
 
   const loadAt = useCallback((list: Playable[], at: number): boolean => {
     const item = list[at];
@@ -77,6 +101,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.src = src;
     setTime(0);
     setDuration(0);
+    setBuffering(true);
     audio.play().then(
       () => setPlaying(true),
       (e: Error) => {
@@ -90,11 +115,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const play = useCallback(
     (list: Playable[], at = 0) => {
       if (!list.length) return false;
-      if (!radioRef.current) {
-        const cur = list[at];
-        if (cur && !cur.trackId) setRadioId(null);
-      }
+      setRadioId(null);
+      radioRef.current = null;
       return loadAt(list, at);
+    },
+    [loadAt]
+  );
+
+  const jumpTo = useCallback(
+    (at: number) => {
+      if (at < 0 || at >= queueRef.current.length) return;
+      loadAt(queueRef.current, at);
     },
     [loadAt]
   );
@@ -137,15 +168,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [toPlayable]
   );
 
-  const next = useCallback(async () => {
+  const advance = useCallback(async (auto: boolean) => {
     const q = queueRef.current;
     const i = indexRef.current;
-    if (i + 1 < q.length) {
-      loadAt(q, i + 1);
+    const audio = audioRef.current;
+    if (auto && repeatRef.current === "one" && audio) {
+      audio.currentTime = 0;
+      void audio.play();
       return;
     }
     const rid = radioRef.current;
     if (rid) {
+      if (i + 1 < q.length) {
+        loadAt(q, i + 1);
+        return;
+      }
       const item = await radioPrepareOne(rid);
       if (!item) {
         toast("这个电台暂时没有更多曲目");
@@ -156,14 +193,33 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       loadAt(list, list.length - 1);
       return;
     }
+    if (shuffleRef.current && q.length > 1) {
+      let nextIndex = i;
+      while (nextIndex === i) nextIndex = Math.floor(Math.random() * q.length);
+      loadAt(q, nextIndex);
+      return;
+    }
+    if (i + 1 < q.length) {
+      loadAt(q, i + 1);
+      return;
+    }
+    if (repeatRef.current === "all" && q.length > 0) {
+      loadAt(q, 0);
+      return;
+    }
     setPlaying(false);
   }, [loadAt, radioPrepareOne]);
+
+  const next = useCallback(() => advance(false), [advance]);
 
   const prev = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (indexRef.current > 0 && audio.currentTime < 4) loadAt(queueRef.current, indexRef.current - 1);
-    else audio.currentTime = 0;
+    if (audio.currentTime >= 4 || indexRef.current <= 0) {
+      audio.currentTime = 0;
+      return;
+    }
+    loadAt(queueRef.current, indexRef.current - 1);
   }, [loadAt]);
 
   const startRadio = useCallback(
@@ -256,24 +312,29 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audio) return;
     const onTime = () => setTime(audio.currentTime || 0);
     const onMeta = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
-    const onPlay = () => setPlaying(true);
+    const onPlay = () => { setPlaying(true); setBuffering(false); };
     const onPause = () => setPlaying(false);
+    const onWaiting = () => setBuffering(true);
+    const onCanPlay = () => setBuffering(false);
     const onEnded = () => {
       const cur = queueRef.current[indexRef.current];
       if (!radioRef.current && cur?.preview) {
         setPlaying(false);
         return;
       }
-      void next();
+      void advance(true);
     };
     const onError = () => {
       setPlaying(false);
+      setBuffering(false);
       toast.error("这首歌无法播放");
     };
     audio.addEventListener("timeupdate", onTime);
     audio.addEventListener("loadedmetadata", onMeta);
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
+    audio.addEventListener("waiting", onWaiting);
+    audio.addEventListener("canplay", onCanPlay);
     audio.addEventListener("ended", onEnded);
     audio.addEventListener("error", onError);
     return () => {
@@ -281,33 +342,48 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener("loadedmetadata", onMeta);
       audio.removeEventListener("play", onPlay);
       audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("waiting", onWaiting);
+      audio.removeEventListener("canplay", onCanPlay);
       audio.removeEventListener("ended", onEnded);
       audio.removeEventListener("error", onError);
     };
-  }, [next]);
+  }, [advance]);
+
+  const toggle = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !audio.src) return;
+    if (audio.paused) void audio.play();
+    else audio.pause();
+  }, []);
+
+  const seek = useCallback((t: number) => {
+    const audio = audioRef.current;
+    if (audio && Number.isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(audio.duration, t));
+  }, []);
 
   const apiValue: PlayerApi = {
     queue,
     current,
+    currentIndex: index,
     playing,
+    buffering,
     time,
     duration,
     volume,
     radioId,
+    expanded,
+    setExpanded,
+    repeat,
+    setRepeat,
+    shuffle,
+    setShuffle,
     play,
-    toggle: () => {
-      const audio = audioRef.current;
-      if (!audio || !audio.src) return;
-      if (audio.paused) void audio.play();
-      else audio.pause();
-    },
+    jumpTo,
+    toggle,
     next,
     prev,
-    seek: (t: number) => {
-      const audio = audioRef.current;
-      if (audio && Number.isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(audio.duration, t));
-    },
-    setVolume: (v: number) => setVolumeState(v),
+    seek,
+    setVolume: setVolumeState,
     startRadio
   };
 
@@ -316,6 +392,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       {children}
       <audio ref={audioRef} preload="metadata" />
       <PlayerBar />
+      <NowPlaying player={apiValue} />
     </Ctx.Provider>
   );
 }
@@ -328,13 +405,13 @@ export function PlayerBar() {
     <div className={"player " + (p.current ? "is-on" : "")} aria-hidden={!p.current}>
       <div className="player-shell">
         <div className="player-card">
-          <div className="player-art">
+          <button type="button" className="player-art player-art-btn" aria-label="展开播放器" onClick={() => p.setExpanded(true)}>
             {art ? <img src={art} alt="" /> : <span>♪</span>}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-medium text-[var(--fg)]">{p.current?.song || "未知曲目"}</div>
-            <div className="truncate text-[11px] text-[var(--muted)]">{sub || "—"}</div>
-          </div>
+          </button>
+          <button type="button" className="min-w-0 flex-1 text-left" aria-label="展开播放器" onClick={() => p.setExpanded(true)}>
+            <span className="block truncate text-[13px] font-medium text-[var(--fg)]">{p.current?.song || "未知曲目"}</span>
+            <span className="block truncate text-[11px] text-[var(--muted)]">{sub || "—"}</span>
+          </button>
           <div className="flex items-center gap-2">
             <GlassButton size="sm" className="hidden h-8 w-8 justify-center rounded-full !px-0 sm:inline-flex" aria-label="上一首" onClick={p.prev}>
               <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current"><path d="M7 5h2v14H7zM19 5.5v13a1 1 0 0 1-1.6.8l-8-6.5a1 1 0 0 1 0-1.6l8-6.5a1 1 0 0 1 1.6.8Z" /></svg>
@@ -364,6 +441,16 @@ export function PlayerBar() {
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2 text-[var(--muted)]" aria-hidden><path d="M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14" strokeLinecap="round" strokeLinejoin="round" /></svg>
             <input type="range" className="vol" min={0} max={1} step={0.01} value={p.volume} onChange={(e) => p.setVolume(Number(e.target.value))} aria-label="音量" />
           </div>
+          <button
+            type="button"
+            className="player-expand"
+            aria-label="展开播放器"
+            onClick={() => p.setExpanded(true)}
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+              <path d="M7 14l5-5 5 5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
           <input
             type="range"
             className="player-mobile-seek md:hidden"

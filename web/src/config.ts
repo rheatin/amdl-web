@@ -50,6 +50,11 @@ export const config = {
     /** wrapper-lite HTTP endpoint (the only backend service in this stack). */
     liteServer: env("LITE_SERVER", "http://wrapper-lite:12340"),
 
+    /** Jellyfin 本地音乐库；留空时前端隐藏/禁用「本地音乐」。 */
+    jellyfinUrl: env("JELLYFIN_URL", "").replace(/\/+$/, ""),
+    jellyfinApiKey: env("JELLYFIN_API_KEY", ""),
+    jellyfinUserId: env("JELLYFIN_USER_ID", ""),
+
     /**
      * 出网代理（引擎的下载请求会走 Go 的 http.ProxyFromEnvironment；本服务自身的
      * 目录查询也尊重这两个变量）。留空则直连。与 config.yaml 的 `proxy` 是两回事：

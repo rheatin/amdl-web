@@ -41,6 +41,10 @@
   引擎落盘的是 ALAC，而 Chrome / Firefox **放不了 ALAC** —— 所以首次播放时服务端把
   它转成**等价的 FLAC**（两者都是无损，只是熵编码不同，不损失任何信息；实测约 1 秒），
   缓存后再次播放是瞬时的。缓存上限由 `PLAYCACHE_GB` 控制，超了按最近最少使用淘汰。
+- **本地音乐（Jellyfin）**：设置 `JELLYFIN_URL` 与 `JELLYFIN_API_KEY` 后，导航出现「本地音乐」，
+  可直接浏览/搜索 Jellyfin 的专辑、艺人、歌曲，播放全部与随机播放；播放器升级为全屏
+  Now Playing，带封面环境光、可拖动进度、队列面板与同步歌词。ALAC/APE/DSD 等浏览器
+  不支持的格式由服务端按需转成 FLAC 缓存后再支持拖动。
 - **网页内提交 Apple 2FA 验证码**，无需登录 NAS 改文件。
 - **前端是 React SPA**：Vite + React 19 + Tailwind v4，控件使用 Liquid Glass 组件包（真实 WebGL2 玻璃）；
   Express 只渲染一个带 `window.__BOOT__` 的外壳，页面数据仍由服务端注入，交互走现有 JSON / SSE / NDJSON 接口。
@@ -261,6 +265,8 @@ docker compose logs -f wrapper-lite
 | `JOB_TIMEOUT_SEC` / `JOB_LOG_LINES` | `7200` / `2000` | 单任务超时与日志保留行数 |
 | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | 空 | 出网代理（引擎下载媒体流走系统代理） |
 | `STOREFRONT` / `LANGUAGE` | `us` / `en-US` | **仅兜底**：`config.yaml` 里写了就以那里为准 |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | 空 | 本地音乐接入；填了才会出现「本地音乐」。API key 只在服务端使用 |
+| `JELLYFIN_USER_ID` | 空 | 可选；留空自动使用 Jellyfin 第一个管理员用户 |
 
 ### `config.yaml` 键
 
@@ -286,6 +292,10 @@ docker compose logs -f wrapper-lite
 | POST | `/api/jobs/:id/cancel` | 取消排队中或运行中的任务 |
 | DELETE | `/api/jobs/:id` | 删除已结束任务的记录（不动已下载的文件） |
 | POST | `/api/jobs/clear-finished` | 清空所有已结束任务 |
+| GET | `/api/jellyfin/status` | 本地音乐状态（Jellyfin 可达性、用户、版本） |
+| GET | `/api/jellyfin/albums` · `/artists` · `/tracks` | Jellyfin 目录分页（`offset` / `limit` / `q` / `sort`） |
+| GET | `/api/jellyfin/album/:id` · `/artist/:id` · `/search` | 专辑/艺人详情与混合搜索 |
+| GET | `/api/jellyfin/stream/:id` · `/lyrics/:id` · `/image/:id` | 同源音频代理（支持 Range，不支持的编码自动转 FLAC 缓存）、歌词与封面 |
 | GET | `/api/config` | 只读配置快照（凭据打码） |
 | POST | `/api/config` | 写回 `config.yaml`（白名单 + 取值校验 + 原地写，写完立即生效） |
 | GET | `/api/discover` | 「为你推荐」：按账号个性化的货架，Apple 每日刷新（需 `media-user-token`） |

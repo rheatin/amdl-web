@@ -6,6 +6,7 @@ import { Discover } from "./pages/Discover";
 import { Login } from "./pages/Login";
 import { Jobs } from "./pages/Jobs";
 import { Library } from "./pages/Library";
+import { Jellyfin } from "./pages/Jellyfin";
 import { Item } from "./pages/Item";
 import { Settings } from "./pages/Settings";
 import { JobConfig } from "./pages/JobConfig";
@@ -55,6 +56,8 @@ function renderPage(b: Boot) {
       return <Jobs key={key} boot={b} />;
     case "library":
       return <Library key={key} boot={b} />;
+    case "jellyfin":
+      return <Jellyfin key={key} boot={b} />;
     case "item":
       return <Item key={key} boot={b} />;
     case "settings":

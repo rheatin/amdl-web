@@ -26,6 +26,11 @@ open-source components credited below.
   `partial` instead of `failed`, permissions are still normalised, and a retry button is offered.
 - **Normalized file permissions after download** (default `666`) so media servers running as another uid
   can read the files.
+- **Local music (Jellyfin)**: set `JELLYFIN_URL` and `JELLYFIN_API_KEY` to add a “Local Music”
+  section with albums, artists, tracks, search, play-all and shuffle. The player expands into a
+  full-screen Now Playing view with cover-derived ambient color, seekable progress, queue panel and
+  synced lyrics. Browser-unsupported formats (ALAC / APE / DSD) are transcoded to FLAC on demand
+  and cached so seeking still works.
 - **Apple 2FA code can be submitted in the web UI** — no need to touch files on the host.
 - **Per-job metadata region**: pick “Japan jp” and the link is rewritten to that storefront, so file names
   and tags get the native titles; missing records **fall back** to the link's region with a visible notice,
@@ -216,6 +221,8 @@ measured to return **zero** results in the JP storefront.
 | `JOB_TIMEOUT_SEC` / `JOB_LOG_LINES` | `7200` / `2000` | Per-job timeout and retained log lines |
 | `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | empty | Egress proxy (the engine downloads media through the system proxy) |
 | `STOREFRONT` / `LANGUAGE` | `us` / `en-US` | **Fallback only** — `config.yaml` wins when it sets them |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | empty | Local music integration; the nav entry appears when set. The API key stays server-side |
+| `JELLYFIN_USER_ID` | empty | Optional; defaults to Jellyfin's first administrator user |
 
 ### `config.yaml` keys
 
@@ -241,6 +248,10 @@ See `config.example.yaml` in the repo root: a fully commented template covering 
 | POST | `/api/jobs/:id/cancel` | Cancel a queued or running job |
 | DELETE | `/api/jobs/:id` | Delete the record of a finished job (downloaded files are kept) |
 | POST | `/api/jobs/clear-finished` | Delete every finished job record |
+| GET | `/api/jellyfin/status` | Local music status (reachability, user, version) |
+| GET | `/api/jellyfin/albums` · `/artists` · `/tracks` | Jellyfin catalog pages (`offset` / `limit` / `q` / `sort`) |
+| GET | `/api/jellyfin/album/:id` · `/artist/:id` · `/search` | Album/artist detail and mixed search |
+| GET | `/api/jellyfin/stream/:id` · `/lyrics/:id` · `/image/:id` | Same-origin audio proxy (Range; unsupported codecs cached as FLAC), lyrics and cover art |
 | GET | `/api/config` | Read-only config snapshot (credentials masked) |
 | POST | `/api/config` | Write `config.yaml` back (whitelist, value checks, in-place write, effective immediately) |
 | GET | `/api/discover` | Personalised shelves for the account (needs `media-user-token`) |

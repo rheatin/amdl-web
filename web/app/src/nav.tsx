@@ -22,6 +22,7 @@ const TITLES: Record<string, string> = {
   discover: "发现",
   jobs: "任务",
   library: "音乐库",
+  jellyfin: "本地音乐",
   settings: "配置",
   item: "专辑详情",
   jobConfig: "任务配置",

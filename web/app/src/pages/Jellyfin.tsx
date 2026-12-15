@@ -1,0 +1,1090 @@
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import type { Boot } from "../boot";
+import { api, fmtDuration, jfCover } from "../api";
+import type {
+  JfAlbum,
+  JfAlbumDetail,
+  JfArtist,
+  JfArtistDetail,
+  JfPage,
+  JfSearch,
+  JfStatus,
+  JfTrack,
+  Playable
+} from "../types";
+import { GlassButton } from "../components/liquid-glass/glass-button";
+import { GlassCard } from "../components/liquid-glass/glass-card";
+import { GlassInput } from "../components/liquid-glass/glass-input";
+import { GlassTabs } from "../components/liquid-glass/glass-tabs";
+import {
+  GlassMenu,
+  GlassMenuContent,
+  GlassMenuRadioGroup,
+  GlassMenuRadioItem,
+  GlassMenuTrigger
+} from "../components/liquid-glass/glass-menu";
+import { Nav } from "../shell/Nav";
+import { Toaster, toast } from "../shell/Toaster";
+import { usePlayer, type PlayerApi } from "../player/Player";
+import { go } from "../nav";
+
+type JellyfinBoot = Extract<Boot, { path: "jellyfin" }>;
+type Tab = "albums" | "artists" | "tracks";
+type AlbumSort = "recent" | "name" | "year" | "artist";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "albums", label: "专辑" },
+  { value: "artists", label: "艺人" },
+  { value: "tracks", label: "歌曲" }
+];
+
+const ALBUM_SORT_LABEL: Record<AlbumSort, string> = {
+  recent: "最近添加",
+  name: "名称",
+  year: "年份",
+  artist: "艺人"
+};
+const ALBUM_SORT_KEYS = Object.keys(ALBUM_SORT_LABEL) as AlbumSort[];
+const ALBUM_LIMIT = 48;
+const ARTIST_LIMIT = 60;
+const TRACK_LIMIT = 50;
+
+function errText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+function toPlayable(t: JfTrack): Playable {
+  return {
+    key: "jf:" + t.id,
+    url: "/api/jellyfin/stream/" + encodeURIComponent(t.id),
+    song: t.name,
+    artist: t.artist,
+    album: t.album,
+    artwork: jfCover(t.albumId || t.id, t.imageTag, 600),
+    jellyfinId: t.id,
+    source: "jellyfin",
+    durationMs: t.durationMs
+  };
+}
+
+function playTracks(tracks: JfTrack[], at: number, player: PlayerApi, shuffle = false): void {
+  if (!tracks.length) return;
+  let list = tracks.map(toPlayable);
+  let start = Math.max(0, Math.min(at, list.length - 1));
+  if (shuffle) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    start = 0;
+  }
+  player.play(list, start);
+  player.setExpanded(true);
+}
+
+export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
+  const player = usePlayer();
+  const [status, setStatus] = useState<JfStatus | null>(null);
+  const [statusLoading, setStatusLoading] = useState(boot.configured);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusNonce, setStatusNonce] = useState(0);
+  const statusForce = useRef(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [counts, setCounts] = useState<{ albums: number; artists: number; tracks: number } | null>(null);
+
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [search, setSearch] = useState<JfSearch | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+
+  const loadStatus = useCallback((force = false) => {
+    statusForce.current = force;
+    setStatusNonce((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!boot.configured) {
+      setStatusLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setStatusLoading(true);
+    setStatusError(null);
+    api
+      .jellyfinStatus(statusForce.current)
+      .then((s) => {
+        if (!cancelled) setStatus(s);
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setStatus(null);
+          setStatusError(errText(e));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setStatusLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [boot.configured, statusNonce]);
+
+  const configured = boot.configured && (status ? status.configured !== false : true);
+  const ready = configured && status?.reachable === true;
+
+  useEffect(() => {
+    if (!ready) {
+      setCounts(null);
+      return;
+    }
+    let cancelled = false;
+    Promise.allSettled([
+      api.jellyfinAlbums({ offset: 0, limit: 1 }),
+      api.jellyfinArtists({ offset: 0, limit: 1 }),
+      api.jellyfinTracks({ offset: 0, limit: 1 })
+    ]).then(([a, ar, t]) => {
+      if (cancelled) return;
+      if (a.status === "rejected" && ar.status === "rejected" && t.status === "rejected") return;
+      setCounts({
+        albums: a.status === "fulfilled" ? a.value.total : 0,
+        artists: ar.status === "fulfilled" ? ar.value.total : 0,
+        tracks: t.status === "fulfilled" ? t.value.total : 0
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, refreshNonce]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(query.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    if (!ready || !debounced) {
+      setSearch(null);
+      setSearchError(null);
+      setSearchLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchLoading(true);
+    setSearchError(null);
+    setSearch(null);
+    api
+      .jellyfinSearch(debounced)
+      .then((res) => {
+        if (!cancelled) setSearch(res);
+      })
+      .catch((e) => {
+        if (!cancelled) setSearchError(errText(e));
+      })
+      .finally(() => {
+        if (!cancelled) setSearchLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, debounced, refreshNonce, searchAttempt]);
+
+  function refresh() {
+    loadStatus(true);
+    setRefreshNonce((n) => n + 1);
+  }
+
+  const q = query.trim();
+  const searching = q.length > 0;
+  const searchBusy = searching && (searchLoading || q !== debounced);
+
+  const subtitle =
+    !boot.configured || (status && !status.configured)
+      ? "尚未配置 Jellyfin"
+      : statusError || (status && !status.reachable)
+        ? "Jellyfin 无法连接"
+        : status
+          ? [
+              status.serverName || "Jellyfin",
+              status.userName,
+              status.version ? `v${status.version}` : null,
+              counts ? `${counts.albums} 张专辑 · ${counts.artists} 位艺人 · ${counts.tracks} 首歌曲` : null
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "正在连接 Jellyfin…";
+
+  return (
+    <div className="shell">
+      <Nav base={boot.base} user={boot.user || ""} current="jellyfin" />
+      <main className="page">
+        <header className="mb-7">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="text-[34px] font-semibold tracking-[-0.03em]">本地音乐</h1>
+              <p className="mt-1 break-words text-[13px] text-[var(--muted)]">{subtitle}</p>
+            </div>
+            <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto sm:flex-nowrap">
+              <div className="min-w-0 flex-1 sm:w-72 sm:flex-none">
+                <GlassInput
+                  size="lg"
+                  className="w-full"
+                  value={query}
+                  onValueChange={setQuery}
+                  placeholder="搜索专辑 / 艺人 / 歌曲…"
+                  clearLabel="清除搜索"
+                  aria-label="搜索本地音乐"
+                  start={
+                    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+                      <circle cx="11" cy="11" r="6.5" />
+                      <path d="m16 16 4 4" strokeLinecap="round" />
+                    </svg>
+                  }
+                />
+              </div>
+              <GlassButton
+                size="md"
+                className="h-12 shrink-0 px-4"
+                onClick={refresh}
+                disabled={statusLoading || !boot.configured}
+                aria-label="刷新本地音乐"
+                title="刷新本地音乐"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className={`h-4 w-4 fill-none stroke-current stroke-2 ${statusLoading ? "animate-spin" : ""}`}
+                  aria-hidden
+                >
+                  <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="ml-1.5 hidden text-[12px] sm:inline">刷新</span>
+              </GlassButton>
+            </div>
+          </div>
+        </header>
+
+        {!configured ? (
+          <SetupCard base={boot.base} />
+        ) : statusError || (status && !status.reachable) ? (
+          <div className="empty-state empty-state-error">
+            <p>无法连接 Jellyfin：{statusError || status?.error || "服务器不可达"}</p>
+            <div className="mt-4 flex justify-center">
+              <GlassButton size="md" onClick={() => loadStatus(true)} disabled={statusLoading}>
+                {statusLoading ? "重试中…" : "重试"}
+              </GlassButton>
+            </div>
+          </div>
+        ) : !ready ? (
+          <div className="empty-state">正在连接 Jellyfin…</div>
+        ) : searching ? (
+          <SearchView
+            query={q}
+            busy={searchBusy}
+            error={searchError}
+            results={search}
+            onRetry={() => setSearchAttempt((n) => n + 1)}
+            boot={boot}
+            player={player}
+          />
+        ) : boot.albumId ? (
+          <AlbumDetail boot={boot} albumId={boot.albumId} player={player} refreshNonce={refreshNonce} />
+        ) : boot.artistId ? (
+          <ArtistDetail boot={boot} artistId={boot.artistId} player={player} refreshNonce={refreshNonce} />
+        ) : (
+          <Browse boot={boot} player={player} refreshNonce={refreshNonce} />
+        )}
+
+        <Toaster />
+      </main>
+    </div>
+  );
+}
+
+function SetupCard({ base }: { base: string }) {
+  return (
+    <GlassCard className="relative isolate max-w-2xl rounded-2xl p-6 sm:p-8">
+      <div className="flex items-start gap-4">
+        <div
+          className="hidden h-12 w-12 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-xl text-[var(--muted)] sm:grid"
+          aria-hidden
+        >
+          ♪
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-[18px] font-semibold tracking-tight">还没有配置 Jellyfin</h2>
+          <p className="mt-2 text-[13px] leading-6 text-[var(--muted)]">
+            在部署 amdl-web 的环境变量（<code className="rounded bg-white/10 px-1 py-0.5 text-[12px]">.env</code>{" "}
+            或容器配置）里填写 Jellyfin 地址与 API Key，重启后即可在这里浏览本地音乐。
+          </p>
+          <pre className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-black/25 p-4 font-mono text-[12px] leading-6 text-[var(--fg)]">
+            <code>{"JELLYFIN_URL=http://192.168.1.10:8096\nJELLYFIN_API_KEY=your-api-key"}</code>
+          </pre>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <GlassButton size="md" onClick={() => go(`${base}/settings`)}>
+              打开配置
+            </GlassButton>
+          </div>
+        </div>
+      </div>
+    </GlassCard>
+  );
+}
+
+function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: PlayerApi; refreshNonce: number }) {
+  const [tab, setTab] = useState<Tab>("albums");
+  const [sort, setSort] = useState<AlbumSort>("recent");
+  const [albums, setAlbums] = useState<JfPage<JfAlbum> | null>(null);
+  const [artists, setArtists] = useState<JfPage<JfArtist> | null>(null);
+  const [tracks, setTracks] = useState<JfPage<JfTrack> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [moreLoading, setMoreLoading] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const seenRefresh = useRef(refreshNonce);
+
+  useEffect(() => {
+    let cancelled = false;
+    const force = seenRefresh.current !== refreshNonce;
+    seenRefresh.current = refreshNonce;
+    setLoading(true);
+    setError(null);
+    setMoreLoading(false);
+
+    const req =
+      tab === "albums"
+        ? api.jellyfinAlbums({ offset: 0, limit: ALBUM_LIMIT, sort, refresh: force }).then((page) => {
+            if (!cancelled) setAlbums(page);
+          })
+        : tab === "artists"
+          ? api.jellyfinArtists({ offset: 0, limit: ARTIST_LIMIT, refresh: force }).then((page) => {
+              if (!cancelled) setArtists(page);
+            })
+          : api.jellyfinTracks({ offset: 0, limit: TRACK_LIMIT, refresh: force }).then((page) => {
+              if (!cancelled) setTracks(page);
+            });
+
+    req
+      .catch((e) => {
+        if (!cancelled) setError(errText(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, sort, refreshNonce, attempt]);
+
+  async function loadMore() {
+    if (moreLoading) return;
+    setMoreLoading(true);
+    try {
+      if (tab === "albums" && albums) {
+        const next = await api.jellyfinAlbums({ offset: albums.items.length, limit: ALBUM_LIMIT, sort });
+        setAlbums((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
+      } else if (tab === "artists" && artists) {
+        const next = await api.jellyfinArtists({ offset: artists.items.length, limit: ARTIST_LIMIT });
+        setArtists((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
+      } else if (tab === "tracks" && tracks) {
+        const next = await api.jellyfinTracks({ offset: tracks.items.length, limit: TRACK_LIMIT });
+        setTracks((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
+      }
+    } catch (e) {
+      toast.error("加载更多失败", { description: errText(e) });
+    } finally {
+      setMoreLoading(false);
+    }
+  }
+
+  return (
+    <section>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-full overflow-x-auto pb-1">
+          <GlassTabs<Tab> aria-label="本地音乐分类" value={tab} onValueChange={setTab} options={TABS} size="sm" />
+        </div>
+        {tab === "albums" && (
+          <GlassMenu>
+            <GlassMenuTrigger className="h-10 shrink-0 px-4 text-[12px]">
+              排序<span className="hidden sm:inline"> · {ALBUM_SORT_LABEL[sort]}</span>
+            </GlassMenuTrigger>
+            <GlassMenuContent align="end">
+              <GlassMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as AlbumSort)}>
+                {ALBUM_SORT_KEYS.map((key) => (
+                  <GlassMenuRadioItem key={key} value={key}>
+                    {ALBUM_SORT_LABEL[key]}
+                  </GlassMenuRadioItem>
+                ))}
+              </GlassMenuRadioGroup>
+            </GlassMenuContent>
+          </GlassMenu>
+        )}
+      </div>
+
+      {error ? (
+        <div className="empty-state empty-state-error">
+          读取失败：{error}
+          <div className="mt-4 flex justify-center">
+            <GlassButton size="md" onClick={() => setAttempt((n) => n + 1)}>
+              重试
+            </GlassButton>
+          </div>
+        </div>
+      ) : tab === "albums" ? (
+        loading && !albums ? (
+          <AlbumSkeleton />
+        ) : albums && albums.items.length === 0 ? (
+          <div className="empty-state">Jellyfin 音乐库还没有专辑。</div>
+        ) : albums ? (
+          <>
+            <div className={"album-grid" + (loading ? " opacity-60" : "")} aria-busy={loading}>
+              {albums.items.map((album) => (
+                <AlbumCard key={album.id} album={album} base={boot.base} player={player} />
+              ))}
+            </div>
+            {albums.items.length < albums.total && (
+              <LoadMore
+                shown={albums.items.length}
+                total={albums.total}
+                loading={moreLoading}
+                onClick={() => void loadMore()}
+              />
+            )}
+          </>
+        ) : null
+      ) : tab === "artists" ? (
+        loading && !artists ? (
+          <div className="empty-state">正在读取艺人…</div>
+        ) : artists && artists.items.length === 0 ? (
+          <div className="empty-state">Jellyfin 音乐库还没有艺人。</div>
+        ) : artists ? (
+          <>
+            <div className={"jf-artist-grid" + (loading ? " opacity-60" : "")} aria-busy={loading}>
+              {artists.items.map((artist) => (
+                <ArtistCard key={artist.id} artist={artist} base={boot.base} />
+              ))}
+            </div>
+            {artists.items.length < artists.total && (
+              <LoadMore
+                shown={artists.items.length}
+                total={artists.total}
+                loading={moreLoading}
+                onClick={() => void loadMore()}
+              />
+            )}
+          </>
+        ) : null
+      ) : loading && !tracks ? (
+        <div className="empty-state">正在读取歌曲…</div>
+      ) : tracks && tracks.items.length === 0 ? (
+        <div className="empty-state">Jellyfin 音乐库还没有歌曲。</div>
+      ) : tracks ? (
+        <>
+          <div className={"jf-tracklist" + (loading ? " opacity-60" : "")} aria-busy={loading}>
+            {tracks.items.map((track, i) => (
+              <TrackRow
+                key={track.id}
+                track={track}
+                index={i}
+                player={player}
+                sub={[track.artist, track.album].filter(Boolean).join(" · ")}
+                onPlay={() => playTracks(tracks.items, i, player)}
+              />
+            ))}
+          </div>
+          {tracks.items.length < tracks.total && (
+            <LoadMore
+              shown={tracks.items.length}
+              total={tracks.total}
+              loading={moreLoading}
+              onClick={() => void loadMore()}
+            />
+          )}
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function AlbumDetail({
+  boot,
+  albumId,
+  player,
+  refreshNonce
+}: {
+  boot: JellyfinBoot;
+  albumId: string;
+  player: PlayerApi;
+  refreshNonce: number;
+}) {
+  const [detail, setDetail] = useState<JfAlbumDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    api
+      .jellyfinAlbum(albumId)
+      .then((d) => {
+        if (!cancelled) setDetail(d);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(errText(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [albumId, refreshNonce, attempt]);
+
+  const album = detail?.album ?? null;
+  const tracks = detail?.tracks ?? [];
+  const totalMs = tracks.reduce((sum, t) => sum + (t.durationMs || 0), 0);
+  const cover = album?.imageTag ? jfCover(album.id, album.imageTag, 600) : "";
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => go(`${boot.base}/jellyfin`)}
+        className="mb-4 inline-flex items-center gap-1 text-[13px] text-[var(--muted)] transition hover:text-[var(--fg)]"
+      >
+        ← 返回本地音乐
+      </button>
+
+      {loading && !detail ? (
+        <div className="empty-state">正在读取专辑…</div>
+      ) : error ? (
+        <div className="empty-state empty-state-error">
+          读取专辑失败：{error}
+          <div className="mt-4 flex justify-center">
+            <GlassButton size="md" onClick={() => setAttempt((n) => n + 1)}>
+              重试
+            </GlassButton>
+          </div>
+        </div>
+      ) : album ? (
+        <>
+          <div className="jf-detail-head">
+            {cover ? (
+              <img className="jf-detail-art" src={cover} alt={`${album.name} 封面`} />
+            ) : (
+              <div className="jf-detail-art" aria-hidden>
+                ♪
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="label">专辑</div>
+              <h2 className="item-title break-words">{album.name}</h2>
+              <div className="item-artist">{album.artist || "未知艺人"}</div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {album.year ? <span className="chip">{album.year}</span> : null}
+                {album.trackCount ? <span className="chip">{album.trackCount} 首</span> : null}
+                {(album.genres || []).slice(0, 3).map((g) => (
+                  <span key={g} className="chip">
+                    {g}
+                  </span>
+                ))}
+              </div>
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                <GlassButton
+                  size="lg"
+                  material="tinted"
+                  className="h-12 gap-2 bg-sky-500 px-5 text-white"
+                  disabled={tracks.length === 0}
+                  onClick={() => playTracks(tracks, 0, player)}
+                >
+                  播放全部
+                </GlassButton>
+                <GlassButton
+                  size="lg"
+                  className="h-12 gap-2 px-4 text-[var(--fg)]"
+                  disabled={tracks.length === 0}
+                  onClick={() => playTracks(tracks, 0, player, true)}
+                >
+                  随机播放
+                </GlassButton>
+              </div>
+            </div>
+          </div>
+
+          <section className="item-tracks">
+            <div className="item-section-head">
+              <h2 className="text-[15px] font-semibold">曲目</h2>
+              <span className="text-[12px] text-[var(--muted)]">
+                {tracks.length} 首{totalMs > 0 ? ` · ${fmtDuration(totalMs)}` : ""}
+              </span>
+            </div>
+            {tracks.length === 0 ? (
+              <div className="empty-state">这张专辑没有曲目。</div>
+            ) : (
+              <div className="jf-tracklist">
+                {tracks.map((track, i) => (
+                  <TrackRow
+                    key={track.id}
+                    track={track}
+                    index={i}
+                    player={player}
+                    fallbackTag={album.imageTag}
+                    sub={track.artist && track.artist !== album.artist ? track.artist : undefined}
+                    onPlay={() => playTracks(tracks, i, player)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <div className="empty-state">这张专辑不存在或已被删除。</div>
+      )}
+    </>
+  );
+}
+
+function ArtistDetail({
+  boot,
+  artistId,
+  player,
+  refreshNonce
+}: {
+  boot: JellyfinBoot;
+  artistId: string;
+  player: PlayerApi;
+  refreshNonce: number;
+}) {
+  const [detail, setDetail] = useState<JfArtistDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    api
+      .jellyfinArtist(artistId)
+      .then((d) => {
+        if (!cancelled) setDetail(d);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(errText(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [artistId, refreshNonce, attempt]);
+
+  const artist = detail?.artist ?? null;
+  const albums = detail?.albums ?? [];
+  const topTracks = detail?.topTracks ?? [];
+  const cover = artist?.imageTag ? jfCover(artist.id, artist.imageTag, 600) : "";
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => go(`${boot.base}/jellyfin`)}
+        className="mb-4 inline-flex items-center gap-1 text-[13px] text-[var(--muted)] transition hover:text-[var(--fg)]"
+      >
+        ← 返回本地音乐
+      </button>
+
+      {loading && !detail ? (
+        <div className="empty-state">正在读取艺人…</div>
+      ) : error ? (
+        <div className="empty-state empty-state-error">
+          读取艺人失败：{error}
+          <div className="mt-4 flex justify-center">
+            <GlassButton size="md" onClick={() => setAttempt((n) => n + 1)}>
+              重试
+            </GlassButton>
+          </div>
+        </div>
+      ) : artist ? (
+        <>
+          <div className="jf-detail-head">
+            {cover ? (
+              <img className="jf-detail-art" src={cover} alt={`${artist.name} 头像`} />
+            ) : (
+              <div className="jf-detail-art jf-artist-fallback" aria-hidden>
+                {(artist.name || "♪").slice(0, 1).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="label">艺人</div>
+              <h2 className="item-title break-words">{artist.name}</h2>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {artist.albumCount !== null ? <span className="chip">{artist.albumCount} 张专辑</span> : null}
+                {artist.songCount !== null ? <span className="chip">{artist.songCount} 首歌曲</span> : null}
+              </div>
+            </div>
+          </div>
+
+          <section className="item-tracks">
+            <div className="item-section-head">
+              <h2 className="text-[15px] font-semibold">专辑</h2>
+              <span className="text-[12px] text-[var(--muted)]">{albums.length} 张</span>
+            </div>
+            {albums.length === 0 ? (
+              <div className="empty-state">这位艺人没有专辑。</div>
+            ) : (
+              <div className="album-grid">
+                {albums.map((album) => (
+                  <AlbumCard key={album.id} album={album} base={boot.base} player={player} />
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="item-tracks">
+            <div className="item-section-head">
+              <h2 className="text-[15px] font-semibold">热门曲目</h2>
+              {topTracks.length > 0 ? (
+                <GlassButton size="sm" onClick={() => playTracks(topTracks, 0, player)}>
+                  播放全部
+                </GlassButton>
+              ) : (
+                <span className="text-[12px] text-[var(--muted)]">0 首</span>
+              )}
+            </div>
+            {topTracks.length === 0 ? (
+              <div className="empty-state">没有可播放的热门曲目。</div>
+            ) : (
+              <div className="jf-tracklist">
+                {topTracks.map((track, i) => (
+                  <TrackRow
+                    key={track.id}
+                    track={track}
+                    index={i}
+                    player={player}
+                    sub={track.album || undefined}
+                    onPlay={() => playTracks(topTracks, i, player)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <div className="empty-state">这位艺人不存在或已被删除。</div>
+      )}
+    </>
+  );
+}
+
+function SearchView({
+  query,
+  busy,
+  error,
+  results,
+  onRetry,
+  boot,
+  player
+}: {
+  query: string;
+  busy: boolean;
+  error: string | null;
+  results: JfSearch | null;
+  onRetry: () => void;
+  boot: JellyfinBoot;
+  player: PlayerApi;
+}) {
+  const albums = results?.albums ?? [];
+  const artists = results?.artists ?? [];
+  const tracks = results?.tracks ?? [];
+  const total = albums.length + artists.length + tracks.length;
+
+  return (
+    <section>
+      <div className="home-section-head">
+        <h2>搜索结果</h2>
+        <span className="home-section-note">
+          {busy ? "正在搜索…" : results ? `${total} 项 · ${query}` : query}
+        </span>
+      </div>
+      {error ? (
+        <div className="empty-state empty-state-error">
+          搜索失败：{error}
+          <div className="mt-4 flex justify-center">
+            <GlassButton size="md" onClick={onRetry}>
+              重试
+            </GlassButton>
+          </div>
+        </div>
+      ) : busy && !results ? (
+        <div className="empty-state">正在搜索「{query}」…</div>
+      ) : results ? (
+        total === 0 ? (
+          <div className="empty-state">没有找到匹配「{query}」的专辑、艺人或歌曲。</div>
+        ) : (
+          <div className="flex flex-col gap-9">
+            {albums.length > 0 && (
+              <div>
+                <div className="library-section-head">
+                  <h2>专辑</h2>
+                  <span>{albums.length} 张</span>
+                </div>
+                <div className="album-grid">
+                  {albums.map((album) => (
+                    <AlbumCard key={album.id} album={album} base={boot.base} player={player} />
+                  ))}
+                </div>
+              </div>
+            )}
+            {artists.length > 0 && (
+              <div>
+                <div className="library-section-head">
+                  <h2>艺人</h2>
+                  <span>{artists.length} 位</span>
+                </div>
+                <div className="jf-artist-grid">
+                  {artists.map((artist) => (
+                    <ArtistCard key={artist.id} artist={artist} base={boot.base} />
+                  ))}
+                </div>
+              </div>
+            )}
+            {tracks.length > 0 && (
+              <div>
+                <div className="library-section-head">
+                  <h2>歌曲</h2>
+                  <span>{tracks.length} 首</span>
+                </div>
+                <div className="jf-tracklist">
+                  {tracks.map((track, i) => (
+                    <TrackRow
+                      key={track.id}
+                      track={track}
+                      index={i}
+                      player={player}
+                      sub={[track.artist, track.album].filter(Boolean).join(" · ")}
+                      onPlay={() => playTracks(tracks, i, player)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )
+      ) : null}
+    </section>
+  );
+}
+
+function AlbumCard({ album, base, player }: { album: JfAlbum; base: string; player: PlayerApi }) {
+  const [busy, setBusy] = useState(false);
+  const cover = album.imageTag ? jfCover(album.id, album.imageTag, 400) : "";
+  const href = `${base}/jellyfin?album=${encodeURIComponent(album.id)}`;
+
+  async function play(e: MouseEvent) {
+    e.stopPropagation();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const detail = await api.jellyfinAlbum(album.id);
+      if (!detail.tracks.length) {
+        toast("这张专辑没有可播放的曲目");
+        return;
+      }
+      playTracks(detail.tracks, 0, player);
+    } catch (err) {
+      toast.error("无法播放专辑", { description: errText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className="album-card group">
+      <div
+        className={"album-art cursor-pointer" + (cover ? "" : " no-art")}
+        role="link"
+        tabIndex={0}
+        aria-label={`打开专辑 ${album.name}`}
+        onClick={() => go(href)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            go(href);
+          }
+        }}
+      >
+        {cover ? (
+          <img src={cover} alt={`${album.name} 封面`} loading="lazy" />
+        ) : (
+          <span className="album-art-fallback" aria-hidden>
+            ♪
+          </span>
+        )}
+        <button
+          type="button"
+          className="shelf-play"
+          onClick={(e) => void play(e)}
+          aria-label={`播放专辑 ${album.name}`}
+          aria-busy={busy}
+          title="播放专辑"
+        >
+          {busy ? "…" : "▶"}
+        </button>
+      </div>
+      <div className="album-info cursor-pointer" onClick={() => go(href)}>
+        <h2 className="album-title" title={album.name}>
+          {album.name}
+        </h2>
+        <div className="album-artist" title={album.artist}>
+          {album.artist || "未知艺人"}
+        </div>
+        <div className="album-facts">
+          {album.year ? <span className="chip">{album.year}</span> : null}
+          {album.trackCount ? <span className="chip">{album.trackCount} 首</span> : null}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function ArtistCard({ artist, base }: { artist: JfArtist; base: string }) {
+  const cover = artist.imageTag ? jfCover(artist.id, artist.imageTag, 300) : "";
+  const href = `${base}/jellyfin?artist=${encodeURIComponent(artist.id)}`;
+  const facts = [
+    artist.albumCount !== null ? `${artist.albumCount} 张专辑` : null,
+    artist.songCount !== null ? `${artist.songCount} 首歌曲` : null
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <article className="jf-artist-card">
+      <div
+        className="jf-artist-art cursor-pointer"
+        role="link"
+        tabIndex={0}
+        aria-label={`打开艺人 ${artist.name}`}
+        onClick={() => go(href)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            go(href);
+          }
+        }}
+      >
+        {cover ? (
+          <img src={cover} alt={`${artist.name} 头像`} loading="lazy" />
+        ) : (
+          <span className="jf-artist-initial" aria-hidden>
+            {(artist.name || "♪").slice(0, 1).toUpperCase()}
+          </span>
+        )}
+      </div>
+      <div className="w-full min-w-0 cursor-pointer" onClick={() => go(href)}>
+        <div className="album-title" title={artist.name}>
+          {artist.name}
+        </div>
+        <div className="album-artist">{facts || "—"}</div>
+      </div>
+    </article>
+  );
+}
+
+function TrackRow({
+  track,
+  index,
+  player,
+  sub,
+  fallbackTag,
+  onPlay
+}: {
+  track: JfTrack;
+  index: number;
+  player: PlayerApi;
+  sub?: string;
+  fallbackTag?: string | null;
+  onPlay: () => void;
+}) {
+  const key = "jf:" + track.id;
+  const active = player.current?.key === key;
+  const playing = active && player.playing;
+  const tag = track.imageTag || fallbackTag || null;
+  const art = tag ? jfCover(track.albumId || track.id, tag, 100) : "";
+  const no = track.indexNumber ?? index + 1;
+
+  function activate() {
+    if (active) player.toggle();
+    else onPlay();
+  }
+
+  return (
+    <div className={"jf-track" + (active ? " is-active" : "")} onClick={activate}>
+      <span className="jf-track-no">{no}</span>
+      <span className="jf-track-art">
+        {art ? <img src={art} alt="" loading="lazy" decoding="async" /> : <span aria-hidden>♪</span>}
+      </span>
+      <span className="min-w-0">
+        <span className="jf-track-name block" title={track.name}>
+          {track.name}
+        </span>
+        {sub ? (
+          <span className="jf-track-sub block" title={sub}>
+            {sub}
+          </span>
+        ) : null}
+      </span>
+      <span className="jf-track-dur">{fmtDuration(track.durationMs)}</span>
+      <button
+        type="button"
+        className="jf-track-play"
+        aria-label={`${playing ? "暂停" : "播放"} ${track.name}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          activate();
+        }}
+      >
+        {playing ? "⏸" : "▶"}
+      </button>
+    </div>
+  );
+}
+
+function LoadMore({
+  shown,
+  total,
+  loading,
+  onClick
+}: {
+  shown: number;
+  total: number;
+  loading: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="mt-6 flex justify-center">
+      <GlassButton size="md" onClick={onClick} disabled={loading}>
+        {loading ? "加载中…" : `加载更多（${shown}/${total}）`}
+      </GlassButton>
+    </div>
+  );
+}
+
+function AlbumSkeleton() {
+  return (
+    <div className="album-grid" aria-hidden>
+      {Array.from({ length: 12 }, (_, i) => (
+        <div key={i}>
+          <span className="skeleton-art" />
+          <span className="skeleton-line" />
+          <span className="skeleton-line short" />
+        </div>
+      ))}
+    </div>
+  );
+}

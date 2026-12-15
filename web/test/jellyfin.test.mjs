@@ -1,0 +1,249 @@
+/**
+ * Jellyfin 本地音乐接入测试。
+ *
+ * 用一个假的 Jellyfin HTTP 服务验证：
+ *   · 目录查询映射（专辑 / 艺人 / 歌曲 / 搜索 / 详情）
+ *   · 歌词与封面代理
+ *   · 浏览器可直接播放的 FLAC 走 Range 透传
+ *   · ALAC / APE / DSD 等先转 FLAC 缓存，第二次请求支持 Range
+ *   · Jellyfin API key 只在服务端使用
+ */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+
+const DIST = new URL("../dist/", import.meta.url);
+if (!fs.existsSync(new URL("index.js", DIST))) {
+    console.error("找不到 dist/index.js —— 先跑 npm run build");
+    process.exit(2);
+}
+
+let transcodeCalls = 0;
+let authOk = true;
+const flacBytes = Buffer.from("FLAC-DIRECT-DATA-0123456789");
+const transcodeBytes = Buffer.from("TRANSCODED-FLAC-DATA-0123456789");
+
+const album = {
+    Id: "a1",
+    Type: "MusicAlbum",
+    Name: "Test Album",
+    AlbumArtist: "Tester",
+    ProductionYear: 2026,
+    ChildCount: 2,
+    ImageTags: { Primary: "tag-a1" },
+    Genres: ["Pop"]
+};
+const trackFlac = {
+    Id: "t1",
+    Type: "Audio",
+    Name: "Flac Song",
+    Album: "Test Album",
+    AlbumId: "a1",
+    Artists: ["Tester"],
+    IndexNumber: 1,
+    RunTimeTicks: 2000000000,
+    Container: "flac",
+    MediaSources: [{ Container: "flac", MediaStreams: [{ Type: "Audio", Codec: "flac" }] }]
+};
+const trackApe = {
+    Id: "t2",
+    Type: "Audio",
+    Name: "Ape Song",
+    Album: "Test Album",
+    AlbumId: "a1",
+    Artists: ["Tester"],
+    IndexNumber: 2,
+    RunTimeTicks: 3000000000,
+    Container: "ape",
+    MediaSources: [{ Container: "ape", MediaStreams: [{ Type: "Audio", Codec: "ape" }] }]
+};
+
+function json(res, body, status = 200) {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+}
+
+const jf = http.createServer((req, res) => {
+    const url = new URL(req.url || "/", "http://127.0.0.1");
+    const auth = req.headers.authorization || "";
+    if (!auth.includes('MediaBrowser Token="jf-test-key"')) authOk = false;
+    const p = url.pathname;
+    if (p === "/System/Info/Public") return json(res, { ServerName: "Test Jellyfin", Version: "12.4.0" });
+    if (p === "/Users") return json(res, { Items: [{ Id: "u1", Name: "tester", Policy: { IsAdministrator: true } }] });
+    if (p === "/Users/u1/Items") {
+        const type = url.searchParams.get("IncludeItemTypes") || "";
+        const parent = url.searchParams.get("ParentId");
+        if (parent === "a1") return json(res, { TotalRecordCount: 2, Items: [trackFlac, trackApe] });
+        if (type === "MusicAlbum") return json(res, { TotalRecordCount: 1, Items: [album] });
+        if (type === "MusicArtist") return json(res, { TotalRecordCount: 1, Items: [{ Id: "ar1", Name: "Tester", ChildCount: 1, RecursiveItemCount: 2 }] });
+        if (type === "Audio") return json(res, { TotalRecordCount: 2, Items: [trackFlac, trackApe] });
+        return json(res, { TotalRecordCount: 3, Items: [album, { Id: "ar1", Type: "MusicArtist", Name: "Tester" }, trackFlac] });
+    }
+    if (p === "/Users/u1/Items/a1") return json(res, album);
+    if (p === "/Users/u1/Items/ar1") return json(res, { Id: "ar1", Name: "Tester", ChildCount: 1, RecursiveItemCount: 2 });
+    if (p === "/Users/u1/Items/t1") return json(res, trackFlac);
+    if (p === "/Users/u1/Items/t2") return json(res, trackApe);
+    if (p === "/Audio/t1/Lyrics") {
+        return json(res, { Lyrics: [{ Text: "Hello", Start: 0 }, { Text: "World", Start: 10000000 }] });
+    }
+    if (p === "/Items/a1/Images/Primary") {
+        res.writeHead(200, { "content-type": "image/png" });
+        return res.end(Buffer.from("PNGDATA"));
+    }
+    if (p === "/Items/t1/Download") {
+        const range = req.headers.range;
+        if (range) {
+            const m = /bytes=(\d+)-(\d*)/.exec(String(range));
+            const start = Number(m?.[1] || 0);
+            const end = m?.[2] ? Number(m[2]) : flacBytes.length - 1;
+            res.writeHead(206, {
+                "content-type": "audio/flac",
+                "accept-ranges": "bytes",
+                "content-range": `bytes ${start}-${end}/${flacBytes.length}`,
+                "content-length": String(end - start + 1)
+            });
+            return res.end(flacBytes.subarray(start, end + 1));
+        }
+        res.writeHead(200, { "content-type": "audio/flac", "content-length": String(flacBytes.length) });
+        return res.end(flacBytes);
+    }
+    if (p === "/Audio/t2/universal") {
+        transcodeCalls += 1;
+        res.writeHead(200, { "content-type": "audio/flac", "content-length": String(transcodeBytes.length) });
+        return res.end(transcodeBytes);
+    }
+    json(res, { error: "not found" }, 404);
+});
+
+await new Promise((resolve) => jf.listen(0, "127.0.0.1", resolve));
+const jfPort = jf.address().port;
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amdl-jellyfin-"));
+process.env.DATA_DIR = tmp;
+process.env.PORT = "0";
+process.env.ADMIN_USER = "";
+process.env.ADMIN_PASSWORD = "";
+process.env.LITE_SERVER = "http://wrapper.invalid:12340";
+process.env.AMDL_NO_LISTEN = "1";
+process.env.JELLYFIN_URL = `http://127.0.0.1:${jfPort}`;
+process.env.JELLYFIN_API_KEY = "jf-test-key";
+
+const { app } = await import(new URL("index.js", DIST).href);
+const { store } = await import(new URL("store.js", DIST).href);
+const { issueSession, hashPassword } = await import(new URL("auth.js", DIST).href);
+
+let cookieHeader = "";
+const { hash, salt } = hashPassword("jellyfin-test");
+const user = store.addUser("jellyfin-tester", hash, salt);
+issueSession({ cookie: (_name, value) => (cookieHeader = `amdl_session=${value}`) }, user);
+
+const server = app.listen(0);
+const port = await new Promise((resolve) => server.once("listening", () => resolve(server.address().port)));
+const base = `http://127.0.0.1:${port}`;
+
+let failed = 0;
+const check = async (name, fn) => {
+    try {
+        await fn();
+        console.log(`PASS  ${name}`);
+    } catch (err) {
+        failed += 1;
+        console.log(`FAIL  ${name}\n      ${err.message}`);
+    }
+};
+const get = (p, opts = {}) => {
+    const { headers, ...rest } = opts;
+    return fetch(base + p, { ...rest, headers: { cookie: cookieHeader, ...(headers || {}) } });
+};
+
+try {
+    await check("status 报告已配置且可达", async () => {
+        const r = await get("/api/jellyfin/status");
+        assert.equal(r.status, 200);
+        const j = await r.json();
+        assert.equal(j.configured, true);
+        assert.equal(j.reachable, true);
+        assert.equal(j.serverName, "Test Jellyfin");
+        assert.equal(j.userName, "tester");
+    });
+
+    await check("专辑列表映射字段", async () => {
+        const j = await (await get("/api/jellyfin/albums?limit=10")).json();
+        assert.equal(j.total, 1);
+        assert.equal(j.items[0].name, "Test Album");
+        assert.equal(j.items[0].artist, "Tester");
+        assert.equal(j.items[0].imageTag, "tag-a1");
+    });
+
+    await check("专辑详情返回曲目与容器信息", async () => {
+        const j = await (await get("/api/jellyfin/album/a1")).json();
+        assert.equal(j.album.name, "Test Album");
+        assert.equal(j.tracks.length, 2);
+        assert.equal(j.tracks[0].codec, "flac");
+        assert.equal(j.tracks[1].codec, "ape");
+    });
+
+    await check("搜索返回混合结果", async () => {
+        const j = await (await get("/api/jellyfin/search?q=test")).json();
+        assert.equal(j.albums[0].id, "a1");
+        assert.equal(j.artists[0].name, "Tester");
+        assert.equal(j.tracks[0].id, "t1");
+    });
+
+    await check("歌词换算成秒", async () => {
+        const j = await (await get("/api/jellyfin/lyrics/t1")).json();
+        assert.equal(j.synced, true);
+        assert.deepEqual(j.lines, [{ text: "Hello", start: 0 }, { text: "World", start: 1 }]);
+    });
+
+    await check("封面代理返回图片字节", async () => {
+        const r = await get("/api/jellyfin/image/a1?w=200");
+        assert.equal(r.status, 200);
+        assert.equal(r.headers.get("content-type"), "image/png");
+        assert.equal(Buffer.from(await r.arrayBuffer()).toString(), "PNGDATA");
+    });
+
+    await check("FLAC 直接 Range 透传", async () => {
+        const r = await get("/api/jellyfin/stream/t1", { headers: { range: "bytes=0-3" } });
+        assert.equal(r.status, 206);
+        assert.equal(r.headers.get("content-range"), `bytes 0-3/${flacBytes.length}`);
+        assert.equal(Buffer.from(await r.arrayBuffer()).toString(), "FLAC");
+    });
+
+    await check("APE 先转 FLAC 并缓存，后续支持 Range", async () => {
+        const first = await get("/api/jellyfin/stream/t2");
+        assert.equal(first.status, 200);
+        assert.equal(first.headers.get("content-type"), "audio/flac");
+        assert.equal(Buffer.from(await first.arrayBuffer()).toString(), transcodeBytes.toString());
+        const cached = path.join(tmp, "jellyfin-cache", "t2.flac");
+        assert.ok(fs.existsSync(cached), "应落盘转码缓存");
+        const second = await get("/api/jellyfin/stream/t2", { headers: { range: "bytes=0-3" } });
+        assert.equal(second.status, 206);
+        assert.equal(Buffer.from(await second.arrayBuffer()).toString(), "TRAN");
+        assert.equal(transcodeCalls, 1, "第二次应命中缓存，不再请求 Jellyfin 转码");
+    });
+
+    await check("Jellyfin API key 只在服务端使用", () => {
+        assert.equal(authOk, true);
+    });
+
+    await check("页面路由带 Jellyfin boot", async () => {
+        const r = await get("/jellyfin");
+        assert.equal(r.status, 200);
+        const html = await r.text();
+        assert.match(html, /"path":"jellyfin"/);
+        assert.match(html, /"configured":true/);
+    });
+} finally {
+    server.close();
+    jf.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+if (failed > 0) {
+    console.log(`\n${failed} 项失败`);
+    process.exit(1);
+}
+console.log("\n全部通过");

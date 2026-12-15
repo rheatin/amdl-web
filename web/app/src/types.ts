@@ -185,6 +185,56 @@ export type Playable = {
   album?: string;
   artwork?: string;
   trackId?: string;
+  jellyfinId?: string;
+  source?: "apple" | "jellyfin" | "library";
+  durationMs?: number | null;
 };
+
+export type JfStatus = {
+  configured: boolean;
+  reachable: boolean;
+  serverName?: string;
+  version?: string;
+  userName?: string;
+  error?: string;
+};
+
+export type JfAlbum = {
+  id: string;
+  name: string;
+  artist: string;
+  year: number | null;
+  trackCount: number | null;
+  imageTag: string | null;
+  genres: string[];
+};
+
+export type JfArtist = {
+  id: string;
+  name: string;
+  imageTag: string | null;
+  albumCount: number | null;
+  songCount: number | null;
+};
+
+export type JfTrack = {
+  id: string;
+  name: string;
+  artist: string;
+  album: string;
+  albumId: string | null;
+  indexNumber: number | null;
+  discNumber: number | null;
+  durationMs: number | null;
+  imageTag: string | null;
+  container: string | null;
+  codec: string | null;
+};
+
+export type JfPage<T> = { items: T[]; total: number; offset: number; limit: number };
+export type JfAlbumDetail = { album: JfAlbum; tracks: JfTrack[] };
+export type JfArtistDetail = { artist: JfArtist; albums: JfAlbum[]; topTracks: JfTrack[] };
+export type JfSearch = { albums: JfAlbum[]; artists: JfArtist[]; tracks: JfTrack[] };
+export type JfLyrics = { synced: boolean; lines: { text: string; start: number | null }[] };
 
 export type QueueState = { pending: number; running: number };
