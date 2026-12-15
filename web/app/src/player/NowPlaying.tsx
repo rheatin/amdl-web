@@ -1,13 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api, artUrl, fmtClock } from "../api";
 import type { JfLyrics } from "../types";
 import type { PlayerApi } from "./Player";
-import {
-  GlassDropdownMenu,
-  GlassDropdownMenuContent,
-  GlassDropdownMenuItem,
-  GlassDropdownMenuTrigger
-} from "../components/liquid-glass/glass-dropdown-menu";
 
 function Icon({ path, className = "h-5 w-5" }: { path: string; className?: string }) {
   return (
@@ -33,14 +27,9 @@ function PlayGlyph({ playing, buffering }: { playing: boolean; buffering: boolea
 }
 
 type Panel = "none" | "queue" | "lyrics";
-type Preset = "aurora" | "midnight" | "sunset" | "film";
-const PRESET_KEY = "amdl.npPreset";
-const PRESETS: { id: Preset; label: string; desc: string }[] = [
-  { id: "aurora", label: "极光", desc: "冷色流光，封面氛围最强" },
-  { id: "midnight", label: "夜幕", desc: "深蓝黑场，歌词更突出" },
-  { id: "sunset", label: "落日", desc: "暖色余晖，适合慢歌" },
-  { id: "film", label: "胶片", desc: "低饱和颗粒感，复古质感" }
-];
+type LyricSize = "sm" | "md" | "lg";
+const LYRIC_SIZE_KEY = "amdl.npLyricSize";
+const LYRIC_SIZES: LyricSize[] = ["sm", "md", "lg"];
 
 export function NowPlaying({ player }: { player: PlayerApi }) {
   const p = player;
@@ -48,40 +37,58 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const [panel, setPanel] = useState<Panel>("none");
   const [lyrics, setLyrics] = useState<JfLyrics | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
-  const [preset, setPreset] = useState<Preset>(() => {
+  const [lyricSize, setLyricSize] = useState<LyricSize>(() => {
     try {
-      const saved = window.localStorage.getItem(PRESET_KEY);
-      return PRESETS.some((item) => item.id === saved) ? (saved as Preset) : "aurora";
+      const saved = window.localStorage.getItem(LYRIC_SIZE_KEY);
+      return LYRIC_SIZES.includes(saved as LyricSize) ? (saved as LyricSize) : "md";
     } catch {
-      return "aurora";
+      return "md";
     }
   });
   const activeRef = useRef<HTMLButtonElement | null>(null);
-  const presetLabel = PRESETS.find((item) => item.id === preset)?.label || "极光";
+  const pRef = useRef(p);
+  pRef.current = p;
+  const lastVolumeRef = useRef(0.8);
 
   const art = cur?.artwork ? artUrl(cur.artwork, 900) : "";
   const duration = p.duration || (cur?.durationMs ? cur.durationMs / 1000 : 0);
   const sourceLabel = cur?.source === "jellyfin" ? "本地音乐 · Jellyfin" : cur?.preview ? "Apple Music 试听" : cur?.source === "library" ? "音乐库" : "正在播放";
+  const progressPct = duration > 0 ? Math.max(0, Math.min(100, (p.time / duration) * 100)) : 0;
+  const volumePct = Math.max(0, Math.min(100, p.volume * 100));
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(PRESET_KEY, preset);
+      window.localStorage.setItem(LYRIC_SIZE_KEY, lyricSize);
     } catch {
       /* 忽略无存储环境 */
     }
-  }, [preset]);
+  }, [lyricSize]);
+
+  useEffect(() => {
+    if (p.volume > 0.01) lastVolumeRef.current = p.volume;
+  }, [p.volume]);
 
   useEffect(() => {
     if (!p.expanded) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (e.key === "Escape") p.setExpanded(false);
-      if (tag === "INPUT" || tag === "BUTTON") return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (e.key === "Escape") pRef.current.setExpanded(false);
+      const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(target?.isContentEditable);
+      if (editing) return;
+      const curPlayer = pRef.current;
       if (e.key === " ") {
+        if (tag === "BUTTON" || tag === "A") return;
         e.preventDefault();
-        p.toggle();
+        curPlayer.toggle();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        curPlayer.seek(Math.max(0, curPlayer.time - 5));
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        curPlayer.seek(curPlayer.time + 5);
       } else if (e.key.toLowerCase() === "l") {
         setPanel((v) => (v === "lyrics" ? "none" : "lyrics"));
       } else if (e.key.toLowerCase() === "q") {
@@ -122,6 +129,15 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     return found;
   }, [lyrics, p.time]);
 
+  const activeProgress = useMemo(() => {
+    if (activeLine < 0 || !lyrics?.synced) return 0;
+    const start = lyrics.lines[activeLine]?.start;
+    if (start === null || start === undefined) return 0;
+    const next = lyrics.lines[activeLine + 1]?.start;
+    const end = next !== null && next !== undefined && next > start ? next : start + 6;
+    return Math.max(0, Math.min(1, (p.time - start) / (end - start)));
+  }, [activeLine, lyrics, p.time]);
+
   useEffect(() => {
     if (panel !== "lyrics" || activeLine < 0 || !activeRef.current) return;
     activeRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -130,29 +146,17 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   if (!p.expanded || !cur) return null;
 
   return (
-    <div className="np" role="dialog" aria-modal="true" aria-label="正在播放" data-np-preset={preset}>
+    <div className={"np" + (p.playing ? " is-playing" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
       <div className="np-bg" style={art ? { backgroundImage: `url("${art}")` } : undefined} />
+      <div className="np-aura" aria-hidden />
       <div className="np-scrim" />
 
       <header className="np-top">
         <div className="np-source">
-          <span className="np-source-dot" />
-          {sourceLabel}
+          <span className={"np-source-dot" + (p.playing ? " is-playing" : "")} />
+          <span className="np-source-label">{sourceLabel}</span>
         </div>
         <div className="np-top-actions">
-          <GlassDropdownMenu>
-            <GlassDropdownMenuTrigger className="np-pill np-preset-trigger" aria-label="播放器预设">
-              <Icon path="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 4a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm-3 3a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm6 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm-3 3a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z" className="h-4 w-4" />
-              <span className="np-preset-text">预设 · {presetLabel}</span>
-            </GlassDropdownMenuTrigger>
-            <GlassDropdownMenuContent align="end">
-              {PRESETS.map((item) => (
-                <GlassDropdownMenuItem key={item.id} onSelect={() => setPreset(item.id)}>
-                  {item.id === preset ? "✓ " : ""}{item.label} · {item.desc}
-                </GlassDropdownMenuItem>
-              ))}
-            </GlassDropdownMenuContent>
-          </GlassDropdownMenu>
           <button type="button" className={"np-pill" + (panel === "queue" ? " is-active" : "")} onClick={() => setPanel(panel === "queue" ? "none" : "queue")}>
             <Icon path="M4 6h16M4 12h16M4 18h10" className="h-4 w-4" />
             队列 {p.queue.length > 1 ? `· ${p.queue.length}` : ""}
@@ -169,9 +173,9 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
 
       <div className="np-main">
         <div className="np-art-wrap">
-          <div className="np-art">
+          <button type="button" className="np-art" aria-label={p.playing ? "暂停" : "播放"} onClick={p.toggle}>
             {art ? <img src={art} alt="" /> : <span>♪</span>}
-          </div>
+          </button>
           <div className="np-art-glow" style={art ? { backgroundImage: `url("${art}")` } : undefined} />
         </div>
 
@@ -191,6 +195,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               value={Math.min(p.time, duration || 0)}
               onChange={(e) => p.seek(Number(e.target.value))}
               aria-label="播放进度"
+              style={{ "--np-fill": `${progressPct}%` } as CSSProperties}
             />
             <span className="np-time">{fmtClock(duration)}</span>
           </div>
@@ -227,7 +232,17 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
           </div>
 
           <div className="np-volume">
-            <Icon path="M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14" className="h-4 w-4" />
+            <button
+              type="button"
+              className="np-vol-btn"
+              aria-label={p.volume <= 0.001 ? "取消静音" : "静音"}
+              onClick={() => {
+                if (p.volume <= 0.001) p.setVolume(lastVolumeRef.current || 0.8);
+                else p.setVolume(0);
+              }}
+            >
+              <Icon path={p.volume <= 0.001 ? "M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6" : "M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14"} className="h-4 w-4" />
+            </button>
             <input
               type="range"
               className="np-range"
@@ -237,10 +252,11 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               value={p.volume}
               onChange={(e) => p.setVolume(Number(e.target.value))}
               aria-label="音量"
+              style={{ "--np-fill": `${volumePct}%` } as CSSProperties}
             />
           </div>
 
-          <div className="np-hint">Esc 收起 · 空格播放/暂停 · L 歌词 · Q 队列</div>
+          <div className="np-hint">Esc 收起 · 空格播放 · ←/→ 快进 5 秒 · L 歌词 · Q 队列</div>
         </div>
       </div>
 
@@ -248,9 +264,31 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
         <aside className={"np-panel" + (panel === "lyrics" ? " np-panel-lyrics" : "")} aria-label={panel === "queue" ? "播放队列" : "歌词"}>
           <div className="np-panel-head">
             <span>{panel === "queue" ? "播放队列" : "歌词"}</span>
-            <button type="button" className="np-panel-close" aria-label="关闭面板" onClick={() => setPanel("none")}>
-              <Icon path="M6 6l12 12M18 6 6 18" className="h-4 w-4" />
-            </button>
+            <div className="np-panel-actions">
+              {panel === "lyrics" ? (
+                <>
+                  <button
+                    type="button"
+                    className="np-size-btn"
+                    aria-label="缩小歌词"
+                    onClick={() => setLyricSize((v) => (v === "lg" ? "md" : "sm"))}
+                  >
+                    A-
+                  </button>
+                  <button
+                    type="button"
+                    className="np-size-btn"
+                    aria-label="放大歌词"
+                    onClick={() => setLyricSize((v) => (v === "sm" ? "md" : "lg"))}
+                  >
+                    A+
+                  </button>
+                </>
+              ) : null}
+              <button type="button" className="np-panel-close" aria-label="关闭面板" onClick={() => setPanel("none")}>
+                <Icon path="M6 6l12 12M18 6 6 18" className="h-4 w-4" />
+              </button>
+            </div>
           </div>
           {panel === "queue" ? (
             <div className="np-queue">
@@ -294,9 +332,12 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
                       disabled={!canSeek}
                       aria-current={i === activeLine ? "true" : undefined}
                       onClick={() => { if (canSeek) p.seek(line.start as number); }}
-                      className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (!lyrics.synced ? " is-static" : "")}
+                      className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (!lyrics.synced ? " is-static" : "")}
                     >
-                      {line.text}
+                      <span className="np-lyric-text">{line.text}</span>
+                      {i === activeLine && lyrics.synced ? (
+                        <span className="np-lyric-progress" style={{ width: `${Math.round(activeProgress * 100)}%` }} aria-hidden />
+                      ) : null}
                     </button>
                   );
                 })

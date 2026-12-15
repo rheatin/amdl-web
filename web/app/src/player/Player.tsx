@@ -358,7 +358,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const seek = useCallback((t: number) => {
     const audio = audioRef.current;
-    if (audio && Number.isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(audio.duration, t));
+    if (!audio) return;
+    const max = Number.isFinite(audio.duration) ? audio.duration : null;
+    audio.currentTime = Math.max(0, max === null ? t : Math.min(max, t));
   }, []);
 
   const apiValue: PlayerApi = {
