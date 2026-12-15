@@ -9,6 +9,7 @@ import {
 } from "../components/liquid-glass/glass-dropdown-menu";
 import { CommandPalette } from "./CommandPalette";
 import { Brand } from "./Brand";
+import { useNav } from "../nav";
 
 type NavProps = {
   base: string;
@@ -61,6 +62,8 @@ function healthLine(s: RuntimeStatus | null): string {
  * 桌面内容从固定列开始；手机只保留一个 56px 的顶栏，完整导航收进抽屉。
  */
 export function Nav({ base, user, current, queue }: NavProps) {
+  const { boot } = useNav();
+  const items = boot.features?.jellyfin === false ? ITEMS.filter((it) => it.key !== "jellyfin") : ITEMS;
   const [open, setOpen] = useState(false);
   const [health, setHealth] = useState<RuntimeStatus | null>(null);
   const q = queue || { pending: 0, running: 0 };
@@ -143,7 +146,7 @@ export function Nav({ base, user, current, queue }: NavProps) {
 
         <nav className="side-nav">
           <div className="side-kicker">浏览</div>
-          {ITEMS.map((it) => {
+          {items.map((it) => {
             const active = it.key === current;
             return (
               <a

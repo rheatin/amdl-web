@@ -2117,3 +2117,87 @@ img.jf-detail-art { object-fit: cover; }
 }
 .jf-artist-initial { font-size: 34px; font-weight: 650; letter-spacing: -0.04em; color: rgba(255, 255, 255, 0.78); }
 .jf-artist-fallback { font-size: 72px; font-weight: 650; letter-spacing: -0.04em; color: rgba(255, 255, 255, 0.78); background: linear-gradient(145deg, rgba(46, 230, 255, 0.16), rgba(129, 140, 248, 0.14) 55%, rgba(167, 139, 250, 0.12)); }
+
+/* ------------------------------------------------------------ player presets */
+.np {
+  overflow: clip;
+  --np-accent: #2ee6ff;
+  --np-accent-soft: rgba(46, 230, 255, 0.14);
+  --np-accent-line: rgba(46, 230, 255, 0.42);
+}
+.np[data-np-preset="midnight"] {
+  --np-accent: #a8c2ff;
+  --np-accent-soft: rgba(120, 155, 255, 0.16);
+  --np-accent-line: rgba(120, 155, 255, 0.46);
+}
+.np[data-np-preset="sunset"] {
+  --np-accent: #ffb86b;
+  --np-accent-soft: rgba(255, 170, 90, 0.16);
+  --np-accent-line: rgba(255, 170, 90, 0.46);
+}
+.np[data-np-preset="film"] {
+  --np-accent: #ead9b4;
+  --np-accent-soft: rgba(234, 217, 180, 0.14);
+  --np-accent-line: rgba(234, 217, 180, 0.42);
+}
+.np .np-source-dot { background: var(--np-accent); box-shadow: 0 0 12px var(--np-accent); }
+.np .np-range { accent-color: var(--np-accent); }
+.np .np-ctl.is-active { color: var(--np-accent); }
+.np .np-pill.is-active { border-color: var(--np-accent-line); background: var(--np-accent-soft); color: #fff; }
+.np .np-play { box-shadow: 0 18px 44px -14px var(--np-accent-line); }
+.np .np-play:hover { box-shadow: 0 22px 52px -14px var(--np-accent); }
+.np .np-queue-item.is-active { background: var(--np-accent-soft); }
+.np .np-queue-live { color: var(--np-accent); }
+.np .np-lyric-line.is-active { color: #fff; text-shadow: 0 0 26px var(--np-accent-line); }
+.np[data-np-preset="aurora"] .np-bg { filter: blur(72px) saturate(1.65) brightness(0.58); }
+.np[data-np-preset="aurora"] .np-scrim {
+  background:
+    radial-gradient(circle at 22% 18%, rgba(46, 230, 255, 0.22), transparent 42%),
+    radial-gradient(circle at 80% 10%, rgba(140, 90, 255, 0.18), transparent 40%),
+    linear-gradient(180deg, rgba(4, 6, 11, 0.18), rgba(4, 6, 11, 0.74) 62%, #05070c 100%);
+}
+.np[data-np-preset="midnight"] .np-bg { filter: blur(80px) grayscale(0.55) brightness(0.35); opacity: 0.8; }
+.np[data-np-preset="midnight"] .np-scrim {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(96, 130, 255, 0.20), transparent 48%),
+    linear-gradient(180deg, rgba(2, 4, 10, 0.55), rgba(2, 4, 10, 0.92) 70%, #02040a 100%);
+}
+.np[data-np-preset="sunset"] .np-bg { filter: blur(68px) saturate(1.8) brightness(0.62) hue-rotate(-18deg); }
+.np[data-np-preset="sunset"] .np-scrim {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 150, 80, 0.28), transparent 46%),
+    radial-gradient(circle at 88% 20%, rgba(255, 80, 140, 0.16), transparent 42%),
+    linear-gradient(180deg, rgba(20, 8, 4, 0.18), rgba(12, 5, 4, 0.78) 66%, #0a0504 100%);
+}
+.np[data-np-preset="film"] .np-bg { filter: blur(74px) grayscale(1) sepia(0.35) contrast(1.05) brightness(0.5); }
+.np[data-np-preset="film"] .np-scrim {
+  background:
+    radial-gradient(circle at 50% 35%, rgba(255, 240, 210, 0.10), transparent 50%),
+    linear-gradient(180deg, rgba(10, 9, 7, 0.35), rgba(8, 7, 5, 0.86) 68%, #080705 100%);
+  box-shadow: inset 0 0 140px rgba(0, 0, 0, 0.55);
+}
+.np[data-np-preset="film"] .np-art { border-radius: 14px; filter: sepia(0.12) contrast(1.04); }
+.np[data-np-preset="film"] .np-lyric-line { font-family: Georgia, "Noto Serif SC", serif; }
+.np[data-np-preset="midnight"] .np-lyrics { align-items: center; text-align: center; }
+.np[data-np-preset="midnight"] .np-lyric-line { font-size: 18px; }
+.np[data-np-preset="midnight"] .np-lyric-line.is-active { transform: none; }
+.np-source { flex: 1; }
+.np-preset-trigger { max-width: 160px; }
+.np-preset-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.np-lyric-line {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.np-lyric-line:disabled { cursor: default; }
+button.np-lyric-line:not(:disabled):hover { color: rgba(255, 255, 255, 0.72); }
+button.np-lyric-line.is-active:hover { color: #fff; }
+@media (max-width: 640px) {
+  .np-preset-text { display: none; }
+  .np-preset-trigger { width: 34px; padding: 0; justify-content: center; }
+}

@@ -235,6 +235,7 @@ try {
         const html = await r.text();
         assert.match(html, /"path":"jellyfin"/);
         assert.match(html, /"configured":true/);
+        assert.match(html, /"features":\{"jellyfin":true\}/);
     });
 } finally {
     server.close();

@@ -1,6 +1,6 @@
 import type { Ceilings, Field, ItemDetail, JobOptions, JobRow, Option, QueueState, Runtime, Track } from "./types";
 
-type Base = { base: string; user?: string };
+type Base = { base: string; user?: string; features?: { jellyfin: boolean } };
 
 export type Boot = Base &
   (

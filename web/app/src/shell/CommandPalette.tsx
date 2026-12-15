@@ -3,7 +3,7 @@ import { api } from "../api";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassDialog, GlassDialogContent } from "../components/liquid-glass/glass-dialog";
 import { GlassSearch, type GlassSearchLayer } from "../components/liquid-glass/glass-search";
-import { go } from "../nav";
+import { go, useNav } from "../nav";
 
 const pageIcon = (
   <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
@@ -20,6 +20,7 @@ const accountIcon = (
 
 /** 全站命令面板：Ctrl/Cmd+K 或导航栏按钮打开。 */
 export function CommandPalette({ base, full = false }: { base: string; full?: boolean }) {
+  const { boot } = useNav();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -40,6 +41,9 @@ export function CommandPalette({ base, full = false }: { base: string; full?: bo
       icon: pageIcon,
       items: [
         { value: "/", label: "发现", description: "搜索、个性化推荐与榜单" },
+        ...(boot.features?.jellyfin !== false
+          ? [{ value: "/jellyfin", label: "本地音乐", description: "Jellyfin 本地曲库与播放" }]
+          : []),
         { value: "/jobs", label: "任务", description: "下载队列与实时控制台" },
         { value: "/library", label: "音乐库", description: "已下载的专辑与曲目" },
         { value: "/settings", label: "配置", description: "引擎配置、2FA 与运行信息" }

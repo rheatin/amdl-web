@@ -470,7 +470,7 @@ type Boot = Record<string, unknown> & { path: string; base: string };
 
 function renderNext(res: Response, boot: Boot, status = 200): void {
     if (status !== 200) res.status(status);
-    res.render("next", { boot });
+    res.render("next", { boot: { ...boot, features: { jellyfin: jellyfinConfigured() } } });
 }
 
 function username(res: Response): string {

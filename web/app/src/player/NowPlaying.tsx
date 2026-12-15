@@ -2,6 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, artUrl, fmtClock } from "../api";
 import type { JfLyrics } from "../types";
 import type { PlayerApi } from "./Player";
+import {
+  GlassDropdownMenu,
+  GlassDropdownMenuContent,
+  GlassDropdownMenuItem,
+  GlassDropdownMenuTrigger
+} from "../components/liquid-glass/glass-dropdown-menu";
 
 function Icon({ path, className = "h-5 w-5" }: { path: string; className?: string }) {
   return (
@@ -27,6 +33,14 @@ function PlayGlyph({ playing, buffering }: { playing: boolean; buffering: boolea
 }
 
 type Panel = "none" | "queue" | "lyrics";
+type Preset = "aurora" | "midnight" | "sunset" | "film";
+const PRESET_KEY = "amdl.npPreset";
+const PRESETS: { id: Preset; label: string; desc: string }[] = [
+  { id: "aurora", label: "极光", desc: "冷色流光，封面氛围最强" },
+  { id: "midnight", label: "夜幕", desc: "深蓝黑场，歌词更突出" },
+  { id: "sunset", label: "落日", desc: "暖色余晖，适合慢歌" },
+  { id: "film", label: "胶片", desc: "低饱和颗粒感，复古质感" }
+];
 
 export function NowPlaying({ player }: { player: PlayerApi }) {
   const p = player;
@@ -34,21 +48,44 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const [panel, setPanel] = useState<Panel>("none");
   const [lyrics, setLyrics] = useState<JfLyrics | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
-  const activeRef = useRef<HTMLDivElement | null>(null);
+  const [preset, setPreset] = useState<Preset>(() => {
+    try {
+      const saved = window.localStorage.getItem(PRESET_KEY);
+      return PRESETS.some((item) => item.id === saved) ? (saved as Preset) : "aurora";
+    } catch {
+      return "aurora";
+    }
+  });
+  const activeRef = useRef<HTMLButtonElement | null>(null);
+  const presetLabel = PRESETS.find((item) => item.id === preset)?.label || "极光";
 
   const art = cur?.artwork ? artUrl(cur.artwork, 900) : "";
   const duration = p.duration || (cur?.durationMs ? cur.durationMs / 1000 : 0);
   const sourceLabel = cur?.source === "jellyfin" ? "本地音乐 · Jellyfin" : cur?.preview ? "Apple Music 试听" : cur?.source === "library" ? "音乐库" : "正在播放";
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem(PRESET_KEY, preset);
+    } catch {
+      /* 忽略无存储环境 */
+    }
+  }, [preset]);
+
+  useEffect(() => {
     if (!p.expanded) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
       if (e.key === "Escape") p.setExpanded(false);
-      if (e.key === " " && (e.target as HTMLElement | null)?.tagName !== "INPUT" && (e.target as HTMLElement | null)?.tagName !== "BUTTON") {
+      if (tag === "INPUT" || tag === "BUTTON") return;
+      if (e.key === " ") {
         e.preventDefault();
         p.toggle();
+      } else if (e.key.toLowerCase() === "l") {
+        setPanel((v) => (v === "lyrics" ? "none" : "lyrics"));
+      } else if (e.key.toLowerCase() === "q") {
+        setPanel((v) => (v === "queue" ? "none" : "queue"));
       }
     };
     window.addEventListener("keydown", onKey);
@@ -93,7 +130,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   if (!p.expanded || !cur) return null;
 
   return (
-    <div className="np" role="dialog" aria-modal="true" aria-label="正在播放">
+    <div className="np" role="dialog" aria-modal="true" aria-label="正在播放" data-np-preset={preset}>
       <div className="np-bg" style={art ? { backgroundImage: `url("${art}")` } : undefined} />
       <div className="np-scrim" />
 
@@ -103,6 +140,19 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
           {sourceLabel}
         </div>
         <div className="np-top-actions">
+          <GlassDropdownMenu>
+            <GlassDropdownMenuTrigger className="np-pill np-preset-trigger" aria-label="播放器预设">
+              <Icon path="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 4a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm-3 3a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm6 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2Zm-3 3a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z" className="h-4 w-4" />
+              <span className="np-preset-text">预设 · {presetLabel}</span>
+            </GlassDropdownMenuTrigger>
+            <GlassDropdownMenuContent align="end">
+              {PRESETS.map((item) => (
+                <GlassDropdownMenuItem key={item.id} onSelect={() => setPreset(item.id)}>
+                  {item.id === preset ? "✓ " : ""}{item.label} · {item.desc}
+                </GlassDropdownMenuItem>
+              ))}
+            </GlassDropdownMenuContent>
+          </GlassDropdownMenu>
           <button type="button" className={"np-pill" + (panel === "queue" ? " is-active" : "")} onClick={() => setPanel(panel === "queue" ? "none" : "queue")}>
             <Icon path="M4 6h16M4 12h16M4 18h10" className="h-4 w-4" />
             队列 {p.queue.length > 1 ? `· ${p.queue.length}` : ""}
@@ -190,7 +240,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
             />
           </div>
 
-          <div className="np-hint">按 Esc 收起 · 空格播放/暂停</div>
+          <div className="np-hint">Esc 收起 · 空格播放/暂停 · L 歌词 · Q 队列</div>
         </div>
       </div>
 
@@ -234,15 +284,22 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               ) : !lyrics || lyrics.lines.length === 0 ? (
                 <div className="np-empty">这首歌暂时没有歌词。</div>
               ) : (
-                lyrics.lines.map((line, i) => (
-                  <div
-                    key={`${i}-${line.start ?? "x"}`}
-                    ref={i === activeLine ? activeRef : undefined}
-                    className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (!lyrics.synced ? " is-static" : "")}
-                  >
-                    {line.text}
-                  </div>
-                ))
+                lyrics.lines.map((line, i) => {
+                  const canSeek = lyrics.synced && line.start !== null && line.start !== undefined;
+                  return (
+                    <button
+                      type="button"
+                      key={`${i}-${line.start ?? "x"}`}
+                      ref={i === activeLine ? activeRef : undefined}
+                      disabled={!canSeek}
+                      aria-current={i === activeLine ? "true" : undefined}
+                      onClick={() => { if (canSeek) p.seek(line.start as number); }}
+                      className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (!lyrics.synced ? " is-static" : "")}
+                    >
+                      {line.text}
+                    </button>
+                  );
+                })
               )}
             </div>
           )}
