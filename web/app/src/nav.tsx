@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { Boot } from "./boot";
 
 /**
@@ -38,6 +39,29 @@ export function pageTitle(boot: Boot): string {
  * 有软导航就软跳，没有（登录页/异常）就整页跳，功能不依赖优化是否生效。
  */
 let navImpl: ((href: string) => void) | null = null;
+
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (update: () => void) => { finished?: Promise<void> };
+};
+
+/** 有 View Transitions 时让页面切换共享元素连续；不支持或用户要求减少动效时直接更新。 */
+function withViewTransition(update: () => void): void {
+  const reduce =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const doc = document as ViewTransitionDocument;
+  if (reduce || typeof doc.startViewTransition !== "function") {
+    update();
+    return;
+  }
+  try {
+    doc.startViewTransition(() => {
+      flushSync(update);
+    });
+  } catch {
+    update();
+  }
+}
 export function go(href: string): void {
   if (navImpl) navImpl(href);
   else window.location.assign(href);
@@ -92,12 +116,14 @@ export function NavProvider({
           if (mine !== seq.current) return;
           const next = bootFromHtml(html);
           if (!next) throw new Error("boot missing");
-          if (opts?.replace) window.history.replaceState(null, "", target.href);
-          else window.history.pushState(null, "", target.href);
-          window.__BOOT__ = next;
-          document.title = pageTitle(next);
-          setBoot(next);
-          window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+          withViewTransition(() => {
+            if (opts?.replace) window.history.replaceState(null, "", target.href);
+            else window.history.pushState(null, "", target.href);
+            window.__BOOT__ = next;
+            document.title = pageTitle(next);
+            setBoot(next);
+            window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+          });
         })
         .catch(() => {
           if (mine === seq.current) window.location.assign(target.href);

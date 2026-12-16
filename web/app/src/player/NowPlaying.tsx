@@ -31,68 +31,83 @@ type LyricSize = "sm" | "md" | "lg";
 const LYRIC_SIZE_KEY = "amdl.npLyricSize";
 const LYRIC_SIZES: LyricSize[] = ["sm", "md", "lg"];
 
-type ArtAccent = { base: string; soft: string; line: string; glow: string; text: string };
+function ListeningRoomStage({ playing }: { playing: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
 
-function useArtworkAccent(src: string): ArtAccent | null {
-  const [accent, setAccent] = useState<ArtAccent | null>(null);
   useEffect(() => {
-    if (!src) {
-      setAccent(null);
-      return;
-    }
-    let alive = true;
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = () => {
-      if (!alive) return;
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = 32;
-        canvas.height = 32;
-        const ctx = canvas.getContext("2d", { willReadFrequently: true });
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, 32, 32);
-        const px = ctx.getImageData(0, 0, 32, 32).data;
-        let r = 0, g = 0, b = 0, weightSum = 0, satSum = 0, count = 0;
-        for (let i = 0; i < px.length; i += 4) {
-          const R = px[i], G = px[i + 1], B = px[i + 2];
-          const max = Math.max(R, G, B), min = Math.min(R, G, B);
-          const sat = max > 0 ? (max - min) / max : 0;
-          const lum = (R + G + B) / 3;
-          const weight = (0.15 + sat * sat) * (lum > 30 && lum < 235 ? 1 : 0.08);
-          r += R * weight; g += G * weight; b += B * weight; weightSum += weight;
-          satSum += sat; count += 1;
-        }
-        if (weightSum === 0 || satSum / count < 0.08) {
-          setAccent(null);
-          return;
-        }
-        r /= weightSum; g /= weightSum; b /= weightSum;
-        const max = Math.max(r, g, b) || 1;
-        const scale = 218 / max;
-        const R = Math.min(255, Math.round(r * scale));
-        const G = Math.min(255, Math.round(g * scale));
-        const B = Math.min(255, Math.round(b * scale));
-        const TR = Math.round(R * 0.5 + 127.5);
-        const TG = Math.round(G * 0.5 + 127.5);
-        const TB = Math.round(B * 0.5 + 127.5);
-        setAccent({
-          base: `rgb(${R} ${G} ${B})`,
-          soft: `rgba(${R}, ${G}, ${B}, 0.16)`,
-          line: `rgba(${R}, ${G}, ${B}, 0.46)`,
-          glow: `rgba(${R}, ${G}, ${B}, 0.15)`,
-          text: `rgb(${TR} ${TG} ${TB})`,
-        });
-      } catch {
-        if (alive) setAccent(null);
-      }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let w = 1, h = 1, dpr = 1, raf = 0, last = 0, t = 0, styleAt = 0;
+    let accent = "#2ee6ff", accentText = "#a9f5ff";
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = Math.max(1, rect.width);
+      h = Math.max(1, rect.height);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
-    img.onerror = () => { if (alive) setAccent(null); };
-    img.src = src;
-    return () => { alive = false; };
-  }, [src]);
-  return accent;
+    const draw = (now: number) => {
+      if (!last) last = now;
+      const dt = Math.min(50, now - last);
+      last = now;
+      t += dt * (playingRef.current ? 1 : 0.18);
+      if (!styleAt || now - styleAt > 500) {
+        const rootStyle = getComputedStyle(document.documentElement);
+        accent = rootStyle.getPropertyValue("--accent").trim() || "#2ee6ff";
+        accentText = rootStyle.getPropertyValue("--accent-text").trim() || "#a9f5ff";
+        styleAt = now;
+      }
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 5; i += 1) {
+        const a = t * 0.00008 * (i + 1) + i * 1.7;
+        const x = w * (0.5 + 0.34 * Math.sin(a));
+        const y = h * (0.5 + 0.3 * Math.cos(a * 0.8 + i));
+        const radius = Math.max(w, h) * (0.18 + 0.06 * Math.sin(t * 0.00012 + i));
+        const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        gradient.addColorStop(0, i % 2 ? accentText : accent);
+        gradient.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.globalAlpha = 0.055 + (playingRef.current ? 0.05 : 0.015);
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = accentText;
+      for (let i = 0; i < 28; i += 1) {
+        const px = w * (0.5 + 0.46 * Math.sin(t * 0.00009 * (1 + (i % 3)) + i * 2.3));
+        const py = h * (0.5 + 0.42 * Math.cos(t * 0.00007 * (1 + (i % 4)) + i * 1.7));
+        const size = 0.8 + (i % 3) * 0.6;
+        ctx.beginPath();
+        ctx.arc(px, py, size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      if (!reduce) raf = requestAnimationFrame(draw);
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    if (reduce) draw(0);
+    else raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} className="np-room-canvas" aria-hidden />;
 }
+
 
 export function NowPlaying({ player }: { player: PlayerApi }) {
   const p = player;
@@ -116,7 +131,6 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const lastVolumeRef = useRef(0.8);
 
   const art = cur?.artwork ? artUrl(cur.artwork, 900) : "";
-  const accent = useArtworkAccent(art);
   const duration = p.duration || (cur?.durationMs ? cur.durationMs / 1000 : 0);
   const sourceLabel = cur?.source === "jellyfin" ? "本地音乐 · Jellyfin" : cur?.preview ? "Apple Music 试听" : cur?.source === "library" ? "音乐库" : "正在播放";
   const progressPct = duration > 0 ? Math.max(0, Math.min(100, (p.time / duration) * 100)) : 0;
@@ -212,15 +226,8 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   if (!p.expanded || !cur) return null;
 
   const fullLyrics = panel === "lyrics" && lyricsFull;
-  const accentStyle = accent ? ({
-    "--np-accent": accent.base,
-    "--np-accent-soft": accent.soft,
-    "--np-accent-line": accent.line,
-    "--np-accent-glow": accent.glow,
-    "--np-accent-text": accent.text,
-  } as CSSProperties) : undefined;
   return (
-    <div className={"np" + (p.playing ? " is-playing" : "") + (fullLyrics ? " is-lyrics-full" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize} style={accentStyle}>
+    <div className={"np" + (p.playing ? " is-playing" : "") + (fullLyrics ? " is-lyrics-full" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
       <div className="np-bg" style={art ? { backgroundImage: `url("${art}")` } : undefined} />
       <div className="np-aura" aria-hidden />
       <div className="np-scrim" />
@@ -338,6 +345,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
 
       {panel !== "none" ? (
         <aside className={"np-panel" + (panel === "lyrics" ? " np-panel-lyrics" : "") + (fullLyrics ? " is-full" : "")} aria-label={panel === "queue" ? "播放队列" : "歌词"}>
+          {fullLyrics ? <ListeningRoomStage playing={p.playing} /> : null}
           <div className="np-panel-head">
             <div className="np-panel-title">
               <span>{panel === "queue" ? "播放队列" : "歌词"}</span>

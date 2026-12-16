@@ -164,7 +164,16 @@ export function Item({ boot }: { boot: ItemBoot }) {
         ) : (
           <>
             <div className="item-hero">
-                {d.artwork ? <img src={artUrl(d.artwork, 600)} alt={`${d.name} 封面`} className="item-art" /> : <div className="item-art no-art">♪</div>}
+                {d.artwork ? (
+                  <img
+                    src={artUrl(d.artwork, 600)}
+                    alt={`${d.name} 封面`}
+                    className="item-art"
+                    style={{ viewTransitionName: "shared-cover" }}
+                  />
+                ) : (
+                  <div className="item-art no-art" style={{ viewTransitionName: "shared-cover" }}>♪</div>
+                )}
                 <div className="min-w-0">
                   <div className="label">{KIND_LABEL[d.kind] || d.kind}</div>
                   <h1 className="item-title">{d.name}</h1>

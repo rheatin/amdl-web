@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, artUrl, type ChartSection, type RecommendationsPayload, type Shelf, type ShelfItem } from "../api";
+import { api, artUrl, coverUrl, type ChartSection, type ListeningMix, type ListeningPayload, type ListeningTrack, type RecommendationsPayload, type Shelf, type ShelfItem } from "../api";
 import type { Boot } from "../boot";
 import { readCache, writeCache } from "../cache";
 import { GlassButton } from "../components/liquid-glass/glass-button";
@@ -62,6 +62,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(() => Boolean(boot.q));
   const [allShelves, setAllShelves] = useState(false);
+  const [listening, setListening] = useState<ListeningPayload | null>(() => readCache<ListeningPayload>("listening")?.value ?? null);
   const mounted = useRef(true);
   const player = usePlayer();
 
@@ -90,10 +91,11 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
     }
     setBusy(true);
     try {
-      const [dr, cr, rr] = await Promise.allSettled([
+      const [dr, cr, rr, lr] = await Promise.allSettled([
         api.discover(force, region),
         api.charts(force, region),
-        api.recommendations(force, region)
+        api.recommendations(force, region),
+        api.listening(force)
       ]);
       if (!mounted.current) return;
       const shelves = dr.status === "fulfilled" ? dr.value.shelves || [] : [];
@@ -117,6 +119,10 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
       }
       if (hasRecData(rrValue)) {
         writeCache(`recommendations:${region}`, { ...rrValue!, cachedAt: rrValue!.cachedAt });
+      }
+      if (lr.status === "fulfilled") {
+        setListening(lr.value);
+        writeCache("listening", lr.value);
       }
 
       if (dr.status === "rejected" && !shelves.length) toast.error("获取推荐失败", { description: String(dr.reason) });
@@ -312,6 +318,35 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
                 region={boot.storefront}
               />
             </div>
+          </section>
+        )}
+
+        {!searching && listening && (listening.mixes.length > 0 || listening.stats.topArtists.length > 0) && (
+          <section className="discover-section listening-section">
+            <div className="home-section-head">
+              <h2>Listening DNA</h2>
+              <span className="home-section-note">
+                {listening.stats.totalPlays > 0
+                  ? `${listening.stats.totalPlays} 次播放 · ${listening.stats.uniqueTracks} 首`
+                  : "播放几首后开始学习你的偏好"}
+              </span>
+            </div>
+            {listening.stats.topArtists.length > 0 && (
+              <div className="dna-tags" aria-label="常听艺人">
+                {listening.stats.topArtists.slice(0, 5).map((a) => (
+                  <span className="dna-tag" key={a.name}>
+                    {a.name}<b>{a.count}</b>
+                  </span>
+                ))}
+              </div>
+            )}
+            {listening.mixes.length > 0 ? (
+              <div className="dna-mixes">
+                {listening.mixes.map((mix) => <DnaMixCard key={mix.id} mix={mix} />)}
+              </div>
+            ) : (
+              <p className="empty-copy">播放几首音乐后，这里会生成你的每日混音。</p>
+            )}
           </section>
         )}
 
@@ -533,6 +568,62 @@ function SongRow({ item, base, region, rank }: { item: ShelfItem; base: string; 
   );
 }
 
+function DnaMixCard({ mix }: { mix: ListeningMix }) {
+  const player = usePlayer();
+  const tracks = mix.tracks.map((t: ListeningTrack) => ({
+    key: t.key,
+    path: t.path,
+    song: t.song,
+    artist: t.artist,
+    album: t.album,
+    artwork: coverUrl(t.artwork, 300),
+    source: "library" as const
+  }));
+
+  function playAt(at: number) {
+    if (tracks.length) player.play(tracks, at);
+  }
+
+  return (
+    <article className="dna-mix">
+      <div className="dna-mix-head">
+        <div className="min-w-0">
+          <h3>{mix.title}</h3>
+          <p>{mix.subtitle}</p>
+        </div>
+        <button type="button" className="dna-play" aria-label={`播放 ${mix.title}`} onClick={() => playAt(0)}>
+          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden>
+            <path d="M8 5.5v13a1 1 0 0 0 1.5.87l10-6.5a1 1 0 0 0 0-1.74l-10-6.5A1 1 0 0 0 8 5.5Z" />
+          </svg>
+        </button>
+      </div>
+      <ol className="dna-tracks">
+        {mix.tracks.slice(0, 5).map((t, i) => {
+          const active = player.current?.path === t.path || player.current?.key === t.key;
+          const playing = active && player.playing;
+          return (
+            <li key={t.key}>
+              <button
+                type="button"
+                className={"dna-track" + (active ? " is-active" : "")}
+                onClick={() => (active ? player.toggle() : playAt(i))}
+              >
+                <span className="dna-track-no">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="dna-track-name">{t.song}</span>
+                  <span className="dna-track-artist">{t.artist}</span>
+                </span>
+                <span className="dna-track-state" aria-hidden>{playing ? "⏸" : "▶"}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {mix.tracks.length > 5 && <div className="dna-more">还有 {mix.tracks.length - 5} 首</div>}
+    </article>
+  );
+}
+
 const ITEM_KINDS = new Set(["album", "playlist", "song", "music-video", "artist"]);
 
 function Card({ item, base, region, rank, showDate = false }: { item: ShelfItem; base: string; region: string; rank?: number; showDate?: boolean }) {
@@ -543,7 +634,7 @@ function Card({ item, base, region, rank, showDate = false }: { item: ShelfItem;
   const currentTrack = player.current?.key === item.id;
   const playing = (currentStation || currentTrack) && player.playing;
 
-  function open() {
+  function open(el?: HTMLElement) {
     /* 电台卡不是一条可打开的记录：点整张卡就进直播流，不再跳 Apple Music 网页 */
     if (isStation) {
       if (currentStation) player.toggle();
@@ -551,6 +642,7 @@ function Card({ item, base, region, rank, showDate = false }: { item: ShelfItem;
       return;
     }
     if (!item.url) return;
+    if (el) el.style.viewTransitionName = "shared-cover";
     const kind = item.type || "song";
     go(`${base}/item?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(item.id)}${region ? `&region=${encodeURIComponent(region)}` : ""}`);
   }
@@ -574,14 +666,14 @@ function Card({ item, base, region, rank, showDate = false }: { item: ShelfItem;
     <article className="shelf-card group">
       <div
         className="shelf-art"
-        onClick={open}
+        onClick={(e) => open(e.currentTarget)}
         role="link"
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            open();
+            open(e.currentTarget);
           }
         }}
       >

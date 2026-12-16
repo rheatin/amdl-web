@@ -574,9 +574,9 @@ function AlbumDetail({
             {cover ? <img className="jf-detail-bg" src={cover} alt="" aria-hidden /> : null}
             <div className="jf-detail-head">
               {cover ? (
-                <img className="jf-detail-art" src={cover} alt={`${album.name} 封面`} />
+                <img className="jf-detail-art" src={cover} alt={`${album.name} 封面`} style={{ viewTransitionName: "shared-cover" }} />
               ) : (
-                <div className="jf-detail-art" aria-hidden>
+                <div className="jf-detail-art" aria-hidden style={{ viewTransitionName: "shared-cover" }}>
                   ♪
                 </div>
               )}
@@ -916,11 +916,15 @@ function AlbumCard({ album, base, player }: { album: JfAlbum; base: string; play
         role="link"
         tabIndex={0}
         aria-label={`打开专辑 ${album.name}`}
-        onClick={() => go(href)}
+        onClick={(e) => {
+          e.currentTarget.style.viewTransitionName = "shared-cover";
+          go(href);
+        }}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
+            e.currentTarget.style.viewTransitionName = "shared-cover";
             go(href);
           }
         }}

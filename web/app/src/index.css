@@ -12,6 +12,10 @@
   --dim: #7b8797;
   --line: rgba(255, 255, 255, 0.1);
   --accent: #2ee6ff;
+  --accent-soft: rgba(46, 230, 255, 0.14);
+  --accent-line: rgba(46, 230, 255, 0.42);
+  --accent-glow: rgba(46, 230, 255, 0.15);
+  --accent-text: #a9f5ff;
   --accent-fg: #04121a;
 }
 
@@ -96,7 +100,21 @@ a {
 }
 
 .shell {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
+}
+.shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(48% 44% at 12% 0%, var(--accent-soft), transparent 72%),
+    radial-gradient(38% 38% at 94% 8%, var(--accent-glow), transparent 72%);
+  opacity: 0.9;
+  transition: opacity 0.6s ease;
 }
 
 .page {
@@ -166,7 +184,7 @@ a {
 }
 .side-link:hover { background: rgba(255, 255, 255, 0.055); color: var(--fg); }
 .side-link.is-active {
-  background: linear-gradient(90deg, rgba(46, 230, 255, 0.14), rgba(46, 230, 255, 0.025));
+  background: linear-gradient(90deg, var(--accent-soft), rgba(255, 255, 255, 0.02));
   color: var(--fg);
 }
 .side-link.is-active::before {
@@ -641,12 +659,13 @@ a {
 .discover-section:last-of-type { margin-bottom: 18px; }
 .home-section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
+  gap: 4px 16px;
   margin-bottom: 18px;
 }
-.home-section-head h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.home-section-head h2 { flex: none; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
 .home-section-note { color: var(--dim); font-size: 11px; }
 .media-sections { display: flex; flex-direction: column; gap: 30px; }
 .media-section { min-width: 0; }
@@ -2181,11 +2200,11 @@ button.np-lyric-line.is-active:hover { color: #fff; }
 
 /* ---- Player material: one refined system, no theme switcher ---- */
 .np {
-  --np-accent: #2ee6ff;
-  --np-accent-soft: rgba(46, 230, 255, 0.14);
-  --np-accent-line: rgba(46, 230, 255, 0.42);
-  --np-accent-glow: rgba(46, 230, 255, 0.15);
-  --np-accent-text: #a9f5ff;
+  --np-accent: var(--accent, #2ee6ff);
+  --np-accent-soft: var(--accent-soft, rgba(46, 230, 255, 0.14));
+  --np-accent-line: var(--accent-line, rgba(46, 230, 255, 0.42));
+  --np-accent-glow: var(--accent-glow, rgba(46, 230, 255, 0.15));
+  --np-accent-text: var(--accent-text, #a9f5ff);
   --np-lyric-size: 16px;
 }
 .np[data-lyrics-size="sm"] { --np-lyric-size: 14px; }
@@ -2739,4 +2758,164 @@ button.np-lyric-line.is-active:hover { color: #fff; }
   .np-lyric-line.is-active .np-lyric-text,
   .np-panel.is-full::before,
   .np-panel.is-full::after { animation: none; }
+}
+
+/* ------------------------------------------------------ listening DNA */
+.dna-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 16px;
+}
+.dna-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--accent-line);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-size: 11px;
+}
+.dna-tag b {
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 500;
+}
+.dna-mixes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+.dna-mix {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(18px) saturate(1.15);
+}
+.dna-mix-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.dna-mix-head h3 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.dna-mix-head p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.dna-play {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: 0 12px 26px -12px var(--accent);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.dna-play:hover { transform: scale(1.06); }
+.dna-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dna-track {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 10px;
+  color: var(--fg);
+  text-align: left;
+  transition: background-color 0.16s ease;
+}
+.dna-track:hover { background: rgba(255, 255, 255, 0.055); }
+.dna-track.is-active { background: var(--accent-soft); }
+.dna-track-no {
+  flex: none;
+  width: 16px;
+  color: var(--dim);
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  text-align: right;
+}
+.dna-track-name {
+  display: block;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dna-track-artist {
+  display: block;
+  overflow: hidden;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dna-track-state { flex: none; color: var(--muted); font-size: 10px; }
+.dna-more { padding-left: 8px; color: var(--dim); font-size: 10.5px; }
+
+/* ------------------------------------------------------ listening room stage */
+.np-room-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.78;
+}
+.np-panel.is-full > .np-room-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .np-art:hover {
+    transform: perspective(1000px) translateY(-3px) rotateY(-5deg) rotateX(2deg) scale(1.015);
+  }
+}
+
+/* ------------------------------------------------------ view transitions */
+@view-transition { navigation: auto; }
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.28s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+::view-transition-old(root) { animation-name: vt-fade-out; }
+::view-transition-new(root) { animation-name: vt-fade-in; }
+::view-transition-group(*) {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes vt-fade-out { to { opacity: 0; transform: scale(0.992); } }
+@keyframes vt-fade-in { from { opacity: 0; transform: scale(1.008); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-group(*) { animation: none; }
 }

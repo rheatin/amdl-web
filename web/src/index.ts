@@ -62,6 +62,7 @@ import { cancelJob, enqueue, isActive, queueDepth, reconcileOnBoot, subscribe } 
 import { resolveRegionPlan, regionLabel, type RegionDeps, type RegionPlan } from "./region.js";
 import { progressFromLog } from "./progress.js";
 import { buildRecommendations } from "./recommend.js";
+import { buildListening, recordListening } from "./listening.js";
 import { engineConfigPath, jobConfigDir, removeJobConfigDir } from "./ripper.js";
 import {
     editableFields,
@@ -1295,6 +1296,15 @@ app.get("/api/discover", requireAuth, async (req: Request, res: Response) => {
  * 复用 /api/discover 与 /api/charts 的缓存，不重复打 Apple；库里的曲目
  * 只参与排序和去重，不把文件内容发给客户端。返回空数组是正常状态。
  */
+app.get("/api/listening", requireAuth, (_req: Request, res: Response) => {
+    res.json(buildListening(store.allTracks()));
+});
+
+app.post("/api/listening/play", requireAuth, (req: Request, res: Response) => {
+    recordListening(req.body);
+    res.json({ ok: true });
+});
+
 app.get("/api/recommendations", requireAuth, async (req: Request, res: Response) => {
     const force = req.query["refresh"] === "1";
     const region = normalizeRegion(req.query.region) || storefront();

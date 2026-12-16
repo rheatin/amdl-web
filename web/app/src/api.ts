@@ -145,6 +145,46 @@ export type RecommendationsPayload = {
   note?: string;
 };
 
+export type ListeningEvent = {
+  key: string;
+  song?: string;
+  artist?: string;
+  album?: string;
+  artwork?: string;
+  path?: string;
+  source?: string;
+  trackId?: string;
+  jellyfinId?: string;
+  at: number;
+};
+
+export type ListeningTrack = {
+  key: string;
+  path: string;
+  song: string;
+  artist: string;
+  album: string;
+  artwork?: string;
+  source: "library";
+};
+
+export type ListeningMix = {
+  id: string;
+  title: string;
+  subtitle: string;
+  tracks: ListeningTrack[];
+};
+
+export type ListeningPayload = {
+  stats: {
+    totalPlays: number;
+    uniqueTracks: number;
+    topArtists: { name: string; count: number }[];
+  };
+  recent: ListeningEvent[];
+  mixes: ListeningMix[];
+};
+
 export type CodecsPayload = {
   codecs: string[];
   formats?: Format[];
@@ -193,6 +233,9 @@ export const api = {
     getJson<ChartsPayload>(`/api/charts${query({ refresh: refresh ? "1" : "", region })}`),
   recommendations: (refresh = false, region = "") =>
     getJson<RecommendationsPayload>(`/api/recommendations${query({ refresh: refresh ? "1" : "", region })}`),
+  listening: (refresh = false) => getJson<ListeningPayload>(`/api/listening${refresh ? "?refresh=1" : ""}`),
+  recordPlay: (body: Record<string, unknown>) => post<{ ok: true }>("/api/listening/play", body),
+  searchCatalog: (q: string) => getJson<{ results: SearchItem[] }>(`/api/search?q=${encodeURIComponent(q)}`),
   login: (username: string, password: string) => post("/api/login", { username, password }),
   setup: (username: string, password: string) => post("/api/setup", { username, password }),
   logout: () => post("/api/logout", {}),

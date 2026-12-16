@@ -3,6 +3,7 @@ import { api, artUrl, fmtClock, playUrl } from "../api";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { toast } from "../shell/Toaster";
 import type { Playable, SearchItem } from "../types";
+import { applyRootAccent, useArtworkAccent } from "../theme";
 import { NowPlaying } from "./NowPlaying";
 
 export type RepeatMode = "off" | "all" | "one";
@@ -70,6 +71,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const pending = useRef<SearchItem[]>([]);
   const pendingFor = useRef<string | null>(null);
   const current = index >= 0 ? queue[index] || null : null;
+  const accentSrc = current?.artwork ? artUrl(current.artwork, 96) : "";
+  const accent = useArtworkAccent(accentSrc);
+
+  useEffect(() => {
+    applyRootAccent(accent);
+  }, [accent]);
 
   useEffect(() => {
     queueRef.current = queue;
@@ -103,7 +110,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setDuration(0);
     setBuffering(true);
     audio.play().then(
-      () => setPlaying(true),
+      () => {
+        setPlaying(true);
+        void api
+          .recordPlay({
+            key: item.key,
+            song: item.song,
+            artist: item.artist,
+            album: item.album,
+            artwork: item.artwork,
+            path: item.path,
+            source: item.source ?? (item.path ? "library" : item.jellyfinId ? "jellyfin" : "apple"),
+            trackId: item.trackId,
+            jellyfinId: item.jellyfinId
+          })
+          .catch(() => {});
+      },
       (e: Error) => {
         if (e.name !== "NotAllowedError") toast.error("无法播放", { description: e.message });
         setPlaying(false);
