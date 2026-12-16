@@ -352,7 +352,14 @@ function FieldControl({ field, value, onChange, dirty, className = "" }: { field
     return (
       <div className={rootClass}>
         <span className="mb-2 block text-[12px] text-[var(--muted)]">{meta.label}</span>
-        <GlassSelect label="" value={shown} onValueChange={(v) => onChange(!v || v === "__none" ? "" : v)} options={options} className="w-full" />
+        <GlassSelect
+          label=""
+          value={shown || undefined}
+          placeholder="未设置（引擎默认）"
+          onValueChange={(v) => onChange(!v || v === "__none" ? "" : v)}
+          options={options}
+          className="w-full"
+        />
         {dirty && <span className="field-dirty">未保存</span>}
       </div>
     );

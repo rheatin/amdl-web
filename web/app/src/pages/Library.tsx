@@ -150,8 +150,9 @@ export function Library({ boot }: { boot: LibraryBoot }) {
 }
 
 function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string; onPlay: (at: number) => void; player: ReturnType<typeof usePlayer> }) {
-  const cover = coverUrl(group.artwork, 500);
   const [open, setOpen] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const cover = !broken && group.artwork ? coverUrl(group.artwork, 500) : "";
   return (
     <article className="album-card group">
       <div
@@ -169,7 +170,11 @@ function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string
           }
         }}
       >
-        {cover ? <img src={cover} alt={`${group.album} 封面`} loading="lazy" /> : <span className="album-art-fallback" aria-hidden>♪</span>}
+        {cover ? (
+          <img src={cover} alt={`${group.album} 封面`} loading="lazy" onError={() => setBroken(true)} />
+        ) : (
+          <span className="album-art-fallback" aria-hidden>♪</span>
+        )}
         {group.tracks.length > 1 && <span className="album-count">{group.tracks.length}</span>}
         <div className="album-panel">
           <ul>
