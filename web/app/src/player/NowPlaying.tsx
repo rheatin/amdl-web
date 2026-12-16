@@ -37,6 +37,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const [panel, setPanel] = useState<Panel>("none");
   const [lyrics, setLyrics] = useState<JfLyrics | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
+  const [lyricsFull, setLyricsFull] = useState(false);
   const [lyricSize, setLyricSize] = useState<LyricSize>(() => {
     try {
       const saved = window.localStorage.getItem(LYRIC_SIZE_KEY);
@@ -46,6 +47,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     }
   });
   const activeRef = useRef<HTMLButtonElement | null>(null);
+  const manualScrollUntilRef = useRef(0);
   const pRef = useRef(p);
   pRef.current = p;
   const lastVolumeRef = useRef(0.8);
@@ -75,7 +77,11 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
-      if (e.key === "Escape") pRef.current.setExpanded(false);
+      if (e.key === "Escape") {
+        if (lyricsFull) setLyricsFull(false);
+        else pRef.current.setExpanded(false);
+        return;
+      }
       const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(target?.isContentEditable);
       if (editing) return;
       const curPlayer = pRef.current;
@@ -100,7 +106,11 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
-  }, [p.expanded, p.setExpanded, p.toggle]);
+  }, [p.expanded, p.setExpanded, p.toggle, lyricsFull]);
+
+  useEffect(() => {
+    if (panel !== "lyrics") setLyricsFull(false);
+  }, [panel]);
 
   useEffect(() => {
     if (!p.expanded || !cur?.jellyfinId) {
@@ -140,13 +150,15 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
 
   useEffect(() => {
     if (panel !== "lyrics" || activeLine < 0 || !activeRef.current) return;
+    if (Date.now() < manualScrollUntilRef.current) return;
     activeRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [activeLine, panel]);
+  }, [activeLine, panel, lyricsFull]);
 
   if (!p.expanded || !cur) return null;
 
+  const fullLyrics = panel === "lyrics" && lyricsFull;
   return (
-    <div className={"np" + (p.playing ? " is-playing" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
+    <div className={"np" + (p.playing ? " is-playing" : "") + (fullLyrics ? " is-lyrics-full" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
       <div className="np-bg" style={art ? { backgroundImage: `url("${art}")` } : undefined} />
       <div className="np-aura" aria-hidden />
       <div className="np-scrim" />
@@ -157,11 +169,11 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
           <span className="np-source-label">{sourceLabel}</span>
         </div>
         <div className="np-top-actions">
-          <button type="button" className={"np-pill" + (panel === "queue" ? " is-active" : "")} onClick={() => setPanel(panel === "queue" ? "none" : "queue")}>
+          <button type="button" className={"np-pill" + (panel === "queue" ? " is-active" : "")} title="播放队列 (Q)" aria-keyshortcuts="Q" onClick={() => setPanel(panel === "queue" ? "none" : "queue")}>
             <Icon path="M4 6h16M4 12h16M4 18h10" className="h-4 w-4" />
             队列 {p.queue.length > 1 ? `· ${p.queue.length}` : ""}
           </button>
-          <button type="button" className={"np-pill" + (panel === "lyrics" ? " is-active" : "")} onClick={() => setPanel(panel === "lyrics" ? "none" : "lyrics")}>
+          <button type="button" className={"np-pill" + (panel === "lyrics" ? " is-active" : "")} title="歌词 (L)" aria-keyshortcuts="L" onClick={() => setPanel(panel === "lyrics" ? "none" : "lyrics")}>
             <Icon path="M4 6h16M4 12h10M4 18h7" className="h-4 w-4" />
             歌词
           </button>
@@ -231,39 +243,46 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
             </button>
           </div>
 
-          <div className="np-volume">
-            <button
-              type="button"
-              className="np-vol-btn"
-              aria-label={p.volume <= 0.001 ? "取消静音" : "静音"}
-              onClick={() => {
-                if (p.volume <= 0.001) p.setVolume(lastVolumeRef.current || 0.8);
-                else p.setVolume(0);
-              }}
-            >
-              <Icon path={p.volume <= 0.001 ? "M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6" : "M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14"} className="h-4 w-4" />
-            </button>
-            <input
-              type="range"
-              className="np-range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={p.volume}
-              onChange={(e) => p.setVolume(Number(e.target.value))}
-              aria-label="音量"
-              style={{ "--np-fill": `${volumePct}%` } as CSSProperties}
-            />
-          </div>
+          <div className="np-footer">
+            <div className="np-volume">
+              <button
+                type="button"
+                className="np-vol-btn"
+                aria-label={p.volume <= 0.001 ? "取消静音" : "静音"}
+                onClick={() => {
+                  if (p.volume <= 0.001) p.setVolume(lastVolumeRef.current || 0.8);
+                  else p.setVolume(0);
+                }}
+              >
+                <Icon path={p.volume <= 0.001 ? "M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6" : "M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14"} className="h-4 w-4" />
+              </button>
+              <input
+                type="range"
+                className="np-range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={p.volume}
+                onChange={(e) => p.setVolume(Number(e.target.value))}
+                aria-label="音量"
+                style={{ "--np-fill": `${volumePct}%` } as CSSProperties}
+              />
+            </div>
 
-          <div className="np-hint">Esc 收起 · 空格播放 · ←/→ 快进 5 秒 · L 歌词 · Q 队列</div>
+            <div className="np-hint">Esc 收起 · 空格播放 · ←/→ 快进 5 秒 · L 歌词 · Q 队列</div>
+          </div>
         </div>
       </div>
 
       {panel !== "none" ? (
-        <aside className={"np-panel" + (panel === "lyrics" ? " np-panel-lyrics" : "")} aria-label={panel === "queue" ? "播放队列" : "歌词"}>
+        <aside className={"np-panel" + (panel === "lyrics" ? " np-panel-lyrics" : "") + (fullLyrics ? " is-full" : "")} aria-label={panel === "queue" ? "播放队列" : "歌词"}>
           <div className="np-panel-head">
-            <span>{panel === "queue" ? "播放队列" : "歌词"}</span>
+            <div className="np-panel-title">
+              <span>{panel === "queue" ? "播放队列" : "歌词"}</span>
+              {panel === "lyrics" && !lyricsLoading && lyrics && lyrics.lines.length > 0 ? (
+                <span className="np-panel-badge">{lyrics.synced ? "逐行同步" : "纯文本"}</span>
+              ) : null}
+            </div>
             <div className="np-panel-actions">
               {panel === "lyrics" ? (
                 <>
@@ -283,9 +302,19 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
                   >
                     A+
                   </button>
+                  <button
+                    type="button"
+                    className="np-icon-btn"
+                    aria-label={lyricsFull ? "退出全屏歌词" : "全屏歌词"}
+                    aria-pressed={lyricsFull}
+                    title={lyricsFull ? "退出全屏歌词 (Esc)" : "全屏歌词"}
+                    onClick={() => setLyricsFull((v) => !v)}
+                  >
+                    <Icon path={lyricsFull ? "M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6" : "M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"} className="h-4 w-4" />
+                  </button>
                 </>
               ) : null}
-              <button type="button" className="np-panel-close" aria-label="关闭面板" onClick={() => setPanel("none")}>
+              <button type="button" className="np-panel-close" aria-label="关闭面板" onClick={() => { setPanel("none"); setLyricsFull(false); }}>
                 <Icon path="M6 6l12 12M18 6 6 18" className="h-4 w-4" />
               </button>
             </div>
@@ -314,9 +343,17 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               })}
             </div>
           ) : (
-            <div className="np-lyrics">
+            <div
+              className="np-lyrics"
+              onWheel={() => { manualScrollUntilRef.current = Date.now() + 4000; }}
+              onTouchMove={() => { manualScrollUntilRef.current = Date.now() + 4000; }}
+            >
               {lyricsLoading ? (
-                <div className="np-empty">正在读取歌词…</div>
+                <div className="np-lyrics-skeleton" aria-label="正在读取歌词">
+                  {Array.from({ length: 7 }).map((_, i) => (
+                    <span key={i} style={{ width: `${58 + ((i * 17) % 34)}%` }} />
+                  ))}
+                </div>
               ) : !cur.jellyfinId ? (
                 <div className="np-empty">歌词面板目前支持本地音乐（Jellyfin）曲目。</div>
               ) : !lyrics || lyrics.lines.length === 0 ? (
@@ -332,11 +369,11 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
                       disabled={!canSeek}
                       aria-current={i === activeLine ? "true" : undefined}
                       onClick={() => { if (canSeek) p.seek(line.start as number); }}
-                      className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (!lyrics.synced ? " is-static" : "")}
+                      className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (activeLine >= 0 && i > activeLine && i - activeLine <= 2 ? " is-near" : "") + (!lyrics.synced ? " is-static" : "")}
                     >
                       <span className="np-lyric-text">{line.text}</span>
                       {i === activeLine && lyrics.synced ? (
-                        <span className="np-lyric-progress" style={{ width: `${Math.round(activeProgress * 100)}%` }} aria-hidden />
+                        <span className="np-lyric-progress" style={{ transform: `scaleX(${activeProgress})` }} aria-hidden />
                       ) : null}
                     </button>
                   );
@@ -344,6 +381,43 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               )}
             </div>
           )}
+          {fullLyrics ? (
+            <div className="np-fullbar">
+              <div className="np-fullbar-track">
+                <span className="np-fullbar-art">{art ? <img src={art} alt="" /> : "♪"}</span>
+                <span className="np-fullbar-meta">
+                  <span className="np-fullbar-title">{cur.song || "未知曲目"}</span>
+                  <span className="np-fullbar-artist">{cur.artist || "未知艺人"}</span>
+                </span>
+              </div>
+              <div className="np-fullbar-controls">
+                <button type="button" className="np-fullbar-btn" aria-label="上一首" onClick={p.prev}>
+                  <Icon path="M6 5v14M18 6v12a1 1 0 0 1-1.6.8l-7-6a1 1 0 0 1 0-1.6l7-6A1 1 0 0 1 18 6Z" />
+                </button>
+                <button type="button" className="np-fullbar-play" aria-label={p.playing ? "暂停" : "播放"} onClick={p.toggle}>
+                  <PlayGlyph playing={p.playing} buffering={p.buffering} />
+                </button>
+                <button type="button" className="np-fullbar-btn" aria-label="下一首" onClick={() => void p.next()}>
+                  <Icon path="M18 5v14M6 6v12a1 1 0 0 0 1.6.8l7-6a1 1 0 0 0 0-1.6l-7-6A1 1 0 0 0 6 6Z" />
+                </button>
+              </div>
+              <div className="np-fullbar-progress">
+                <span className="np-time">{fmtClock(p.time)}</span>
+                <input
+                  type="range"
+                  className="np-range"
+                  min={0}
+                  max={duration || 1}
+                  step={0.5}
+                  value={Math.min(p.time, duration || 0)}
+                  onChange={(e) => p.seek(Number(e.target.value))}
+                  aria-label="播放进度"
+                  style={{ "--np-fill": `${progressPct}%` } as CSSProperties}
+                />
+                <span className="np-time">{fmtClock(duration)}</span>
+              </div>
+            </div>
+          ) : null}
         </aside>
       ) : null}
     </div>
