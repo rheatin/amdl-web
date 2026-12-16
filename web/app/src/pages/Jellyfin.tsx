@@ -521,6 +521,7 @@ function AlbumDetail({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [moreAlbums, setMoreAlbums] = useState<JfAlbum[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -541,6 +542,35 @@ function AlbumDetail({
       cancelled = true;
     };
   }, [albumId, refreshNonce, attempt]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const a = detail?.album;
+    if (!a?.artist?.trim()) {
+      setMoreAlbums([]);
+      return;
+    }
+    const artist = a.artist.trim().toLowerCase();
+    (async () => {
+      try {
+        const found = await api.jellyfinSearch(a.artist.trim());
+        if (cancelled) return;
+        const match = found.artists.find((x) => x.name.trim().toLowerCase() === artist);
+        if (!match) {
+          setMoreAlbums([]);
+          return;
+        }
+        const detail = await api.jellyfinArtist(match.id);
+        if (cancelled) return;
+        setMoreAlbums(detail.albums.filter((x) => x.id !== a.id).slice(0, 6));
+      } catch {
+        if (!cancelled) setMoreAlbums([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [detail?.album?.id, detail?.album?.artist]);
 
   const album = detail?.album ?? null;
   const tracks = detail?.tracks ?? [];
@@ -641,6 +671,20 @@ function AlbumDetail({
               </div>
             )}
           </section>
+
+          {moreAlbums.length > 0 ? (
+            <section className="jf-more">
+              <div className="item-section-head">
+                <h2 className="text-[15px] font-semibold">更多来自 {album.artist}</h2>
+                <span className="text-[12px] text-[var(--muted)]">{moreAlbums.length} 张专辑</span>
+              </div>
+              <div className="album-grid jf-more-grid">
+                {moreAlbums.map((a) => (
+                  <AlbumCard key={a.id} album={a} base={boot.base} player={player} />
+                ))}
+              </div>
+            </section>
+          ) : null}
         </>
       ) : (
         <div className="empty-state">这张专辑不存在或已被删除。</div>
