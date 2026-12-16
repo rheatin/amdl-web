@@ -2077,19 +2077,30 @@ body:has(.player.is-on) { padding-bottom: 88px; }
   font-size: 26px;
 }
 .jf-artist-art img { width: 100%; height: 100%; object-fit: cover; }
-.jf-tracklist { display: flex; flex-direction: column; }
+.jf-tracklist {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.022);
+}
 .jf-track {
   display: grid;
   grid-template-columns: 32px 42px minmax(0, 1fr) auto 36px;
   align-items: center;
   gap: 10px;
-  padding: 8px 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
   cursor: pointer;
-  transition: background-color 0.14s;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
 }
-.jf-track:hover { background: rgba(255, 255, 255, 0.04); }
-.jf-track.is-active { background: rgba(46, 230, 255, 0.08); }
+.jf-track:last-child { border-bottom: 0; }
+.jf-track:hover { background: rgba(255, 255, 255, 0.045); }
+.jf-track.is-active {
+  background: linear-gradient(90deg, rgba(46, 230, 255, 0.14), rgba(46, 230, 255, 0.035));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
 .jf-track-no { font-family: ui-monospace, monospace; font-size: 11px; color: var(--dim); text-align: right; }
 .jf-track-art { width: 38px; height: 38px; overflow: hidden; border-radius: 7px; background: rgba(255, 255, 255, 0.05); display: grid; place-items: center; color: var(--dim); }
 .jf-track-art img { width: 100%; height: 100%; object-fit: cover; }
@@ -2098,16 +2109,48 @@ body:has(.player.is-on) { padding-bottom: 88px; }
 .jf-track-dur { font-family: ui-monospace, monospace; font-size: 11px; color: var(--dim); }
 .jf-track-play { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--muted); }
 .jf-track-play:hover { background: rgba(255, 255, 255, 0.08); color: var(--fg); }
-.jf-detail-head { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: end; margin-bottom: 26px; }
-.jf-detail-art { width: 100%; aspect-ratio: 1; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 18px; background: rgba(255, 255, 255, 0.04); display: grid; place-items: center; color: var(--dim); font-size: 38px; box-shadow: 0 26px 60px -30px #000; }
+.jf-detail-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-bottom: 26px;
+  padding: 22px 24px 26px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 26px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018));
+}
+.jf-detail-bg {
+  position: absolute;
+  inset: -22%;
+  z-index: -2;
+  width: 144%;
+  height: 144%;
+  max-width: none;
+  object-fit: cover;
+  filter: blur(52px) saturate(1.35);
+  opacity: 0.4;
+  transform: scale(1.08);
+  pointer-events: none;
+}
+.jf-detail-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(6, 9, 15, 0.66), rgba(6, 9, 15, 0.8) 58%, rgba(6, 9, 15, 0.56));
+}
+.jf-detail-head { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: end; margin-bottom: 0; }
+.jf-detail-art { width: 100%; aspect-ratio: 1; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 20px; background: rgba(255, 255, 255, 0.04); display: grid; place-items: center; color: var(--dim); font-size: 38px; box-shadow: 0 26px 60px -30px #000; }
 .jf-detail-art img { width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 640px) {
   .jf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
   .jf-artist-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
   .jf-artist-art { max-width: 104px; }
+  .jf-detail-hero { padding: 16px 16px 20px; border-radius: 22px; }
   .jf-detail-head { grid-template-columns: 1fr; gap: 16px; }
   .jf-detail-art { width: min(62vw, 240px); }
-  .jf-track { grid-template-columns: 26px 36px minmax(0, 1fr) auto; }
+  .jf-track { grid-template-columns: 26px 36px minmax(0, 1fr) auto; padding: 10px 10px; }
   .jf-track-dur { display: none; }
   .jf-track-play { width: 28px; height: 28px; }
 }

@@ -570,45 +570,48 @@ function AlbumDetail({
         </div>
       ) : album ? (
         <>
-          <div className="jf-detail-head">
-            {cover ? (
-              <img className="jf-detail-art" src={cover} alt={`${album.name} 封面`} />
-            ) : (
-              <div className="jf-detail-art" aria-hidden>
-                ♪
-              </div>
-            )}
-            <div className="min-w-0">
-              <div className="label">专辑</div>
-              <h2 className="item-title break-words">{album.name}</h2>
-              <div className="item-artist">{album.artist || "未知艺人"}</div>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {album.year ? <span className="chip">{album.year}</span> : null}
-                {album.trackCount ? <span className="chip">{album.trackCount} 首</span> : null}
-                {(album.genres || []).slice(0, 3).map((g) => (
-                  <span key={g} className="chip">
-                    {g}
-                  </span>
-                ))}
-              </div>
-              <div className="mt-5 flex flex-wrap items-center gap-2">
-                <GlassButton
-                  size="lg"
-                  material="tinted"
-                  className="h-12 gap-2 bg-sky-500 px-5 text-white"
-                  disabled={tracks.length === 0}
-                  onClick={() => playTracks(tracks, 0, player)}
-                >
-                  播放全部
-                </GlassButton>
-                <GlassButton
-                  size="lg"
-                  className="h-12 gap-2 px-4 text-[var(--fg)]"
-                  disabled={tracks.length === 0}
-                  onClick={() => playTracks(tracks, 0, player, true)}
-                >
-                  随机播放
-                </GlassButton>
+          <div className="jf-detail-hero">
+            {cover ? <img className="jf-detail-bg" src={cover} alt="" aria-hidden /> : null}
+            <div className="jf-detail-head">
+              {cover ? (
+                <img className="jf-detail-art" src={cover} alt={`${album.name} 封面`} />
+              ) : (
+                <div className="jf-detail-art" aria-hidden>
+                  ♪
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="label">专辑</div>
+                <h2 className="item-title break-words">{album.name}</h2>
+                <div className="item-artist">{album.artist || "未知艺人"}</div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {album.year ? <span className="chip">{album.year}</span> : null}
+                  {album.trackCount ? <span className="chip">{album.trackCount} 首</span> : null}
+                  {(album.genres || []).slice(0, 3).map((g) => (
+                    <span key={g} className="chip">
+                      {g}
+                    </span>
+                  ))}
+                </div>
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <GlassButton
+                    size="lg"
+                    material="tinted"
+                    className="h-12 gap-2 bg-sky-500 px-5 text-white"
+                    disabled={tracks.length === 0}
+                    onClick={() => playTracks(tracks, 0, player)}
+                  >
+                    播放全部
+                  </GlassButton>
+                  <GlassButton
+                    size="lg"
+                    className="h-12 gap-2 px-4 text-[var(--fg)]"
+                    disabled={tracks.length === 0}
+                    onClick={() => playTracks(tracks, 0, player, true)}
+                  >
+                    随机播放
+                  </GlassButton>
+                </div>
               </div>
             </div>
           </div>
@@ -710,20 +713,23 @@ function ArtistDetail({
         </div>
       ) : artist ? (
         <>
-          <div className="jf-detail-head">
-            {cover ? (
-              <img className="jf-detail-art" src={cover} alt={`${artist.name} 头像`} />
-            ) : (
-              <div className="jf-detail-art jf-artist-fallback" aria-hidden>
-                {(artist.name || "♪").slice(0, 1).toUpperCase()}
-              </div>
-            )}
-            <div className="min-w-0">
-              <div className="label">艺人</div>
-              <h2 className="item-title break-words">{artist.name}</h2>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {artist.albumCount !== null ? <span className="chip">{artist.albumCount} 张专辑</span> : null}
-                {artist.songCount !== null ? <span className="chip">{artist.songCount} 首歌曲</span> : null}
+          <div className="jf-detail-hero">
+            {cover ? <img className="jf-detail-bg" src={cover} alt="" aria-hidden /> : null}
+            <div className="jf-detail-head">
+              {cover ? (
+                <img className="jf-detail-art" src={cover} alt={`${artist.name} 头像`} />
+              ) : (
+                <div className="jf-detail-art jf-artist-fallback" aria-hidden>
+                  {(artist.name || "♪").slice(0, 1).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="label">艺人</div>
+                <h2 className="item-title break-words">{artist.name}</h2>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {artist.albumCount !== null ? <span className="chip">{artist.albumCount} 张专辑</span> : null}
+                  {artist.songCount !== null ? <span className="chip">{artist.songCount} 首歌曲</span> : null}
+                </div>
               </div>
             </div>
           </div>
@@ -881,7 +887,8 @@ function SearchView({
 
 function AlbumCard({ album, base, player }: { album: JfAlbum; base: string; player: PlayerApi }) {
   const [busy, setBusy] = useState(false);
-  const cover = album.imageTag ? jfCover(album.id, album.imageTag, 400) : "";
+  const [broken, setBroken] = useState(false);
+  const cover = !broken && album.imageTag ? jfCover(album.id, album.imageTag, 400) : "";
   const href = `${base}/jellyfin?album=${encodeURIComponent(album.id)}`;
 
   async function play(e: MouseEvent) {
@@ -919,7 +926,7 @@ function AlbumCard({ album, base, player }: { album: JfAlbum; base: string; play
         }}
       >
         {cover ? (
-          <img src={cover} alt={`${album.name} 封面`} loading="lazy" />
+          <img src={cover} alt={`${album.name} 封面`} loading="lazy" onError={() => setBroken(true)} />
         ) : (
           <span className="album-art-fallback" aria-hidden>
             ♪
