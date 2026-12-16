@@ -31,6 +31,69 @@ type LyricSize = "sm" | "md" | "lg";
 const LYRIC_SIZE_KEY = "amdl.npLyricSize";
 const LYRIC_SIZES: LyricSize[] = ["sm", "md", "lg"];
 
+type ArtAccent = { base: string; soft: string; line: string; glow: string; text: string };
+
+function useArtworkAccent(src: string): ArtAccent | null {
+  const [accent, setAccent] = useState<ArtAccent | null>(null);
+  useEffect(() => {
+    if (!src) {
+      setAccent(null);
+      return;
+    }
+    let alive = true;
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      if (!alive) return;
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 32;
+        canvas.height = 32;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, 32, 32);
+        const px = ctx.getImageData(0, 0, 32, 32).data;
+        let r = 0, g = 0, b = 0, weightSum = 0, satSum = 0, count = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          const R = px[i], G = px[i + 1], B = px[i + 2];
+          const max = Math.max(R, G, B), min = Math.min(R, G, B);
+          const sat = max > 0 ? (max - min) / max : 0;
+          const lum = (R + G + B) / 3;
+          const weight = (0.15 + sat * sat) * (lum > 30 && lum < 235 ? 1 : 0.08);
+          r += R * weight; g += G * weight; b += B * weight; weightSum += weight;
+          satSum += sat; count += 1;
+        }
+        if (weightSum === 0 || satSum / count < 0.08) {
+          setAccent(null);
+          return;
+        }
+        r /= weightSum; g /= weightSum; b /= weightSum;
+        const max = Math.max(r, g, b) || 1;
+        const scale = 218 / max;
+        const R = Math.min(255, Math.round(r * scale));
+        const G = Math.min(255, Math.round(g * scale));
+        const B = Math.min(255, Math.round(b * scale));
+        const TR = Math.round(R * 0.5 + 127.5);
+        const TG = Math.round(G * 0.5 + 127.5);
+        const TB = Math.round(B * 0.5 + 127.5);
+        setAccent({
+          base: `rgb(${R} ${G} ${B})`,
+          soft: `rgba(${R}, ${G}, ${B}, 0.16)`,
+          line: `rgba(${R}, ${G}, ${B}, 0.46)`,
+          glow: `rgba(${R}, ${G}, ${B}, 0.15)`,
+          text: `rgb(${TR} ${TG} ${TB})`,
+        });
+      } catch {
+        if (alive) setAccent(null);
+      }
+    };
+    img.onerror = () => { if (alive) setAccent(null); };
+    img.src = src;
+    return () => { alive = false; };
+  }, [src]);
+  return accent;
+}
+
 export function NowPlaying({ player }: { player: PlayerApi }) {
   const p = player;
   const cur = p.current;
@@ -53,6 +116,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const lastVolumeRef = useRef(0.8);
 
   const art = cur?.artwork ? artUrl(cur.artwork, 900) : "";
+  const accent = useArtworkAccent(art);
   const duration = p.duration || (cur?.durationMs ? cur.durationMs / 1000 : 0);
   const sourceLabel = cur?.source === "jellyfin" ? "本地音乐 · Jellyfin" : cur?.preview ? "Apple Music 试听" : cur?.source === "library" ? "音乐库" : "正在播放";
   const progressPct = duration > 0 ? Math.max(0, Math.min(100, (p.time / duration) * 100)) : 0;
@@ -157,8 +221,15 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   if (!p.expanded || !cur) return null;
 
   const fullLyrics = panel === "lyrics" && lyricsFull;
+  const accentStyle = accent ? ({
+    "--np-accent": accent.base,
+    "--np-accent-soft": accent.soft,
+    "--np-accent-line": accent.line,
+    "--np-accent-glow": accent.glow,
+    "--np-accent-text": accent.text,
+  } as CSSProperties) : undefined;
   return (
-    <div className={"np" + (p.playing ? " is-playing" : "") + (fullLyrics ? " is-lyrics-full" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
+    <div className={"np" + (p.playing ? " is-playing" : "") + (fullLyrics ? " is-lyrics-full" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize} style={accentStyle}>
       <div className="np-bg" style={art ? { backgroundImage: `url("${art}")` } : undefined} />
       <div className="np-aura" aria-hidden />
       <div className="np-scrim" />
@@ -361,6 +432,8 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               ) : (
                 lyrics.lines.map((line, i) => {
                   const canSeek = lyrics.synced && line.start !== null && line.start !== undefined;
+                  const distance = activeLine >= 0 ? Math.abs(i - activeLine) : 99;
+                  const focus = activeLine < 0 ? 0.62 : Math.max(0, 1 - distance / 7);
                   return (
                     <button
                       type="button"
@@ -370,6 +443,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
                       aria-current={i === activeLine ? "true" : undefined}
                       onClick={() => { if (canSeek) p.seek(line.start as number); }}
                       className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (activeLine >= 0 && i > activeLine && i - activeLine <= 2 ? " is-near" : "") + (!lyrics.synced ? " is-static" : "")}
+                      style={{ "--np-focus": focus.toFixed(3) } as CSSProperties}
                     >
                       <span className="np-lyric-text">{line.text}</span>
                       {i === activeLine && lyrics.synced ? (
