@@ -203,15 +203,6 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     return found;
   }, [lyrics, p.time]);
 
-  const activeProgress = useMemo(() => {
-    if (activeLine < 0 || !lyrics?.synced) return 0;
-    const start = lyrics.lines[activeLine]?.start;
-    if (start === null || start === undefined) return 0;
-    const next = lyrics.lines[activeLine + 1]?.start;
-    const end = next !== null && next !== undefined && next > start ? next : start + 6;
-    return Math.max(0, Math.min(1, (p.time - start) / (end - start)));
-  }, [activeLine, lyrics, p.time]);
-
   useEffect(() => {
     if (panel !== "lyrics" || activeLine < 0 || !activeRef.current) return;
     if (Date.now() < manualScrollUntilRef.current) return;
@@ -433,7 +424,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
                 lyrics.lines.map((line, i) => {
                   const canSeek = lyrics.synced && line.start !== null && line.start !== undefined;
                   const distance = activeLine >= 0 ? Math.abs(i - activeLine) : 99;
-                  const focus = activeLine < 0 ? 0.62 : Math.max(0, 1 - distance / 7);
+                  const focus = activeLine < 0 ? 0.62 : Math.pow(Math.max(0, 1 - distance / 7), 1.4);
                   return (
                     <button
                       type="button"
@@ -446,9 +437,6 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
                       style={{ "--np-focus": focus.toFixed(3) } as CSSProperties}
                     >
                       <span className="np-lyric-text">{line.text}</span>
-                      {i === activeLine && lyrics.synced ? (
-                        <span className="np-lyric-progress" style={{ transform: `scaleX(${activeProgress})` }} aria-hidden />
-                      ) : null}
                     </button>
                   );
                 })
