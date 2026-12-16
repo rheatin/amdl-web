@@ -432,6 +432,9 @@ export function PlayerBar() {
           <button type="button" className="player-art player-art-btn" aria-label="展开播放器" onClick={() => p.setExpanded(true)}>
             {art ? <img src={art} alt="" /> : <span>♪</span>}
           </button>
+          <span className={"player-bars" + (p.playing ? "" : " is-paused")} aria-hidden>
+            <i /><i /><i />
+          </span>
           <button type="button" className="min-w-0 flex-1 text-left" aria-label="展开播放器" onClick={() => p.setExpanded(true)}>
             <span className="block truncate text-[13px] font-medium text-[var(--fg)]">{p.current?.song || "未知曲目"}</span>
             <span className="block truncate text-[11px] text-[var(--muted)]">{sub || "—"}</span>
@@ -440,7 +443,7 @@ export function PlayerBar() {
             <GlassButton size="sm" className="hidden h-8 w-8 justify-center rounded-full !px-0 sm:inline-flex" aria-label="上一首" onClick={p.prev}>
               <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current"><path d="M7 5h2v14H7zM19 5.5v13a1 1 0 0 1-1.6.8l-8-6.5a1 1 0 0 1 0-1.6l8-6.5a1 1 0 0 1 1.6.8Z" /></svg>
             </GlassButton>
-            <GlassButton size="sm" material="tinted" className="h-9 w-9 justify-center rounded-full !px-0 bg-[#2ee6ff] text-[#04121a]" aria-label={p.playing ? "暂停" : "播放"} onClick={p.toggle}>
+            <GlassButton size="sm" material="tinted" className="player-play h-9 w-9 justify-center rounded-full !px-0" aria-label={p.playing ? "暂停" : "播放"} onClick={p.toggle}>
               <PlayIcon playing={p.playing} />
             </GlassButton>
             <GlassButton size="sm" className="hidden h-8 w-8 justify-center rounded-full !px-0 sm:inline-flex" aria-label="下一首" onClick={() => void p.next()}>
