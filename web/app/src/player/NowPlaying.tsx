@@ -389,6 +389,19 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               </button>
             </div>
           </div>
+          {fullLyrics ? (
+            <div className="np-room-side">
+              <div className="np-room-cover-wrap">
+                {art ? <img className="np-room-cover" src={art} alt="" /> : <div className="np-room-cover np-room-cover-fallback">♪</div>}
+                <span className="np-room-cover-glow" aria-hidden />
+              </div>
+              <div className="np-room-meta">
+                <div className="np-room-kicker">Listening Room</div>
+                <div className="np-room-song">{cur?.song || "未知曲目"}</div>
+                <div className="np-room-artist">{cur?.artist || "未知艺人"}</div>
+              </div>
+            </div>
+          ) : null}
           {panel === "queue" ? (
             <div className="np-queue">
               {p.queue.map((item, i) => {
