@@ -3096,3 +3096,35 @@ button.np-lyric-line.is-active:hover { color: #fff; }
 @media (max-width: 860px) {
   .np-panel.is-full .np-lyric-line.is-active { transform: translateX(0) scale(1.035); }
 }
+
+/* Side lyrics sheet: pure typographic focus, no selection-box highlight */
+.np-panel-lyrics:not(.is-full) .np-lyric-line {
+  margin: 0;
+  padding: 9px 0;
+  border-radius: 0;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: calc(var(--np-lyric-size) * 1.12);
+  line-height: 1.5;
+}
+.np-panel-lyrics:not(.is-full) .np-lyric-line:not(.is-active) {
+  opacity: calc(0.06 + var(--np-focus) * 0.5);
+  filter: blur(calc((1 - var(--np-focus)) * 0.55px));
+}
+.np-panel-lyrics:not(.is-full) .np-lyric-line.is-active {
+  transform: translateX(0) scale(1.055);
+  background: none !important;
+  box-shadow: none !important;
+  font-weight: 700;
+  filter: drop-shadow(0 0 24px var(--np-accent-line));
+  animation: none;
+}
+.np-panel-lyrics:not(.is-full) .np-lyric-line.is-active::before { display: none; }
+@media (max-width: 860px) {
+  .np-panel-lyrics:not(.is-full) .np-lyric-line {
+    font-size: calc(var(--np-lyric-size) * 1.06);
+  }
+  .np-panel-lyrics:not(.is-full) .np-lyric-line.is-active {
+    transform: translateX(0) scale(1.035);
+  }
+}
