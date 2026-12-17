@@ -7,7 +7,6 @@ import { GlassSelect } from "../components/liquid-glass/glass-select";
 import { GlassInput } from "../components/liquid-glass/glass-input";
 import { GlassTabs } from "../components/liquid-glass/glass-tabs";
 import { GlassPopover, GlassPopoverClose, GlassPopoverContent, GlassPopoverDescription, GlassPopoverTitle, GlassPopoverTrigger } from "../components/liquid-glass/glass-popover";
-import { Checkbox } from "../components/liquid-glass/controls/Checkbox";
 import { toast } from "../shell/Toaster";
 import { go } from "../nav";
 import { Nav } from "../shell/Nav";
@@ -39,6 +38,28 @@ const REGION_TEXT: Record<string, string> = {
   probe_failed: "探测失败",
   rewrite_failed: "改写失败"
 };
+
+/** 任务页选项胶囊:比原生小方框更清晰的选中态。 */
+function JobOptionChip({ checked, onChange, label, compact = false }: { checked: boolean; onChange: (v: boolean) => void; label: string; compact?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      className={`job-option-chip${checked ? " is-on" : ""}${compact ? " job-option-chip--compact" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="job-option-mark" aria-hidden>
+        {checked && (
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor">
+            <path d="M2.2 6.2 4.9 8.9 9.8 3.3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
+      </span>
+      <span>{label}</span>
+    </button>
+  );
+}
 
 function rowOf(j: Job): Row {
   const { tracks, log, ...rest } = j;
@@ -327,7 +348,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
             </div>
             <div className="job-options">
               <div className="job-option-line">
-                <Checkbox label="目标区没有时自动找等价记录（有下错风险）" checked={autoMatch} onChange={setAutoMatch} size="sm" />
+                <JobOptionChip label="目标区没有时自动找等价记录（有下错风险）" checked={autoMatch} onChange={setAutoMatch} />
                 <GlassPopover from="top">
                   <GlassPopoverTrigger className="h-6 w-6 shrink-0 px-0 text-[11px]" aria-label="自动匹配说明" title="自动匹配说明">?</GlassPopoverTrigger>
                   <GlassPopoverContent>
@@ -341,14 +362,14 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
                   </GlassPopoverContent>
                 </GlassPopover>
               </div>
-              <Checkbox label="覆盖歌词选项" checked={override} onChange={setOverride} size="sm" />
-              <Checkbox label="仅下载到本机（下载后删除临时文件）" checked={direct} onChange={setDirect} size="sm" />
+              <JobOptionChip label="覆盖歌词选项" checked={override} onChange={setOverride} />
+              <JobOptionChip label="仅下载到本机（下载后删除临时文件）" checked={direct} onChange={setDirect} />
             </div>
             {override && (
               <div className="grid gap-3 border-t border-white/[0.07] pt-4 sm:grid-cols-2 lg:grid-cols-3">
-                <div className="flex gap-4 text-[12px] text-[var(--muted)]">
-                  <Checkbox label="写入歌词标签" checked={!!opts.embedLrc} onChange={(v) => setOpts({ ...opts, embedLrc: v })} size="sm" />
-                  <Checkbox label="另存 .lrc" checked={!!opts.saveLrcFile} onChange={(v) => setOpts({ ...opts, saveLrcFile: v })} size="sm" />
+                <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--muted)]">
+                  <JobOptionChip compact label="写入歌词标签" checked={!!opts.embedLrc} onChange={(v) => setOpts({ ...opts, embedLrc: v })} />
+                  <JobOptionChip compact label="另存 .lrc" checked={!!opts.saveLrcFile} onChange={(v) => setOpts({ ...opts, saveLrcFile: v })} />
                 </div>
                 <GlassSelect label="歌词粒度" value={opts.lrcType || "lyrics"} onValueChange={(v) => setOpts({ ...opts, lrcType: v || "lyrics" })} options={[{ value: "lyrics", label: "逐行" }, { value: "syllable-lyrics", label: "逐字" }]} />
                 <GlassSelect label="附加内容" value={opts.lrcExtra || ""} onValueChange={(v) => setOpts({ ...opts, lrcExtra: v || "" })} options={[{ value: "", label: "无" }, { value: "translation", label: "翻译" }, { value: "pronunciation", label: "罗马音" }]} />
