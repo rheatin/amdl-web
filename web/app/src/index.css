@@ -530,25 +530,147 @@ a {
 
 /* ---------------------------------------------------------------- login */
 .login-page {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 40px 20px;
+  padding: 48px 32px;
+  position: relative;
+  overflow: hidden;
 }
-.login-inner { width: min(100%, 420px); }
-.login-brand { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; margin-bottom: 24px; }
+.login-page::before {
+  content: "";
+  position: fixed;
+  width: 760px;
+  height: 760px;
+  left: -240px;
+  top: -300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(230, 207, 170, 0.13), transparent 68%);
+  filter: blur(14px);
+  pointer-events: none;
+}
+.login-page::after {
+  content: "";
+  position: fixed;
+  width: 580px;
+  height: 580px;
+  right: -180px;
+  bottom: -260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.045), transparent 70%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+.login-inner {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 1080px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
+  align-items: center;
+  gap: 72px;
+}
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  text-align: left;
+  margin-bottom: 0;
+}
+.login-brand .login-brand-mark {
+  width: 66px;
+  height: 66px;
+  border-radius: 21px;
+  margin-bottom: 8px;
+}
+.login-brand .login-brand-mark svg { width: 32px; height: 32px; }
+.login-eyebrow,
+.login-form-eyebrow {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.2em;
+  color: var(--accent);
+}
+.login-form-eyebrow { margin-bottom: 8px; }
+.login-wordmark {
+  margin: 0;
+  font-size: clamp(48px, 5vw, 68px);
+  line-height: 0.96;
+  letter-spacing: -0.06em;
+  font-weight: 700;
+  color: #f7f2e9;
+}
+.login-tagline {
+  max-width: 380px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+.login-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.login-features li {
+  padding: 7px 13px;
+  border: 1px solid rgba(230, 207, 170, 0.16);
+  border-radius: 999px;
+  background: rgba(230, 207, 170, 0.055);
+  color: rgba(244, 231, 208, 0.8);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
 .login-form-block {
-  padding: 26px 26px 24px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.018));
-  box-shadow: 0 30px 80px -46px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(18px) saturate(1.15);
+  width: 100%;
+  padding: 34px 30px 30px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 28px;
+  background: linear-gradient(180deg, rgba(31, 28, 24, 0.62), rgba(13, 12, 11, 0.68));
+  box-shadow: 0 42px 110px -46px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(26px) saturate(1.2);
 }
-.login-form-block h1 { text-align: center; }
+.login-form-block h1 {
+  text-align: left;
+  font-size: 25px;
+  letter-spacing: -0.035em;
+}
+.login-form-sub {
+  margin-bottom: 22px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.login-form-block form { gap: 14px; }
+.login-form-block label > span:first-child {
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+}
+@media (max-width: 899px) {
+  .login-inner {
+    width: min(100%, 430px);
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .login-brand { align-items: center; text-align: center; }
+  .login-brand .login-brand-mark { width: 54px; height: 54px; border-radius: 17px; margin-bottom: 2px; }
+  .login-wordmark { font-size: 42px; }
+  .login-tagline { font-size: 13.5px; line-height: 1.65; }
+  .login-tagline br { display: none; }
+  .login-features { justify-content: center; margin-top: 6px; }
+}
 @media (max-width: 480px) {
-  .login-page { padding: 28px 16px; }
-  .login-form-block { padding: 22px 18px 20px; border-radius: 18px; }
+  .login-page { padding: 26px 16px; }
+  .login-brand { gap: 10px; }
+  .login-wordmark { font-size: 36px; }
+  .login-features { gap: 6px; }
+  .login-features li { padding: 6px 10px; font-size: 11px; }
+  .login-form-block { padding: 24px 18px 20px; border-radius: 22px; }
+  .login-form-block h1 { text-align: center; }
+  .login-form-sub { text-align: center; margin-bottom: 18px; }
+  .login-form-eyebrow { text-align: center; }
 }
 
 /* 自定义链接/行没有原生按钮的 focus 样式，补一个统一的键盘可见环。 */

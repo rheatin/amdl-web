@@ -40,18 +40,29 @@ export function Login({ boot }: { boot: LoginBoot }) {
               <path d="M11 17V6l7 2" />
             </svg>
           </span>
-          <div className="text-xl font-semibold tracking-tight">amdl-web</div>
-          <p className="text-[13px] leading-relaxed text-[var(--muted)]">
-            自托管 Apple Music 下载站点
+          <span className="login-eyebrow">SELF-HOSTED MUSIC ARCHIVE</span>
+          <h2 className="login-wordmark">amdl-web</h2>
+          <p className="login-tagline">
+            自托管 Apple Music 下载与本地聆听。
             <br />
-            无损 · Dolby Atmos · AAC
+            无损 · Dolby Atmos · AAC · Jellyfin
           </p>
+          <ul className="login-features" aria-label="主要功能">
+            <li>专辑下载</li>
+            <li>本地音乐库</li>
+            <li>Jellyfin 播放</li>
+            <li>在线歌词</li>
+          </ul>
         </div>
 
         <div className="login-form-block">
-        <h1 className="mb-4 text-center text-2xl font-semibold tracking-tight">
+        <p className="login-form-eyebrow">{firstRun ? "FIRST RUN" : "WELCOME BACK"}</p>
+        <h1 className="mb-1 text-left text-2xl font-semibold tracking-tight">
           {firstRun ? "创建管理员账号" : "登录"}
         </h1>
+        <p className="login-form-sub">
+          {firstRun ? "账号只保存在这台设备上。" : "继续管理下载、音乐库与本地播放。"}
+        </p>
 
         {firstRun && (
           <p className="mb-4 text-[13px] text-[var(--muted)]">用户名 ≥2 字符，密码 ≥8 位。账号只存在本机。</p>
