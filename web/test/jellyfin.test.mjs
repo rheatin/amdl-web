@@ -45,6 +45,7 @@ const trackFlac = {
     IndexNumber: 1,
     RunTimeTicks: 2000000000,
     Container: "flac",
+    UserData: { PlayCount: 3, Played: true, LastPlayedDate: new Date().toISOString() },
     MediaSources: [{ Container: "flac", MediaStreams: [{ Type: "Audio", Codec: "flac" }] }]
 };
 const trackApe = {
@@ -57,6 +58,7 @@ const trackApe = {
     IndexNumber: 2,
     RunTimeTicks: 3000000000,
     Container: "ape",
+    UserData: { PlayCount: 0, Played: false },
     MediaSources: [{ Container: "ape", MediaStreams: [{ Type: "Audio", Codec: "ape" }] }]
 };
 
@@ -175,6 +177,22 @@ try {
         assert.equal(j.items[0].name, "Test Album");
         assert.equal(j.items[0].artist, "Tester");
         assert.equal(j.items[0].imageTag, "tag-a1");
+    });
+
+    await check("随机专辑列表支持 seed", async () => {
+        const j = await (await get("/api/jellyfin/albums?limit=10&sort=random&seed=test-a")).json();
+        assert.equal(j.total, 1);
+        assert.equal(j.items[0].id, "a1");
+    });
+
+    await check("随机歌曲优先未播放，并在同 seed 下稳定分页", async () => {
+        const first = await (await get("/api/jellyfin/tracks?limit=1&offset=0&sort=random&seed=stable")).json();
+        const second = await (await get("/api/jellyfin/tracks?limit=1&offset=1&sort=random&seed=stable")).json();
+        const again = await (await get("/api/jellyfin/tracks?limit=1&offset=0&sort=random&seed=stable")).json();
+        assert.equal(first.total, 2);
+        assert.equal(first.items[0].id, "t2", "未播放的 t2 应排在第一页");
+        assert.equal(second.items[0].id, "t1");
+        assert.equal(again.items[0].id, "t2");
     });
 
     await check("专辑详情返回曲目与容器信息", async () => {

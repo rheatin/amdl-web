@@ -269,8 +269,8 @@ export async function jellyfinStatus(force = false): Promise<JfStatus> {
     }, force);
 }
 
-export type AlbumQuery = { offset?: number; limit?: number; sort?: string; q?: string; force?: boolean };
-export type ListQuery = { offset?: number; limit?: number; q?: string; force?: boolean };
+export type AlbumQuery = { offset?: number; limit?: number; sort?: string; q?: string; seed?: string; force?: boolean };
+export type ListQuery = { offset?: number; limit?: number; sort?: string; q?: string; seed?: string; force?: boolean };
 
 const ITEM_FIELDS = [
     "PrimaryImageAspectRatio",
@@ -305,11 +305,103 @@ function pageParams(offset: number, limit: number, extra: Record<string, string>
     }).toString();
 }
 
+const ALL_TTL = 5 * 60_000;
+const RANKED_TTL = 5 * 60_000;
+const RANKED_MAX = 32;
+const rankedMemo = new Map<string, { at: number; items: JfItem[] }>();
+
+/** 拉全量目录（只用于随机排序）；原始条目缓存 5 分钟，分页时只需重新切片。 */
+async function allItems(type: string, q: string): Promise<JfItem[]> {
+    return memoize(`all:${type}:${q}`, ALL_TTL, async () => {
+        const path = await userPath("/Items");
+        const extra = {
+            IncludeItemTypes: type,
+            ...(q ? { SearchTerm: q } : {})
+        };
+        const pageSize = 500;
+        const first = await getJson<{ Items?: unknown[]; TotalRecordCount?: number }>(`${path}?${pageParams(0, pageSize, extra)}`);
+        const total = num(first.TotalRecordCount) ?? first.Items?.length ?? 0;
+        const pages = Math.max(1, Math.ceil(total / pageSize));
+        const head = (first.Items || []).map(asRecord);
+        if (pages === 1) return head;
+        const chunks: JfItem[][] = new Array(pages - 1);
+        let next = 1;
+        const workers = Array.from({ length: Math.min(4, pages - 1) }, async () => {
+            while (true) {
+                const page = next++;
+                if (page >= pages) break;
+                const data = await getJson<{ Items?: unknown[] }>(`${path}?${pageParams(page * pageSize, pageSize, extra)}`);
+                chunks[page - 1] = (data.Items || []).map(asRecord);
+            }
+        });
+        await Promise.all(workers);
+        return head.concat(...chunks);
+    });
+}
+
+function seededRank(seed: string, id: string): number {
+    let h = 2166136261;
+    const text = `${seed}\u0000${id}`;
+    for (let i = 0; i < text.length; i += 1) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+}
+
+/** 0 未播放 · 1 30 天前 · 2 7–30 天前 · 3 最近七天播放过。同档内由 seed 决定随机顺序。 */
+function randomPriority(item: JfItem, now: number): number {
+    const userData = asRecord(item["UserData"]);
+    const count = num(userData["PlayCount"]) ?? 0;
+    if (count <= 0) return 0;
+    const played = Date.parse(str(userData["LastPlayedDate"]));
+    if (!Number.isFinite(played)) return 1;
+    const days = (now - played) / 86_400_000;
+    if (days >= 30) return 1;
+    if (days >= 7) return 2;
+    return 3;
+}
+
+function rankedRandom(type: string, q: string, seed: string, items: JfItem[]): JfItem[] {
+    const key = `${type}:${q}:${seed}`;
+    const hit = rankedMemo.get(key);
+    if (hit && Date.now() - hit.at < RANKED_TTL) return hit.items;
+    const now = Date.now();
+    const ranked = items
+        .map((item) => ({
+            item,
+            priority: randomPriority(item, now),
+            rank: seededRank(seed, str(item["Id"]))
+        }))
+        .sort((a, b) => a.priority - b.priority || a.rank - b.rank || str(a.item["Id"]).localeCompare(str(b.item["Id"])))
+        .map((x) => x.item);
+    rankedMemo.set(key, { at: Date.now(), items: ranked });
+    if (rankedMemo.size > RANKED_MAX) {
+        const oldest = rankedMemo.keys().next().value;
+        if (oldest !== undefined) rankedMemo.delete(oldest);
+    }
+    return ranked;
+}
+
+async function randomPage<T>(type: string, q: string, seed: string, offset: number, limit: number, map: (item: JfItem) => T): Promise<JfPage<T>> {
+    const all = await allItems(type, q);
+    const ranked = rankedRandom(type, q, seed || "0", all);
+    return {
+        items: ranked.slice(offset, offset + limit).map(map),
+        total: ranked.length,
+        offset,
+        limit
+    };
+}
+
 export async function jellyfinAlbums(input: AlbumQuery = {}): Promise<JfPage<JfAlbum>> {
     const offset = clamp(input.offset, 0, 100_000, 0);
     const limit = clamp(input.limit, 1, 100, 48);
     const q = (input.q || "").trim();
     const sort = input.sort || "name";
+    if (sort === "random") {
+        return randomPage("MusicAlbum", q, String(input.seed ?? ""), offset, limit, mapAlbum);
+    }
     const sortBy = sort === "recent" ? "DateCreated,SortName" : sort === "year" ? "ProductionYear,SortName" : sort === "artist" ? "AlbumArtist,SortName" : "SortName";
     const sortOrder = sort === "recent" ? "Descending" : "Ascending";
     const key = `albums:${offset}:${limit}:${sort}:${q}`;
@@ -358,7 +450,11 @@ export async function jellyfinTracks(input: ListQuery = {}): Promise<JfPage<JfTr
     const offset = clamp(input.offset, 0, 100_000, 0);
     const limit = clamp(input.limit, 1, 100, 60);
     const q = (input.q || "").trim();
-    const key = `tracks:${offset}:${limit}:${q}`;
+    const sort = input.sort || "name";
+    if (sort === "random") {
+        return randomPage("Audio", q, String(input.seed ?? ""), offset, limit, mapTrack);
+    }
+    const key = `tracks:${offset}:${limit}:${sort}:${q}`;
     return memoize(key, LIST_TTL, async () => {
         const path = await userPath("/Items");
         const params = pageParams(offset, limit, {

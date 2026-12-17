@@ -1388,6 +1388,7 @@ app.get("/api/jellyfin/albums", requireAuth, async (req: Request, res: Response)
             limit: queryInt(req.query["limit"], 48),
             sort: String(req.query["sort"] ?? "name"),
             q: String(req.query["q"] ?? ""),
+            seed: String(req.query["seed"] ?? ""),
             force: String(req.query["refresh"] ?? "") === "1"
         }));
     } catch (err) {
@@ -1413,7 +1414,9 @@ app.get("/api/jellyfin/tracks", requireAuth, async (req: Request, res: Response)
         res.json(await jellyfinTracks({
             offset: queryInt(req.query["offset"], 0),
             limit: queryInt(req.query["limit"], 60),
+            sort: String(req.query["sort"] ?? "name"),
             q: String(req.query["q"] ?? ""),
+            seed: String(req.query["seed"] ?? ""),
             force: String(req.query["refresh"] ?? "") === "1"
         }));
     } catch (err) {

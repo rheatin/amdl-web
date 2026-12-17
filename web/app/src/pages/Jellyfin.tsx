@@ -30,7 +30,7 @@ import { go } from "../nav";
 
 type JellyfinBoot = Extract<Boot, { path: "jellyfin" }>;
 type Tab = "albums" | "artists" | "tracks";
-type AlbumSort = "recent" | "name" | "year" | "artist";
+type AlbumSort = "random" | "recent" | "name" | "year" | "artist";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "albums", label: "专辑" },
@@ -39,18 +39,24 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 
 const ALBUM_SORT_LABEL: Record<AlbumSort, string> = {
+  random: "随机",
   recent: "最近添加",
   name: "名称",
   year: "年份",
   artist: "艺人"
 };
-const ALBUM_SORT_KEYS = Object.keys(ALBUM_SORT_LABEL) as AlbumSort[];
+const ALBUM_SORT_KEYS: AlbumSort[] = ["random", "recent", "name", "year", "artist"];
 const ALBUM_LIMIT = 48;
 const ARTIST_LIMIT = 60;
 const TRACK_LIMIT = 50;
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+/** 每次进入页面或点「换一批」换一个 seed；同一次浏览内翻页沿用同一个 seed。 */
+function makeSeed(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function toPlayable(t: JfTrack): Playable {
@@ -335,10 +341,12 @@ function SetupCard({ base }: { base: string }) {
 
 function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: PlayerApi; refreshNonce: number }) {
   const [tab, setTab] = useState<Tab>("albums");
-  const [sort, setSort] = useState<AlbumSort>("recent");
+  const [sort, setSort] = useState<AlbumSort>("random");
+  const [seed, setSeed] = useState(makeSeed);
   const [albums, setAlbums] = useState<JfPage<JfAlbum> | null>(null);
   const [artists, setArtists] = useState<JfPage<JfArtist> | null>(null);
   const [tracks, setTracks] = useState<JfPage<JfTrack> | null>(null);
+  const [allBusy, setAllBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [moreLoading, setMoreLoading] = useState(false);
@@ -355,14 +363,14 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
 
     const req =
       tab === "albums"
-        ? api.jellyfinAlbums({ offset: 0, limit: ALBUM_LIMIT, sort, refresh: force }).then((page) => {
+        ? api.jellyfinAlbums({ offset: 0, limit: ALBUM_LIMIT, sort, seed: sort === "random" ? seed : undefined, refresh: force }).then((page) => {
             if (!cancelled) setAlbums(page);
           })
         : tab === "artists"
           ? api.jellyfinArtists({ offset: 0, limit: ARTIST_LIMIT, refresh: force }).then((page) => {
               if (!cancelled) setArtists(page);
             })
-          : api.jellyfinTracks({ offset: 0, limit: TRACK_LIMIT, refresh: force }).then((page) => {
+          : api.jellyfinTracks({ offset: 0, limit: TRACK_LIMIT, sort: "random", seed, refresh: force }).then((page) => {
               if (!cancelled) setTracks(page);
             });
 
@@ -376,20 +384,30 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
     return () => {
       cancelled = true;
     };
-  }, [tab, sort, refreshNonce, attempt]);
+  }, [tab, sort, seed, refreshNonce, attempt]);
 
   async function loadMore() {
     if (moreLoading) return;
     setMoreLoading(true);
     try {
       if (tab === "albums" && albums) {
-        const next = await api.jellyfinAlbums({ offset: albums.items.length, limit: ALBUM_LIMIT, sort });
+        const next = await api.jellyfinAlbums({
+          offset: albums.items.length,
+          limit: ALBUM_LIMIT,
+          sort,
+          seed: sort === "random" ? seed : undefined
+        });
         setAlbums((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
       } else if (tab === "artists" && artists) {
         const next = await api.jellyfinArtists({ offset: artists.items.length, limit: ARTIST_LIMIT });
         setArtists((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
       } else if (tab === "tracks" && tracks) {
-        const next = await api.jellyfinTracks({ offset: tracks.items.length, limit: TRACK_LIMIT });
+        const next = await api.jellyfinTracks({
+          offset: tracks.items.length,
+          limit: TRACK_LIMIT,
+          sort: "random",
+          seed
+        });
         setTracks((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
       }
     } catch (e) {
@@ -399,28 +417,83 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
     }
   }
 
+  function reroll() {
+    setSeed(makeSeed());
+  }
+
+  async function playAllRandom() {
+    if (allBusy) return;
+    setAllBusy(true);
+    try {
+      const allSeed = makeSeed();
+      const first = await api.jellyfinTracks({ offset: 0, limit: 100, sort: "random", seed: allSeed });
+      const pages = Math.ceil(first.total / 100);
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(0, pages - 1) }, (_, i) =>
+          api.jellyfinTracks({ offset: (i + 1) * 100, limit: 100, sort: "random", seed: allSeed })
+        )
+      );
+      const all = [...first.items, ...rest.flatMap((page) => page.items)];
+      if (!all.length) {
+        toast.error("音乐库还没有歌曲");
+        return;
+      }
+      playTracks(all, 0, player);
+      toast.success(`已随机播放全部 ${all.length} 首`);
+    } catch (e) {
+      toast.error("读取全部歌曲失败", { description: errText(e) });
+    } finally {
+      setAllBusy(false);
+    }
+  }
+
   return (
     <section>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="max-w-full overflow-x-auto pb-1">
           <GlassTabs<Tab> aria-label="本地音乐分类" value={tab} onValueChange={setTab} options={TABS} size="sm" />
         </div>
-        {tab === "albums" && (
-          <GlassMenu>
-            <GlassMenuTrigger className="h-10 shrink-0 px-4 text-[12px]">
-              排序<span className="hidden sm:inline"> · {ALBUM_SORT_LABEL[sort]}</span>
-            </GlassMenuTrigger>
-            <GlassMenuContent align="end">
-              <GlassMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as AlbumSort)}>
-                {ALBUM_SORT_KEYS.map((key) => (
-                  <GlassMenuRadioItem key={key} value={key}>
-                    {ALBUM_SORT_LABEL[key]}
-                  </GlassMenuRadioItem>
-                ))}
-              </GlassMenuRadioGroup>
-            </GlassMenuContent>
-          </GlassMenu>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === "tracks" && (
+            <GlassButton
+              size="sm"
+              material="tinted"
+              className="h-10 accent-solid px-4 text-white"
+              onClick={() => void playAllRandom()}
+              disabled={allBusy}
+            >
+              {allBusy ? "正在整理…" : "随机播放全部"}
+            </GlassButton>
+          )}
+          {(tab === "tracks" || (tab === "albums" && sort === "random")) && (
+            <GlassButton size="sm" className="h-10 shrink-0 px-4 text-[12px]" onClick={reroll}>
+              换一批
+            </GlassButton>
+          )}
+          {tab === "albums" && (
+            <GlassMenu>
+              <GlassMenuTrigger className="h-10 shrink-0 px-4 text-[12px]">
+                排序<span className="hidden sm:inline"> · {ALBUM_SORT_LABEL[sort]}</span>
+              </GlassMenuTrigger>
+              <GlassMenuContent align="end">
+                <GlassMenuRadioGroup
+                  value={sort}
+                  onValueChange={(v) => {
+                    const next = v as AlbumSort;
+                    if (next === "random" && sort !== "random") setSeed(makeSeed());
+                    setSort(next);
+                  }}
+                >
+                  {ALBUM_SORT_KEYS.map((key) => (
+                    <GlassMenuRadioItem key={key} value={key}>
+                      {ALBUM_SORT_LABEL[key]}
+                    </GlassMenuRadioItem>
+                  ))}
+                </GlassMenuRadioGroup>
+              </GlassMenuContent>
+            </GlassMenu>
+          )}
+        </div>
       </div>
 
       {error ? (

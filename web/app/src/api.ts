@@ -272,13 +272,14 @@ export const api = {
     ),
   ceilings: async (): Promise<Ceilings> => (await getJson<{ ceilings: Ceilings }>("/api/config")).ceilings,
   jellyfinStatus: (refresh = false) => getJson<JfStatus>(`/api/jellyfin/status${refresh ? "?refresh=1" : ""}`),
-  jellyfinAlbums: (params: { offset?: number; limit?: number; sort?: string; q?: string; refresh?: boolean } = {}) =>
+  jellyfinAlbums: (params: { offset?: number; limit?: number; sort?: string; q?: string; seed?: string; refresh?: boolean } = {}) =>
     getJson<JfPage<JfAlbum>>(
       `/api/jellyfin/albums${query({
         offset: params.offset !== undefined ? String(params.offset) : "",
         limit: params.limit !== undefined ? String(params.limit) : "",
         sort: params.sort,
         q: params.q,
+        seed: params.seed,
         refresh: params.refresh ? "1" : ""
       })}`
     ),
@@ -291,11 +292,13 @@ export const api = {
         refresh: params.refresh ? "1" : ""
       })}`
     ),
-  jellyfinTracks: (params: { offset?: number; limit?: number; q?: string; refresh?: boolean } = {}) =>
+  jellyfinTracks: (params: { offset?: number; limit?: number; sort?: string; seed?: string; q?: string; refresh?: boolean } = {}) =>
     getJson<JfPage<JfTrack>>(
       `/api/jellyfin/tracks${query({
         offset: params.offset !== undefined ? String(params.offset) : "",
         limit: params.limit !== undefined ? String(params.limit) : "",
+        sort: params.sort,
+        seed: params.seed,
         q: params.q,
         refresh: params.refresh ? "1" : ""
       })}`
