@@ -355,7 +355,7 @@ function FieldControl({ field, value, onChange, dirty, className = "" }: { field
         <GlassSelect
           label=""
           value={shown || undefined}
-          placeholder="未设置（引擎默认）"
+          placeholder="未设置 · 默认"
           onValueChange={(v) => onChange(!v || v === "__none" ? "" : v)}
           options={options}
           className="w-full"
@@ -374,7 +374,7 @@ function FieldControl({ field, value, onChange, dirty, className = "" }: { field
         onValueChange={onChange}
         inputMode={field.numeric ? "numeric" : undefined}
         clearable={false}
-        placeholder={meta.hint || "未设置（引擎用默认值）"}
+        placeholder={meta.hint || "未设置 · 默认"}
       />
       {dirty && <span className="field-dirty">未保存</span>}
     </label>

@@ -708,6 +708,7 @@ function ArtistDetail({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [brokenCover, setBrokenCover] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -729,10 +730,14 @@ function ArtistDetail({
     };
   }, [artistId, refreshNonce, attempt]);
 
+  useEffect(() => {
+    setBrokenCover(false);
+  }, [artistId]);
+
   const artist = detail?.artist ?? null;
   const albums = detail?.albums ?? [];
   const topTracks = detail?.topTracks ?? [];
-  const cover = artist?.imageTag ? jfCover(artist.id, artist.imageTag, 600) : "";
+  const cover = !brokenCover && artist?.imageTag ? jfCover(artist.id, artist.imageTag, 600) : "";
 
   return (
     <>
@@ -757,16 +762,33 @@ function ArtistDetail({
         </div>
       ) : artist ? (
         <>
-          <div className="jf-detail-hero">
+          <div className="jf-detail-hero jf-artist-hero">
             {cover ? <img className="jf-detail-bg" src={cover} alt="" aria-hidden /> : null}
             <div className="jf-detail-head">
-              {cover ? (
-                <img className="jf-detail-art" src={cover} alt={`${artist.name} 头像`} />
-              ) : (
-                <div className="jf-detail-art jf-artist-fallback" aria-hidden>
-                  {(artist.name || "♪").slice(0, 1).toUpperCase()}
-                </div>
-              )}
+              <div className="jf-artist-portrait-wrap">
+                {cover ? (
+                  <img
+                    className="jf-detail-art"
+                    src={cover}
+                    alt={`${artist.name} 头像`}
+                    onError={() => setBrokenCover(true)}
+                  />
+                ) : (
+                  <div className="jf-detail-art jf-artist-fallback" aria-hidden>
+                    {(artist.name || "♪").slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                {topTracks.length > 0 ? (
+                  <button
+                    type="button"
+                    className="jf-artist-play"
+                    aria-label={`播放 ${artist.name} 的热门曲目`}
+                    onClick={() => playTracks(topTracks, 0, player)}
+                  >
+                    ▶
+                  </button>
+                ) : null}
+              </div>
               <div className="min-w-0">
                 <div className="label">艺人</div>
                 <h2 className="item-title break-words">{artist.name}</h2>
