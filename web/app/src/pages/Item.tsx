@@ -204,7 +204,7 @@ export function Item({ boot }: { boot: ItemBoot }) {
                           material={i === 0 ? "tinted" : "clear"}
                           className={
                             "h-12 gap-2 " +
-                            (i === 0 ? "bg-sky-500 px-5 text-white" : "px-4 text-[var(--fg)]")
+                            (i === 0 ? "accent-solid px-5 text-white" : "px-4 text-[var(--fg)]")
                           }
                           onClick={() => void downloadAll(q.codec)}
                           disabled={allBusy}

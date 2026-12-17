@@ -642,7 +642,7 @@ function AlbumDetail({
                   <GlassButton
                     size="lg"
                     material="tinted"
-                    className="h-12 gap-2 bg-sky-500 px-5 text-white"
+                    className="h-12 gap-2 accent-solid px-5 text-white"
                     disabled={tracks.length === 0}
                     onClick={() => playTracks(tracks, 0, player)}
                   >
@@ -806,7 +806,7 @@ function ArtistDetail({
                   <GlassButton
                     size="lg"
                     material="tinted"
-                    className="h-12 gap-2 bg-sky-500 px-5 text-white"
+                    className="h-12 gap-2 accent-solid px-5 text-white"
                     disabled={topTracks.length === 0}
                     onClick={() => playTracks(topTracks, 0, player)}
                   >
@@ -1028,7 +1028,8 @@ function AlbumSpotlight({ album, base, player }: { album: JfAlbum; base: string;
         <div className="jf-spotlight-actions">
           <GlassButton
             size="md"
-            className="h-11 bg-sky-500 px-4 text-white"
+            material="tinted"
+            className="h-11 accent-solid px-4 text-white"
             disabled={busy}
             onClick={() => void play()}
           >

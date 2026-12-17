@@ -185,8 +185,8 @@ export function NavProvider({
     <Ctx.Provider value={{ boot, navigate }}>
       <div
         aria-hidden
-        className={`pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-[#2ee6ff] transition-opacity duration-200 ${pending ? "opacity-100" : "opacity-0"}`}
-        style={{ boxShadow: "0 0 12px #2ee6ff" }}
+        className={`pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-[#e6cfaa] transition-opacity duration-200 ${pending ? "opacity-100" : "opacity-0"}`}
+        style={{ boxShadow: "0 0 12px #e6cfaa" }}
       />
       {render(boot)}
       {children}

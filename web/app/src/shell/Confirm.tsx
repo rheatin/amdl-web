@@ -52,7 +52,7 @@ export function useConfirm() {
           ) : (
             <div className="flex justify-end gap-2">
               <GlassButton size="sm" onClick={() => close(false)}>取消</GlassButton>
-              <GlassButton size="sm" material="tinted" className="bg-sky-500 text-white" onClick={() => close(true)}>
+              <GlassButton size="sm" material="tinted" className="accent-solid text-white" onClick={() => close(true)}>
                 {pending?.confirmLabel || "确定"}
               </GlassButton>
             </div>

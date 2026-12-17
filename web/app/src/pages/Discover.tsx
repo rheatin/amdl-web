@@ -262,7 +262,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
                 <GlassButton
                   size="md"
                   material="tinted"
-                  className="h-11 bg-sky-500 px-6 text-white"
+                  className="h-11 accent-solid px-6 text-white"
                   onClick={openSearch}
                   aria-label="展开搜索"
                 >

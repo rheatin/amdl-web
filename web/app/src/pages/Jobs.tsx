@@ -321,7 +321,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
                 options={boot.regions.map((o) => ({ value: o.value || "__default", label: o.value ? o.label : "跟随链接" }))}
                 className="w-full sm:w-48"
               />
-              <GlassButton type="submit" material="tinted" className="h-12 bg-sky-500 px-6 text-white" disabled={busy}>
+              <GlassButton type="submit" material="tinted" className="h-12 accent-solid px-6 text-white" disabled={busy}>
                 {busy ? "解析中…" : /^https?:\/\/(music|classical)\.apple\.com\//i.test(url.trim()) ? "加入队列" : "搜索"}
               </GlassButton>
             </div>

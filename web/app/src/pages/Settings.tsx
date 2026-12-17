@@ -247,7 +247,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                   <span className="mb-2 block text-[12px] text-[var(--muted)]">验证码</span>
                   <GlassInput size="lg" className="w-full" value={code} onValueChange={setCode} inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码" />
                 </label>
-                <GlassButton type="submit" material="tinted" className="h-11 bg-sky-500 px-5 text-white">提交</GlassButton>
+                <GlassButton type="submit" material="tinted" className="h-11 accent-solid px-5 text-white">提交</GlassButton>
                 {tfa && <span className="text-[12px] text-[var(--muted)]">{tfa}</span>}
               </form>
             </section>
@@ -296,7 +296,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
             <GlassButton
               size="sm"
               material="tinted"
-              className="bg-sky-500 text-white"
+              className="accent-solid text-white"
               onClick={() => void save()}
               disabled={saving}
             >

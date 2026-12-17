@@ -13,7 +13,7 @@ export function NotFound({ boot }: { boot: NotFoundBoot }) {
           <div className="notfound-card">
             <h1 className="notfound-code">404</h1>
             <p>{boot.message}</p>
-            <GlassButton asChild material="tinted" className="mt-6 bg-sky-500 text-white">
+            <GlassButton asChild material="tinted" className="mt-6 accent-solid text-white">
               <a href={boot.backHref}>{boot.backLabel}</a>
             </GlassButton>
           </div>

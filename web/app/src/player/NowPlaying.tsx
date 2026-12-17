@@ -43,7 +43,7 @@ function ListeningRoomStage({ playing }: { playing: boolean }) {
     if (!ctx) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let w = 1, h = 1, dpr = 1, raf = 0, last = 0, t = 0, styleAt = 0;
-    let accent = "#2ee6ff", accentText = "#a9f5ff";
+    let accent = "#e6cfaa", accentText = "#f4e5cb";
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -60,8 +60,8 @@ function ListeningRoomStage({ playing }: { playing: boolean }) {
       t += dt * (playingRef.current ? 1 : 0.18);
       if (!styleAt || now - styleAt > 500) {
         const rootStyle = getComputedStyle(document.documentElement);
-        accent = rootStyle.getPropertyValue("--accent").trim() || "#2ee6ff";
-        accentText = rootStyle.getPropertyValue("--accent-text").trim() || "#a9f5ff";
+        accent = rootStyle.getPropertyValue("--accent").trim() || "#e6cfaa";
+        accentText = rootStyle.getPropertyValue("--accent-text").trim() || "#f4e5cb";
         styleAt = now;
       }
       ctx.clearRect(0, 0, w, h);

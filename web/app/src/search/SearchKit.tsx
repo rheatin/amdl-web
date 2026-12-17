@@ -249,7 +249,7 @@ export function SearchForm({
     />
   );
   const submit = (
-    <GlassButton type="submit" material="tinted" className="h-12 shrink-0 gap-2 bg-sky-500 px-5 text-white">
+    <GlassButton type="submit" material="tinted" className="h-12 shrink-0 gap-2 accent-solid px-5 text-white">
       {search.state === "streaming" ? (
         <svg viewBox="0 0 24 24" className="h-4 w-4 animate-spin fill-none stroke-current stroke-2" aria-hidden>
           <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" strokeLinecap="round" />
