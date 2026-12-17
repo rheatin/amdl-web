@@ -207,6 +207,7 @@ export type JfAlbum = {
   trackCount: number | null;
   imageTag: string | null;
   genres: string[];
+  favorite: boolean;
 };
 
 export type JfArtist = {
@@ -230,6 +231,7 @@ export type JfTrack = {
   imageTag: string | null;
   container: string | null;
   codec: string | null;
+  favorite: boolean;
 };
 
 export type JfPage<T> = { items: T[]; total: number; offset: number; limit: number };

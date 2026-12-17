@@ -272,7 +272,7 @@ export const api = {
     ),
   ceilings: async (): Promise<Ceilings> => (await getJson<{ ceilings: Ceilings }>("/api/config")).ceilings,
   jellyfinStatus: (refresh = false) => getJson<JfStatus>(`/api/jellyfin/status${refresh ? "?refresh=1" : ""}`),
-  jellyfinAlbums: (params: { offset?: number; limit?: number; sort?: string; q?: string; seed?: string; refresh?: boolean } = {}) =>
+  jellyfinAlbums: (params: { offset?: number; limit?: number; sort?: string; q?: string; seed?: string; favorite?: boolean; refresh?: boolean } = {}) =>
     getJson<JfPage<JfAlbum>>(
       `/api/jellyfin/albums${query({
         offset: params.offset !== undefined ? String(params.offset) : "",
@@ -280,6 +280,7 @@ export const api = {
         sort: params.sort,
         q: params.q,
         seed: params.seed,
+        favorite: params.favorite ? "1" : "",
         refresh: params.refresh ? "1" : ""
       })}`
     ),
@@ -292,7 +293,7 @@ export const api = {
         refresh: params.refresh ? "1" : ""
       })}`
     ),
-  jellyfinTracks: (params: { offset?: number; limit?: number; sort?: string; seed?: string; q?: string; refresh?: boolean } = {}) =>
+  jellyfinTracks: (params: { offset?: number; limit?: number; sort?: string; seed?: string; q?: string; favorite?: boolean; refresh?: boolean } = {}) =>
     getJson<JfPage<JfTrack>>(
       `/api/jellyfin/tracks${query({
         offset: params.offset !== undefined ? String(params.offset) : "",
@@ -300,9 +301,11 @@ export const api = {
         sort: params.sort,
         seed: params.seed,
         q: params.q,
+        favorite: params.favorite ? "1" : "",
         refresh: params.refresh ? "1" : ""
       })}`
     ),
+  jellyfinSetFavorite: (id: string, favorite: boolean) => post<{ id: string; favorite: boolean }>("/api/jellyfin/favorite", { id, favorite }),
   jellyfinAlbum: (id: string) => getJson<JfAlbumDetail>(`/api/jellyfin/album/${encodeURIComponent(id)}`),
   jellyfinArtist: (id: string) => getJson<JfArtistDetail>(`/api/jellyfin/artist/${encodeURIComponent(id)}`),
   jellyfinSearch: (q: string) => getJson<JfSearch>(`/api/jellyfin/search?q=${encodeURIComponent(q)}`),

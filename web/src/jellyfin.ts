@@ -36,6 +36,7 @@ export type JfAlbum = {
     trackCount: number | null;
     imageTag: string | null;
     genres: string[];
+    favorite: boolean;
 };
 
 export type JfArtist = {
@@ -59,6 +60,7 @@ export type JfTrack = {
     imageTag: string | null;
     container: string | null;
     codec: string | null;
+    favorite: boolean;
 };
 
 export type JfPage<T> = { items: T[]; total: number; offset: number; limit: number };
@@ -175,6 +177,10 @@ function ticksToMs(value: unknown): number | null {
     return ticks === null ? null : Math.round(ticks / 10_000);
 }
 
+function isFavorite(item: JfItem): boolean {
+    return asRecord(item["UserData"])["IsFavorite"] === true;
+}
+
 function mapAlbum(item: JfItem): JfAlbum {
     const genres = Array.isArray(item["Genres"]) ? item["Genres"].filter((x): x is string => typeof x === "string") : [];
     return {
@@ -184,7 +190,8 @@ function mapAlbum(item: JfItem): JfAlbum {
         year: num(item["ProductionYear"]),
         trackCount: num(item["ChildCount"]) ?? num(item["RecursiveItemCount"]),
         imageTag: imageTag(item),
-        genres
+        genres,
+        favorite: isFavorite(item)
     };
 }
 
@@ -215,7 +222,8 @@ function mapTrack(item: JfItem): JfTrack {
         durationMs: ticksToMs(item["RunTimeTicks"] ?? source["RunTimeTicks"]),
         imageTag: imageTag(item) || null,
         container: str(source["Container"]) || str(item["Container"]) || null,
-        codec: str(stream["Codec"]) || null
+        codec: str(stream["Codec"]) || null,
+        favorite: isFavorite(item)
     };
 }
 
@@ -269,8 +277,8 @@ export async function jellyfinStatus(force = false): Promise<JfStatus> {
     }, force);
 }
 
-export type AlbumQuery = { offset?: number; limit?: number; sort?: string; q?: string; seed?: string; force?: boolean };
-export type ListQuery = { offset?: number; limit?: number; sort?: string; q?: string; seed?: string; force?: boolean };
+export type AlbumQuery = { offset?: number; limit?: number; sort?: string; q?: string; seed?: string; favoriteOnly?: boolean; force?: boolean };
+export type ListQuery = { offset?: number; limit?: number; sort?: string; q?: string; seed?: string; favoriteOnly?: boolean; force?: boolean };
 
 const ITEM_FIELDS = [
     "PrimaryImageAspectRatio",
@@ -311,11 +319,12 @@ const RANKED_MAX = 32;
 const rankedMemo = new Map<string, { at: number; items: JfItem[] }>();
 
 /** 拉全量目录（只用于随机排序）；原始条目缓存 5 分钟，分页时只需重新切片。 */
-async function allItems(type: string, q: string): Promise<JfItem[]> {
-    return memoize(`all:${type}:${q}`, ALL_TTL, async () => {
+async function allItems(type: string, q: string, favoriteOnly = false): Promise<JfItem[]> {
+    return memoize(`all:${type}:${q}:${favoriteOnly ? "fav" : "all"}`, ALL_TTL, async () => {
         const path = await userPath("/Items");
         const extra = {
             IncludeItemTypes: type,
+            ...(favoriteOnly ? { Filters: "IsFavorite" } : {}),
             ...(q ? { SearchTerm: q } : {})
         };
         const pageSize = 500;
@@ -383,9 +392,17 @@ function rankedRandom(type: string, q: string, seed: string, items: JfItem[]): J
     return ranked;
 }
 
-async function randomPage<T>(type: string, q: string, seed: string, offset: number, limit: number, map: (item: JfItem) => T): Promise<JfPage<T>> {
-    const all = await allItems(type, q);
-    const ranked = rankedRandom(type, q, seed || "0", all);
+async function randomPage<T>(
+    type: string,
+    q: string,
+    seed: string,
+    offset: number,
+    limit: number,
+    map: (item: JfItem) => T,
+    favoriteOnly = false
+): Promise<JfPage<T>> {
+    const all = await allItems(type, q, favoriteOnly);
+    const ranked = rankedRandom(`${type}:${favoriteOnly ? "fav" : "all"}`, q, seed || "0", all);
     return {
         items: ranked.slice(offset, offset + limit).map(map),
         total: ranked.length,
@@ -399,18 +416,20 @@ export async function jellyfinAlbums(input: AlbumQuery = {}): Promise<JfPage<JfA
     const limit = clamp(input.limit, 1, 100, 48);
     const q = (input.q || "").trim();
     const sort = input.sort || "name";
+    const favoriteOnly = input.favoriteOnly === true;
     if (sort === "random") {
-        return randomPage("MusicAlbum", q, String(input.seed ?? ""), offset, limit, mapAlbum);
+        return randomPage("MusicAlbum", q, String(input.seed ?? ""), offset, limit, mapAlbum, favoriteOnly);
     }
     const sortBy = sort === "recent" ? "DateCreated,SortName" : sort === "year" ? "ProductionYear,SortName" : sort === "artist" ? "AlbumArtist,SortName" : "SortName";
     const sortOrder = sort === "recent" ? "Descending" : "Ascending";
-    const key = `albums:${offset}:${limit}:${sort}:${q}`;
+    const key = `albums:${offset}:${limit}:${sort}:${q}:${favoriteOnly ? "fav" : "all"}`;
     return memoize(key, LIST_TTL, async () => {
         const path = await userPath("/Items");
         const params = pageParams(offset, limit, {
             IncludeItemTypes: "MusicAlbum",
             SortBy: sortBy,
             SortOrder: sortOrder,
+            ...(favoriteOnly ? { Filters: "IsFavorite" } : {}),
             ...(q ? { SearchTerm: q } : {})
         });
         const data = await getJson<{ Items?: unknown[]; TotalRecordCount?: number }>(`${path}?${params}`);
@@ -451,16 +470,18 @@ export async function jellyfinTracks(input: ListQuery = {}): Promise<JfPage<JfTr
     const limit = clamp(input.limit, 1, 100, 60);
     const q = (input.q || "").trim();
     const sort = input.sort || "name";
+    const favoriteOnly = input.favoriteOnly === true;
     if (sort === "random") {
-        return randomPage("Audio", q, String(input.seed ?? ""), offset, limit, mapTrack);
+        return randomPage("Audio", q, String(input.seed ?? ""), offset, limit, mapTrack, favoriteOnly);
     }
-    const key = `tracks:${offset}:${limit}:${sort}:${q}`;
+    const key = `tracks:${offset}:${limit}:${sort}:${q}:${favoriteOnly ? "fav" : "all"}`;
     return memoize(key, LIST_TTL, async () => {
         const path = await userPath("/Items");
         const params = pageParams(offset, limit, {
             IncludeItemTypes: "Audio",
             SortBy: "SortName",
             SortOrder: "Ascending",
+            ...(favoriteOnly ? { Filters: "IsFavorite" } : {}),
             ...(q ? { SearchTerm: q } : {})
         });
         const data = await getJson<{ Items?: unknown[]; TotalRecordCount?: number }>(`${path}?${params}`);
@@ -471,6 +492,29 @@ export async function jellyfinTracks(input: ListQuery = {}): Promise<JfPage<JfTr
             limit
         };
     }, input.force);
+}
+
+/** 同步收藏状态到 Jellyfin，并更新本地缓存里的 IsFavorite，避免下一次列表立即变旧。 */
+export async function jellyfinSetFavorite(itemId: string, favorite: boolean): Promise<{ id: string; favorite: boolean }> {
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(itemId)) throw new Error("无效的条目 id");
+    const path = await userPath(`/FavoriteItems/${encodeURIComponent(itemId)}`);
+    await rawFetch(path, { method: favorite ? "POST" : "DELETE" });
+    for (const [key, entry] of memo) {
+        if (key.startsWith("all:")) {
+            const items = entry.value;
+            if (Array.isArray(items)) {
+                for (const raw of items) {
+                    const item = asRecord(raw);
+                    if (str(item["Id"]) === itemId) {
+                        item["UserData"] = { ...asRecord(item["UserData"]), IsFavorite: favorite };
+                    }
+                }
+            }
+        } else if (!key.startsWith("status")) {
+            memo.delete(key);
+        }
+    }
+    return { id: itemId, favorite };
 }
 
 export async function jellyfinAlbum(id: string): Promise<JfAlbumDetail> {

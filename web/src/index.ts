@@ -85,10 +85,11 @@ import {
     jellyfinConfigured,
     jellyfinImage,
     jellyfinLyrics,
-    jellyfinSearch,
-    jellyfinStatus,
-    jellyfinStream,
-    jellyfinTracks
+  jellyfinSearch,
+  jellyfinSetFavorite,
+  jellyfinStatus,
+  jellyfinStream,
+  jellyfinTracks
 } from "./jellyfin.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
 import { cached, clearCache, hydrate as hydrateTtlCache, setPersist as persistTtlCache, type CacheSnapshot } from "./ttlcache.js";
@@ -1389,6 +1390,7 @@ app.get("/api/jellyfin/albums", requireAuth, async (req: Request, res: Response)
             sort: String(req.query["sort"] ?? "name"),
             q: String(req.query["q"] ?? ""),
             seed: String(req.query["seed"] ?? ""),
+            favoriteOnly: String(req.query["favorite"] ?? "") === "1",
             force: String(req.query["refresh"] ?? "") === "1"
         }));
     } catch (err) {
@@ -1417,8 +1419,19 @@ app.get("/api/jellyfin/tracks", requireAuth, async (req: Request, res: Response)
             sort: String(req.query["sort"] ?? "name"),
             q: String(req.query["q"] ?? ""),
             seed: String(req.query["seed"] ?? ""),
+            favoriteOnly: String(req.query["favorite"] ?? "") === "1",
             force: String(req.query["refresh"] ?? "") === "1"
         }));
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.post("/api/jellyfin/favorite", requireAuth, async (req: Request, res: Response) => {
+    try {
+        const id = String((req.body as { id?: unknown } | undefined)?.id ?? "");
+        const favorite = (req.body as { favorite?: unknown } | undefined)?.favorite === true;
+        res.json(await jellyfinSetFavorite(id, favorite));
     } catch (err) {
         res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
     }

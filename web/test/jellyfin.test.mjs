@@ -25,6 +25,8 @@ let authOk = true;
 const flacBytes = Buffer.from("FLAC-DIRECT-DATA-0123456789");
 const transcodeBytes = Buffer.from("TRANSCODED-FLAC-DATA-0123456789");
 
+const favoriteIds = new Set(["t2"]);
+const withFav = (item) => ({ ...item, UserData: { ...(item.UserData || {}), IsFavorite: favoriteIds.has(item.Id) } });
 const album = {
     Id: "a1",
     Type: "MusicAlbum",
@@ -74,14 +76,27 @@ const jf = http.createServer((req, res) => {
     const p = url.pathname;
     if (p === "/System/Info/Public") return json(res, { ServerName: "Test Jellyfin", Version: "12.4.0" });
     if (p === "/Users") return json(res, { Items: [{ Id: "u1", Name: "tester", Policy: { IsAdministrator: true } }] });
+    const fav = /^\/Users\/u1\/FavoriteItems\/([^/]+)$/.exec(p);
+    if (fav) {
+        if (req.method === "POST") favoriteIds.add(fav[1]);
+        else if (req.method === "DELETE") favoriteIds.delete(fav[1]);
+        return json(res, {});
+    }
     if (p === "/Users/u1/Items") {
         const type = url.searchParams.get("IncludeItemTypes") || "";
         const parent = url.searchParams.get("ParentId");
-        if (parent === "a1") return json(res, { TotalRecordCount: 2, Items: [trackFlac, trackApe] });
-        if (type === "MusicAlbum") return json(res, { TotalRecordCount: 1, Items: [album] });
+        const onlyFav = url.searchParams.get("Filters") === "IsFavorite";
+        if (parent === "a1") return json(res, { TotalRecordCount: 2, Items: [withFav(trackFlac), withFav(trackApe)] });
+        if (type === "MusicAlbum") {
+            const items = onlyFav ? [] : [withFav(album)];
+            return json(res, { TotalRecordCount: items.length, Items: items });
+        }
         if (type === "MusicArtist") return json(res, { TotalRecordCount: 1, Items: [{ Id: "ar1", Name: "Tester", ChildCount: 1, RecursiveItemCount: 2 }] });
-        if (type === "Audio") return json(res, { TotalRecordCount: 2, Items: [trackFlac, trackApe] });
-        return json(res, { TotalRecordCount: 3, Items: [album, { Id: "ar1", Type: "MusicArtist", Name: "Tester" }, trackFlac] });
+        if (type === "Audio") {
+            const items = [trackFlac, trackApe].filter((x) => !onlyFav || favoriteIds.has(x.Id)).map(withFav);
+            return json(res, { TotalRecordCount: items.length, Items: items });
+        }
+        return json(res, { TotalRecordCount: 3, Items: [withFav(album), { Id: "ar1", Type: "MusicArtist", Name: "Tester" }, withFav(trackFlac)] });
     }
     if (p === "/Users/u1/Items/a1") return json(res, album);
     if (p === "/Users/u1/Items/ar1") return json(res, { Id: "ar1", Name: "Tester", ChildCount: 1, RecursiveItemCount: 2 });
@@ -183,6 +198,30 @@ try {
         const j = await (await get("/api/jellyfin/albums?limit=10&sort=random&seed=test-a")).json();
         assert.equal(j.total, 1);
         assert.equal(j.items[0].id, "a1");
+    });
+
+    await check("收藏列表与 Jellyfin 收藏同步", async () => {
+        const before = await (await get("/api/jellyfin/tracks?favorite=1&limit=10")).json();
+        assert.equal(before.total, 1);
+        assert.equal(before.items[0].id, "t2");
+        assert.equal(before.items[0].favorite, true);
+        const add = await get("/api/jellyfin/favorite", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ id: "t1", favorite: true })
+        });
+        assert.equal(add.status, 200);
+        assert.equal((await add.json()).favorite, true);
+        const after = await (await get("/api/jellyfin/tracks?favorite=1&limit=10")).json();
+        assert.equal(after.total, 2);
+        assert.ok(after.items.some((x) => x.id === "t1" && x.favorite === true));
+        await get("/api/jellyfin/favorite", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ id: "t1", favorite: false })
+        });
+        const removed = await (await get("/api/jellyfin/tracks?favorite=1&limit=10")).json();
+        assert.equal(removed.total, 1);
     });
 
     await check("随机歌曲优先未播放，并在同 seed 下稳定分页", async () => {

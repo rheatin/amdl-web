@@ -29,13 +29,14 @@ import { usePlayer, type PlayerApi } from "../player/Player";
 import { go } from "../nav";
 
 type JellyfinBoot = Extract<Boot, { path: "jellyfin" }>;
-type Tab = "albums" | "artists" | "tracks";
+type Tab = "albums" | "artists" | "tracks" | "favorites";
 type AlbumSort = "random" | "recent" | "name" | "year" | "artist";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "albums", label: "专辑" },
   { value: "artists", label: "艺人" },
-  { value: "tracks", label: "歌曲" }
+  { value: "tracks", label: "歌曲" },
+  { value: "favorites", label: "收藏" }
 ];
 
 const ALBUM_SORT_LABEL: Record<AlbumSort, string> = {
@@ -346,6 +347,8 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
   const [albums, setAlbums] = useState<JfPage<JfAlbum> | null>(null);
   const [artists, setArtists] = useState<JfPage<JfArtist> | null>(null);
   const [tracks, setTracks] = useState<JfPage<JfTrack> | null>(null);
+  const [favTracks, setFavTracks] = useState<JfPage<JfTrack> | null>(null);
+  const [favAlbums, setFavAlbums] = useState<JfPage<JfAlbum> | null>(null);
   const [allBusy, setAllBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -370,9 +373,18 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
           ? api.jellyfinArtists({ offset: 0, limit: ARTIST_LIMIT, refresh: force }).then((page) => {
               if (!cancelled) setArtists(page);
             })
-          : api.jellyfinTracks({ offset: 0, limit: TRACK_LIMIT, sort: "random", seed, refresh: force }).then((page) => {
-              if (!cancelled) setTracks(page);
-            });
+          : tab === "tracks"
+            ? api.jellyfinTracks({ offset: 0, limit: TRACK_LIMIT, sort: "random", seed, refresh: force }).then((page) => {
+                if (!cancelled) setTracks(page);
+              })
+            : Promise.all([
+                api.jellyfinTracks({ offset: 0, limit: TRACK_LIMIT, favorite: true, refresh: force }),
+                api.jellyfinAlbums({ offset: 0, limit: ALBUM_LIMIT, sort: "name", favorite: true, refresh: force })
+              ]).then(([trackPage, albumPage]) => {
+                if (cancelled) return;
+                setFavTracks(trackPage);
+                setFavAlbums(albumPage);
+              });
 
     req
       .catch((e) => {
@@ -414,6 +426,58 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
       toast.error("加载更多失败", { description: errText(e) });
     } finally {
       setMoreLoading(false);
+    }
+  }
+
+  async function loadMoreFavorites(kind: "tracks" | "albums") {
+    if (moreLoading) return;
+    setMoreLoading(true);
+    try {
+      if (kind === "tracks" && favTracks) {
+        const next = await api.jellyfinTracks({
+          offset: favTracks.items.length,
+          limit: TRACK_LIMIT,
+          favorite: true
+        });
+        setFavTracks((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
+      } else if (kind === "albums" && favAlbums) {
+        const next = await api.jellyfinAlbums({
+          offset: favAlbums.items.length,
+          limit: ALBUM_LIMIT,
+          sort: "name",
+          favorite: true
+        });
+        setFavAlbums((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
+      }
+    } catch (e) {
+      toast.error("加载更多收藏失败", { description: errText(e) });
+    } finally {
+      setMoreLoading(false);
+    }
+  }
+
+  async function playAllFavorites() {
+    if (allBusy) return;
+    setAllBusy(true);
+    try {
+      const first = await api.jellyfinTracks({ offset: 0, limit: 100, sort: "name", favorite: true });
+      if (!first.items.length) {
+        toast("还没有收藏的歌曲");
+        return;
+      }
+      const pages = Math.ceil(first.total / 100);
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(0, pages - 1) }, (_, i) =>
+          api.jellyfinTracks({ offset: (i + 1) * 100, limit: 100, sort: "name", favorite: true })
+        )
+      );
+      const all = [...first.items, ...rest.flatMap((page) => page.items)];
+      playTracks(all, 0, player, true);
+      toast.success(`已随机播放收藏 ${all.length} 首`);
+    } catch (e) {
+      toast.error("读取收藏失败", { description: errText(e) });
+    } finally {
+      setAllBusy(false);
     }
   }
 
@@ -463,6 +527,17 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
               disabled={allBusy}
             >
               {allBusy ? "正在整理…" : "随机播放全部"}
+            </GlassButton>
+          )}
+          {tab === "favorites" && (
+            <GlassButton
+              size="sm"
+              material="tinted"
+              className="h-10 accent-solid px-4 text-white"
+              onClick={() => void playAllFavorites()}
+              disabled={allBusy}
+            >
+              {allBusy ? "正在整理…" : "随机播放收藏"}
             </GlassButton>
           )}
           {(tab === "tracks" || (tab === "albums" && sort === "random")) && (
@@ -554,33 +629,125 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
             )}
           </>
         ) : null
-      ) : loading && !tracks ? (
-        <TrackSkeleton />
-      ) : tracks && tracks.items.length === 0 ? (
-        <JfEmpty title="音乐库还没有歌曲" description="在 Jellyfin 里添加音乐后，点右上角刷新即可。" />
-      ) : tracks ? (
-        <>
-          <div className={"jf-tracklist" + (loading ? " opacity-60" : "")} aria-busy={loading}>
-            {tracks.items.map((track, i) => (
-              <TrackRow
-                key={track.id}
-                track={track}
-                index={i}
-                player={player}
-                sub={[track.artist, track.album].filter(Boolean).join(" · ")}
-                onPlay={() => playTracks(tracks.items, i, player)}
+          ) : tab === "tracks" ? (
+        loading && !tracks ? (
+          <TrackSkeleton />
+        ) : tracks && tracks.items.length === 0 ? (
+          <JfEmpty title="音乐库还没有歌曲" description="在 Jellyfin 里添加音乐后，点右上角刷新即可。" />
+        ) : tracks ? (
+          <>
+            <div className={"jf-tracklist" + (loading ? " opacity-60" : "")} aria-busy={loading}>
+              {tracks.items.map((track, i) => (
+                <TrackRow
+                  key={track.id}
+                  track={track}
+                  index={i}
+                  player={player}
+                  sub={[track.artist, track.album].filter(Boolean).join(" · ")}
+                  onPlay={() => playTracks(tracks.items, i, player)}
+                />
+              ))}
+            </div>
+            {tracks.items.length < tracks.total && (
+              <LoadMore
+                shown={tracks.items.length}
+                total={tracks.total}
+                loading={moreLoading}
+                onClick={() => void loadMore()}
               />
-            ))}
+            )}
+          </>
+        ) : null
+      ) : tab === "favorites" ? (
+        loading && !favTracks && !favAlbums ? (
+          <TrackSkeleton rows={5} />
+        ) : favTracks && favAlbums && favTracks.total === 0 && favAlbums.total === 0 ? (
+          <JfEmpty
+            title="还没有收藏"
+            description="在歌曲或专辑上点击心形收藏，会同步到 Jellyfin 的收藏列表。"
+          />
+        ) : (
+          <div className="flex flex-col gap-9">
+            {favTracks && favTracks.total > 0 && (
+              <section>
+                <div className="library-section-head">
+                  <h2>收藏的歌曲</h2>
+                  <span>{favTracks.total} 首</span>
+                </div>
+                <div className="jf-tracklist">
+                  {favTracks.items.map((track, i) => (
+                    <TrackRow
+                      key={track.id}
+                      track={track}
+                      index={i}
+                      player={player}
+                      sub={[track.artist, track.album].filter(Boolean).join(" · ")}
+                      onPlay={() => playTracks(favTracks.items, i, player)}
+                      onFavoriteChange={(next) => {
+                        if (next) return;
+                        setFavTracks((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                total: Math.max(0, prev.total - 1),
+                                items: prev.items.filter((x) => x.id !== track.id)
+                              }
+                            : prev
+                        );
+                      }}
+                    />
+                  ))}
+                </div>
+                {favTracks.items.length < favTracks.total && (
+                  <LoadMore
+                    shown={favTracks.items.length}
+                    total={favTracks.total}
+                    loading={moreLoading}
+                    onClick={() => void loadMoreFavorites("tracks")}
+                  />
+                )}
+              </section>
+            )}
+            {favAlbums && favAlbums.total > 0 && (
+              <section>
+                <div className="library-section-head">
+                  <h2>收藏的专辑</h2>
+                  <span>{favAlbums.total} 张</span>
+                </div>
+                <div className="album-grid">
+                  {favAlbums.items.map((album) => (
+                    <AlbumCard
+                      key={album.id}
+                      album={album}
+                      base={boot.base}
+                      player={player}
+                      onFavoriteChange={(next) => {
+                        if (next) return;
+                        setFavAlbums((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                total: Math.max(0, prev.total - 1),
+                                items: prev.items.filter((x) => x.id !== album.id)
+                              }
+                            : prev
+                        );
+                      }}
+                    />
+                  ))}
+                </div>
+                {favAlbums.items.length < favAlbums.total && (
+                  <LoadMore
+                    shown={favAlbums.items.length}
+                    total={favAlbums.total}
+                    loading={moreLoading}
+                    onClick={() => void loadMoreFavorites("albums")}
+                  />
+                )}
+              </section>
+            )}
           </div>
-          {tracks.items.length < tracks.total && (
-            <LoadMore
-              shown={tracks.items.length}
-              total={tracks.total}
-              loading={moreLoading}
-              onClick={() => void loadMore()}
-            />
-          )}
-        </>
+        )
       ) : null}
     </section>
   );
@@ -729,6 +896,15 @@ function AlbumDetail({
                   >
                     随机播放
                   </GlassButton>
+                  <FavoriteButton
+                    id={album.id}
+                    favorite={album.favorite}
+                    title={album.name}
+                    className="jf-hero-fav"
+                    onChanged={(next) =>
+                      setDetail((prev) => (prev ? { ...prev, album: { ...prev.album, favorite: next } } : prev))
+                    }
+                  />
                 </div>
               </div>
             </div>
@@ -1055,7 +1231,69 @@ function JfEmpty({ title, description }: { title: string; description?: string }
   );
 }
 
-function AlbumSpotlight({ album, base, player }: { album: JfAlbum; base: string; player: PlayerApi }) {
+function FavoriteButton({
+  id,
+  favorite,
+  title,
+  className = "",
+  onChanged
+}: {
+  id: string;
+  favorite: boolean;
+  title?: string;
+  className?: string;
+  onChanged?: (next: boolean) => void;
+}) {
+  const [on, setOn] = useState(favorite);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setOn(favorite), [favorite]);
+
+  async function toggle() {
+    if (busy) return;
+    setBusy(true);
+    const next = !on;
+    try {
+      await api.jellyfinSetFavorite(id, next);
+      setOn(next);
+      onChanged?.(next);
+    } catch (e) {
+      toast.error(next ? "收藏失败" : "取消收藏失败", { description: errText(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className={"jf-fav-btn" + (on ? " is-on" : "") + (className ? " " + className : "")}
+      aria-label={on ? `取消收藏${title ? " " + title : ""}` : `收藏${title ? " " + title : ""}`}
+      aria-pressed={on}
+      title={on ? "取消收藏" : "收藏"}
+      disabled={busy}
+      onClick={(e) => {
+        e.stopPropagation();
+        void toggle();
+      }}
+    >
+      <svg viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.5 3.2c0 5.6-7.5 10.2-7.5 10.2Z" />
+      </svg>
+    </button>
+  );
+}
+
+function AlbumSpotlight({
+  album,
+  base,
+  player,
+  onFavoriteChange
+}: {
+  album: JfAlbum;
+  base: string;
+  player: PlayerApi;
+  onFavoriteChange?: (next: boolean) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [broken, setBroken] = useState(false);
   const art = !broken && album.imageTag ? jfCover(album.id, album.imageTag, 600) : "";
@@ -1111,13 +1349,30 @@ function AlbumSpotlight({ album, base, player }: { album: JfAlbum; base: string;
           <GlassButton size="md" className="h-11 px-4" onClick={() => go(href)}>
             查看专辑
           </GlassButton>
+          <FavoriteButton
+            id={album.id}
+            favorite={album.favorite}
+            title={album.name}
+            className="jf-spotlight-fav"
+            onChanged={onFavoriteChange}
+          />
         </div>
       </div>
     </section>
   );
 }
 
-function AlbumCard({ album, base, player }: { album: JfAlbum; base: string; player: PlayerApi }) {
+function AlbumCard({
+  album,
+  base,
+  player,
+  onFavoriteChange
+}: {
+  album: JfAlbum;
+  base: string;
+  player: PlayerApi;
+  onFavoriteChange?: (next: boolean) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [broken, setBroken] = useState(false);
   const cover = !broken && album.imageTag ? jfCover(album.id, album.imageTag, 400) : "";
@@ -1178,6 +1433,13 @@ function AlbumCard({ album, base, player }: { album: JfAlbum; base: string; play
         >
           {busy ? "…" : "▶"}
         </button>
+        <FavoriteButton
+          id={album.id}
+          favorite={album.favorite}
+          title={album.name}
+          className="jf-card-fav"
+          onChanged={onFavoriteChange}
+        />
       </div>
       <div className="album-info cursor-pointer" onClick={() => go(href)}>
         <h2 className="album-title" title={album.name}>
@@ -1246,7 +1508,8 @@ function TrackRow({
   player,
   sub,
   fallbackTag,
-  onPlay
+  onPlay,
+  onFavoriteChange
 }: {
   track: JfTrack;
   index: number;
@@ -1254,6 +1517,7 @@ function TrackRow({
   sub?: string;
   fallbackTag?: string | null;
   onPlay: () => void;
+  onFavoriteChange?: (next: boolean) => void;
 }) {
   const key = "jf:" + track.id;
   const active = player.current?.key === key;
@@ -1299,6 +1563,13 @@ function TrackRow({
         ) : null}
       </span>
       <span className="jf-track-dur">{fmtDuration(track.durationMs)}</span>
+      <FavoriteButton
+        id={track.id}
+        favorite={track.favorite}
+        title={track.name}
+        className="jf-track-fav"
+        onChanged={onFavoriteChange}
+      />
       <button
         type="button"
         className="jf-track-play"
