@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { api, artUrl, fmtClock } from "../api";
 import type { JfLyrics } from "../types";
 import type { PlayerApi } from "./Player";
@@ -227,6 +227,24 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   if (!p.expanded || !cur) return null;
 
   const fullLyrics = panel === "lyrics" && lyricsFull;
+  const tiltArt = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === "touch" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty("--tilt-x", `${(-y * 5).toFixed(2)}deg`);
+    el.style.setProperty("--tilt-y", `${(x * 6).toFixed(2)}deg`);
+    el.style.setProperty("--sheen-x", `${((x + 0.5) * 100).toFixed(1)}%`);
+    el.style.setProperty("--sheen-y", `${((y + 0.5) * 100).toFixed(1)}%`);
+  };
+  const resetTilt = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const el = e.currentTarget;
+    el.style.removeProperty("--tilt-x");
+    el.style.removeProperty("--tilt-y");
+    el.style.removeProperty("--sheen-x");
+    el.style.removeProperty("--sheen-y");
+  };
   return (
     <div className={"np" + (p.playing ? " is-playing" : "") + (fullLyrics ? " is-lyrics-full" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
       <div className="np-bg" style={art ? { backgroundImage: `url("${art}")` } : undefined} />
@@ -255,10 +273,18 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
 
       <div className="np-main">
         <div className="np-art-wrap">
-          <button type="button" className="np-art" aria-label={p.playing ? "暂停" : "播放"} onClick={p.toggle}>
+          <button
+            type="button"
+            className="np-art"
+            aria-label={p.playing ? "暂停" : "播放"}
+            onClick={p.toggle}
+            onPointerMove={tiltArt}
+            onPointerLeave={resetTilt}
+          >
             {art ? <img src={art} alt="" /> : <span>♪</span>}
           </button>
           <div className="np-art-glow" style={art ? { backgroundImage: `url("${art}")` } : undefined} />
+          <div className="np-art-reflection" aria-hidden style={art ? { backgroundImage: `url("${art}")` } : undefined} />
         </div>
 
         <div className="np-info">

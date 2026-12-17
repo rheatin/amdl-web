@@ -2936,7 +2936,7 @@ button.np-lyric-line.is-active:hover { color: #fff; }
   opacity: 0.52;
   background:
     radial-gradient(38% 38% at 22% 30%, var(--np-accent-glow), transparent 70%),
-    radial-gradient(42% 42% at 78% 26%, rgba(126, 92, 255, 0.20), transparent 70%),
+    radial-gradient(42% 42% at 78% 26%, rgba(230, 190, 140, 0.14), transparent 70%),
     radial-gradient(36% 36% at 55% 80%, var(--np-accent-soft), transparent 70%);
   filter: blur(42px);
   animation: np-aura-drift 24s ease-in-out infinite alternate;
@@ -3021,6 +3021,58 @@ button.np-lyric-line.is-active:hover { color: #fff; }
 }
 .np-play:hover { transform: scale(1.045); box-shadow: 0 20px 48px -14px var(--np-accent), inset 0 1px 0 #fff; }
 .np-play:active { transform: scale(0.97); }
+
+/* Cover stage: pointer-reactive tilt, glass sheen and floor reflection */
+.np-art-wrap { padding-bottom: 58px; }
+.np-art {
+  transform: perspective(1100px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 0.42s cubic-bezier(0.2, 0.75, 0.2, 1), box-shadow 0.42s ease;
+  will-change: transform;
+}
+.np-art:hover {
+  transform: perspective(1100px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-4px) scale(1.012);
+}
+.np-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(240px circle at var(--sheen-x, 32%) var(--sheen-y, 18%), rgba(255, 255, 255, 0.24), transparent 58%);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.np-art:hover::before { opacity: 1; }
+.np-art-reflection {
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 46px);
+  z-index: 0;
+  width: min(100%, 460px);
+  aspect-ratio: 1;
+  transform: translateX(-50%) scaleY(-1);
+  border-radius: 24px;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.16;
+  filter: blur(2px) saturate(1.25);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 68%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 68%);
+  pointer-events: none;
+}
+@media (max-width: 860px) {
+  .np-art-wrap { padding-bottom: 0; }
+  .np-art-reflection { display: none; }
+  .np-art, .np-art:hover { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-art-wrap { padding-bottom: 0; }
+  .np-art-reflection { display: none; }
+  .np-art, .np-art:hover { transform: none !important; }
+  .np-art::before { display: none; }
+}
 
 /* Custom range track and thumb */
 .np .np-range {
