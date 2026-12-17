@@ -437,6 +437,9 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
           <JfEmpty title="音乐库还没有专辑" description="在 Jellyfin 里添加音乐后，点右上角刷新即可。" />
         ) : albums ? (
           <>
+            {albums.items.length > 0 && (
+              <AlbumSpotlight album={albums.items[0]} base={boot.base} player={player} />
+            )}
             <div className={"album-grid" + (loading ? " opacity-60" : "")} aria-busy={loading}>
               {albums.items.map((album) => (
                 <AlbumCard key={album.id} album={album} base={boot.base} player={player} />
@@ -972,6 +975,67 @@ function JfEmpty({ title, description }: { title: string; description?: string }
       <h3>{title}</h3>
       {description ? <p>{description}</p> : null}
     </div>
+  );
+}
+
+function AlbumSpotlight({ album, base, player }: { album: JfAlbum; base: string; player: PlayerApi }) {
+  const [busy, setBusy] = useState(false);
+  const [broken, setBroken] = useState(false);
+  const art = !broken && album.imageTag ? jfCover(album.id, album.imageTag, 600) : "";
+  const href = `${base}/jellyfin?album=${encodeURIComponent(album.id)}`;
+  const meta = [album.artist, album.year, album.trackCount ? `${album.trackCount} 首` : null].filter(Boolean).join(" · ");
+
+  async function play() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const detail = await api.jellyfinAlbum(album.id);
+      if (!detail.tracks.length) {
+        toast("这张专辑没有可播放的曲目");
+        return;
+      }
+      playTracks(detail.tracks, 0, player);
+    } catch (err) {
+      toast.error("无法播放专辑", { description: errText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="jf-spotlight" aria-label="精选专辑">
+      {art && <img className="jf-spotlight-backdrop" src={art} alt="" aria-hidden onError={() => setBroken(true)} />}
+      <div className="jf-spotlight-shade" aria-hidden />
+      <div className="jf-spotlight-content">
+        {art ? (
+          <img className="jf-spotlight-art" src={art} alt={`${album.name} 封面`} onError={() => setBroken(true)} />
+        ) : (
+          <div className="jf-spotlight-art jf-cover-fallback" aria-hidden>
+            ♪
+          </div>
+        )}
+        <div className="jf-spotlight-copy">
+          <p className="jf-spotlight-kicker">精选专辑</p>
+          <button type="button" className="jf-spotlight-title" onClick={() => go(href)}>
+            {album.name}
+          </button>
+          {meta ? <p className="jf-spotlight-meta">{meta}</p> : null}
+        </div>
+        <div className="jf-spotlight-actions">
+          <GlassButton
+            size="md"
+            className="h-11 bg-sky-500 px-4 text-white"
+            disabled={busy}
+            onClick={() => void play()}
+          >
+            {busy ? "读取中…" : "播放专辑"}
+          </GlassButton>
+          <GlassButton size="md" className="h-11 px-4" onClick={() => go(href)}>
+            查看专辑
+          </GlassButton>
+        </div>
+      </div>
+    </section>
   );
 }
 
