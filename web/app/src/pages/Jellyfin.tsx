@@ -434,7 +434,7 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
         loading && !albums ? (
           <AlbumSkeleton />
         ) : albums && albums.items.length === 0 ? (
-          <div className="empty-state">Jellyfin 音乐库还没有专辑。</div>
+          <JfEmpty title="音乐库还没有专辑" description="在 Jellyfin 里添加音乐后，点右上角刷新即可。" />
         ) : albums ? (
           <>
             <div className={"album-grid" + (loading ? " opacity-60" : "")} aria-busy={loading}>
@@ -456,7 +456,7 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
         loading && !artists ? (
           <ArtistSkeleton />
         ) : artists && artists.items.length === 0 ? (
-          <div className="empty-state">Jellyfin 音乐库还没有艺人。</div>
+          <JfEmpty title="音乐库还没有艺人" description="添加音乐文件后，Jellyfin 会自动整理艺人信息。" />
         ) : artists ? (
           <>
             <div className={"jf-artist-grid" + (loading ? " opacity-60" : "")} aria-busy={loading}>
@@ -477,7 +477,7 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
       ) : loading && !tracks ? (
         <TrackSkeleton />
       ) : tracks && tracks.items.length === 0 ? (
-        <div className="empty-state">Jellyfin 音乐库还没有歌曲。</div>
+        <JfEmpty title="音乐库还没有歌曲" description="在 Jellyfin 里添加音乐后，点右上角刷新即可。" />
       ) : tracks ? (
         <>
           <div className={"jf-tracklist" + (loading ? " opacity-60" : "")} aria-busy={loading}>
@@ -522,11 +522,13 @@ function AlbumDetail({
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [moreAlbums, setMoreAlbums] = useState<JfAlbum[]>([]);
+  const [brokenCover, setBrokenCover] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setBrokenCover(false);
     api
       .jellyfinAlbum(albumId)
       .then((d) => {
@@ -575,7 +577,7 @@ function AlbumDetail({
   const album = detail?.album ?? null;
   const tracks = detail?.tracks ?? [];
   const totalMs = tracks.reduce((sum, t) => sum + (t.durationMs || 0), 0);
-  const cover = album?.imageTag ? jfCover(album.id, album.imageTag, 600) : "";
+  const cover = !brokenCover && album?.imageTag ? jfCover(album.id, album.imageTag, 600) : "";
 
   return (
     <>
@@ -604,7 +606,13 @@ function AlbumDetail({
             {cover ? <img className="jf-detail-bg" src={cover} alt="" aria-hidden /> : null}
             <div className="jf-detail-head">
               {cover ? (
-                <img className="jf-detail-art" src={cover} alt={`${album.name} 封面`} style={{ viewTransitionName: "shared-cover" }} />
+                <img
+                  className="jf-detail-art"
+                  src={cover}
+                  alt={`${album.name} 封面`}
+                  style={{ viewTransitionName: "shared-cover" }}
+                  onError={() => setBrokenCover(true)}
+                />
               ) : (
                 <div className="jf-detail-art" aria-hidden style={{ viewTransitionName: "shared-cover" }}>
                   ♪
@@ -654,7 +662,7 @@ function AlbumDetail({
               </span>
             </div>
             {tracks.length === 0 ? (
-              <div className="empty-state">这张专辑没有曲目。</div>
+              <JfEmpty title="这张专辑没有曲目" description="Jellyfin 中可能只有专辑信息，还没有关联音频文件。" />
             ) : (
               <div className="jf-tracklist">
                 {tracks.map((track, i) => (
@@ -687,7 +695,7 @@ function AlbumDetail({
           ) : null}
         </>
       ) : (
-        <div className="empty-state">这张专辑不存在或已被删除。</div>
+        <JfEmpty title="找不到这张专辑" description="它可能已在 Jellyfin 中被删除，返回本地音乐重新选择。" />
       )}
     </>
   );
@@ -816,7 +824,7 @@ function ArtistDetail({
               <span className="text-[12px] text-[var(--muted)]">{albums.length} 张</span>
             </div>
             {albums.length === 0 ? (
-              <div className="empty-state">这位艺人没有专辑。</div>
+              <JfEmpty title="这位艺人还没有专辑" description="添加包含该艺人的专辑后，这里会自动出现。" />
             ) : (
               <div className="album-grid">
                 {albums.map((album) => (
@@ -832,7 +840,7 @@ function ArtistDetail({
               <span className="text-[12px] text-[var(--muted)]">{topTracks.length} 首</span>
             </div>
             {topTracks.length === 0 ? (
-              <div className="empty-state">没有可播放的热门曲目。</div>
+              <JfEmpty title="暂时没有热门曲目" description="Jellyfin 还没有足够播放记录来生成热门列表。" />
             ) : (
               <div className="jf-tracklist">
                 {topTracks.map((track, i) => (
@@ -850,7 +858,7 @@ function ArtistDetail({
           </section>
         </>
       ) : (
-        <div className="empty-state">这位艺人不存在或已被删除。</div>
+        <JfEmpty title="找不到这位艺人" description="可能已在 Jellyfin 中被删除，返回本地音乐重新选择。" />
       )}
     </>
   );
@@ -899,7 +907,7 @@ function SearchView({
         <TrackSkeleton rows={4} />
       ) : results ? (
         total === 0 ? (
-          <div className="empty-state">没有找到匹配「{query}」的专辑、艺人或歌曲。</div>
+          <JfEmpty title="没有找到匹配的内容" description={`换个关键词再试，当前搜索「${query}」。`} />
         ) : (
           <div className="flex flex-col gap-9">
             {albums.length > 0 && (
@@ -952,6 +960,18 @@ function SearchView({
         )
       ) : null}
     </section>
+  );
+}
+
+function JfEmpty({ title, description }: { title: string; description?: string }) {
+  return (
+    <div className="jf-empty" role="status">
+      <span className="jf-empty-icon" aria-hidden>
+        ♪
+      </span>
+      <h3>{title}</h3>
+      {description ? <p>{description}</p> : null}
+    </div>
   );
 }
 
