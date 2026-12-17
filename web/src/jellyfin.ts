@@ -44,6 +44,7 @@ export type JfArtist = {
     imageTag: string | null;
     albumCount: number | null;
     songCount: number | null;
+    overview: string;
 };
 
 export type JfTrack = {
@@ -193,7 +194,8 @@ function mapArtist(item: JfItem): JfArtist {
         name: str(item["Name"]) || "未知艺人",
         imageTag: imageTag(item),
         albumCount: num(item["ChildCount"]),
-        songCount: num(item["RecursiveItemCount"])
+        songCount: num(item["RecursiveItemCount"]),
+        overview: str(item["Overview"]).trim()
     };
 }
 

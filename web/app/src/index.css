@@ -2198,6 +2198,21 @@ body:has(.player.is-on) { padding-bottom: 88px; }
   max-width: 220px;
 }
 .jf-artist-hero .jf-detail-head { align-items: center; }
+.jf-artist-bio {
+  margin-top: 14px;
+  max-width: 68ch;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--fg) 72%, transparent);
+  font-size: 12.5px;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+@media (max-width: 640px) {
+  .jf-artist-bio { margin-top: 4px; -webkit-line-clamp: 3; font-size: 12px; text-align: left; }
+}
 .jf-artist-hero .jf-detail-art {
   width: 100%;
   border-radius: 50%;

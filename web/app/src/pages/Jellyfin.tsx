@@ -796,6 +796,7 @@ function ArtistDetail({
                   {artist.albumCount !== null ? <span className="chip">{artist.albumCount} 张专辑</span> : null}
                   {artist.songCount !== null ? <span className="chip">{artist.songCount} 首歌曲</span> : null}
                 </div>
+                {artist.overview ? <p className="jf-artist-bio">{artist.overview}</p> : null}
               </div>
             </div>
           </div>

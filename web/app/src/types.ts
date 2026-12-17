@@ -215,6 +215,7 @@ export type JfArtist = {
   imageTag: string | null;
   albumCount: number | null;
   songCount: number | null;
+  overview: string;
 };
 
 export type JfTrack = {
