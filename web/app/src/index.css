@@ -1911,9 +1911,13 @@ a {
 
 /* ---------------------------------------------------------------- settings */
 .settings-section {
-  padding: 26px 0 30px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  padding: 24px 26px 26px;
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.032), rgba(255, 255, 255, 0.012));
+  box-shadow: 0 28px 70px -56px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.045);
 }
+.page > .settings-section + .settings-section { margin-top: 22px; }
 .settings-section-head {
   display: flex;
   align-items: flex-start;
@@ -1921,7 +1925,17 @@ a {
   gap: 16px;
   margin-bottom: 18px;
 }
-.settings-section-head h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+.settings-section-head h2 { display: flex; align-items: center; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+.settings-section-head h2::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px rgba(230, 207, 170, 0.55);
+}
 .settings-section-head p { margin-top: 4px; max-width: 52rem; color: var(--dim); font-size: 11px; line-height: 1.8; }
 .settings-group { padding-top: 18px; border-top: 1px solid rgba(255, 255, 255, 0.06); margin-top: 18px; }
 .settings-group:first-of-type { padding-top: 0; border-top: 0; margin-top: 0; }
@@ -1945,9 +1959,18 @@ a {
 }
 body:has(.player.is-on) .settings-savebar { bottom: 84px; }
 body:has(.settings-savebar) .page { padding-bottom: 150px; }
-.settings-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
-.settings-stack { display: grid; align-content: start; }
-@media (max-width: 1080px) { .settings-columns { grid-template-columns: 1fr; gap: 0; } }
+.settings-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 22px; margin-bottom: 22px; }
+.settings-stack { display: grid; align-content: start; gap: 22px; }
+@media (max-width: 1080px) { .settings-columns { grid-template-columns: 1fr; gap: 18px; } }
+@media (max-width: 640px) {
+  .settings-section { padding: 18px 16px 20px; border-radius: 18px; }
+  .page > .settings-section + .settings-section { margin-top: 14px; }
+  .settings-columns { gap: 14px; margin-bottom: 14px; }
+  .settings-stack { gap: 14px; }
+  .settings-section-head { flex-direction: column; align-items: flex-start; gap: 7px; margin-bottom: 14px; }
+  .settings-section-head .font-mono { max-width: 100%; overflow-wrap: anywhere; font-size: 10px; }
+  .settings-section-head p { font-size: 11px; line-height: 1.7; }
+}
 .settings-footer {
   display: flex;
   flex-wrap: wrap;
