@@ -186,6 +186,7 @@ export type Playable = {
   artwork?: string;
   trackId?: string;
   jellyfinId?: string;
+  favorite?: boolean;
   source?: "apple" | "jellyfin" | "library";
   durationMs?: number | null;
 };

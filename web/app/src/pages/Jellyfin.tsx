@@ -25,6 +25,7 @@ import {
 } from "../components/liquid-glass/glass-menu";
 import { Nav } from "../shell/Nav";
 import { Toaster, toast } from "../shell/Toaster";
+import { FavoriteButton, favoriteOf } from "../shell/FavoriteButton";
 import { usePlayer, type PlayerApi } from "../player/Player";
 import { go } from "../nav";
 
@@ -60,6 +61,43 @@ function makeSeed(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+type CachedTab = Exclude<Tab, "favorites">;
+type BrowseCache = {
+  at: number;
+  tab: CachedTab;
+  sort: AlbumSort;
+  seed: string;
+  albums: JfPage<JfAlbum> | null;
+  artists: JfPage<JfArtist> | null;
+  tracks: JfPage<JfTrack> | null;
+};
+
+const BROWSE_TTL = 30 * 60_000;
+const browseCache: BrowseCache = {
+  at: 0,
+  tab: "albums",
+  sort: "random",
+  seed: "",
+  albums: null,
+  artists: null,
+  tracks: null
+};
+
+function rememberBrowse(patch: Partial<BrowseCache>): void {
+  Object.assign(browseCache, patch, { at: Date.now() });
+}
+
+const countsCache: { at: number; value: { albums: number; artists: number; tracks: number } | null } = {
+  at: 0,
+  value: null
+};
+
+const STATUS_CLIENT_TTL = 5 * 60_000;
+const statusCache: { at: number; value: JfStatus | null } = {
+  at: 0,
+  value: null
+};
+
 function toPlayable(t: JfTrack): Playable {
   return {
     key: "jf:" + t.id,
@@ -69,6 +107,7 @@ function toPlayable(t: JfTrack): Playable {
     album: t.album,
     artwork: jfCover(t.albumId || t.id, t.imageTag, 600),
     jellyfinId: t.id,
+    favorite: favoriteOf(t.id, t.favorite),
     source: "jellyfin",
     durationMs: t.durationMs
   };
@@ -91,13 +130,17 @@ function playTracks(tracks: JfTrack[], at: number, player: PlayerApi, shuffle = 
 
 export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
   const player = usePlayer();
-  const [status, setStatus] = useState<JfStatus | null>(null);
-  const [statusLoading, setStatusLoading] = useState(boot.configured);
+  const cachedStatus = statusCache.value && Date.now() - statusCache.at < STATUS_CLIENT_TTL ? statusCache.value : null;
+  const [status, setStatus] = useState<JfStatus | null>(cachedStatus);
+  const [statusLoading, setStatusLoading] = useState(boot.configured && !cachedStatus);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [statusNonce, setStatusNonce] = useState(0);
   const statusForce = useRef(false);
+  const skipStatusOnce = useRef(Boolean(cachedStatus));
   const [refreshNonce, setRefreshNonce] = useState(0);
-  const [counts, setCounts] = useState<{ albums: number; artists: number; tracks: number } | null>(null);
+  const cachedCounts = countsCache.value && Date.now() - countsCache.at < BROWSE_TTL ? countsCache.value : null;
+  const [counts, setCounts] = useState<{ albums: number; artists: number; tracks: number } | null>(cachedCounts);
+  const seenCountsRefresh = useRef(refreshNonce);
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -116,19 +159,27 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
       setStatusLoading(false);
       return;
     }
+    if (skipStatusOnce.current) {
+      skipStatusOnce.current = false;
+      if (!statusForce.current) return;
+    }
     let cancelled = false;
     setStatusLoading(true);
     setStatusError(null);
     api
       .jellyfinStatus(statusForce.current)
       .then((s) => {
-        if (!cancelled) setStatus(s);
+        if (cancelled) return;
+        setStatus(s);
+        statusCache.value = s;
+        statusCache.at = Date.now();
       })
       .catch((e) => {
-        if (!cancelled) {
-          setStatus(null);
-          setStatusError(errText(e));
-        }
+        if (cancelled) return;
+        statusCache.value = null;
+        statusCache.at = 0;
+        setStatus(null);
+        setStatusError(errText(e));
       })
       .finally(() => {
         if (!cancelled) setStatusLoading(false);
@@ -142,8 +193,20 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
   const ready = configured && status?.reachable === true;
 
   useEffect(() => {
-    if (!ready) {
+    if (!boot.configured) {
       setCounts(null);
+      return;
+    }
+    if (!ready) {
+      const fresh = countsCache.value && Date.now() - countsCache.at < BROWSE_TTL ? countsCache.value : null;
+      setCounts(fresh);
+      return;
+    }
+    const force = seenCountsRefresh.current !== refreshNonce;
+    seenCountsRefresh.current = refreshNonce;
+    const fresh = countsCache.value && Date.now() - countsCache.at < BROWSE_TTL ? countsCache.value : null;
+    if (fresh && !force) {
+      setCounts(fresh);
       return;
     }
     let cancelled = false;
@@ -154,11 +217,14 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
     ]).then(([a, ar, t]) => {
       if (cancelled) return;
       if (a.status === "rejected" && ar.status === "rejected" && t.status === "rejected") return;
-      setCounts({
+      const value = {
         albums: a.status === "fulfilled" ? a.value.total : 0,
         artists: ar.status === "fulfilled" ? ar.value.total : 0,
         tracks: t.status === "fulfilled" ? t.value.total : 0
-      });
+      };
+      countsCache.value = value;
+      countsCache.at = Date.now();
+      setCounts(value);
     });
     return () => {
       cancelled = true;
@@ -341,25 +407,39 @@ function SetupCard({ base }: { base: string }) {
 }
 
 function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: PlayerApi; refreshNonce: number }) {
-  const [tab, setTab] = useState<Tab>("albums");
-  const [sort, setSort] = useState<AlbumSort>("random");
-  const [seed, setSeed] = useState(makeSeed);
-  const [albums, setAlbums] = useState<JfPage<JfAlbum> | null>(null);
-  const [artists, setArtists] = useState<JfPage<JfArtist> | null>(null);
-  const [tracks, setTracks] = useState<JfPage<JfTrack> | null>(null);
+  const cached = Date.now() - browseCache.at < BROWSE_TTL ? browseCache : null;
+  const [tab, setTab] = useState<Tab>(cached?.tab ?? "albums");
+  const [sort, setSort] = useState<AlbumSort>(cached?.sort ?? "random");
+  const [seed, setSeed] = useState(() => cached?.seed || makeSeed());
+  const [albums, setAlbums] = useState<JfPage<JfAlbum> | null>(cached?.albums ?? null);
+  const [artists, setArtists] = useState<JfPage<JfArtist> | null>(cached?.artists ?? null);
+  const [tracks, setTracks] = useState<JfPage<JfTrack> | null>(cached?.tracks ?? null);
   const [favTracks, setFavTracks] = useState<JfPage<JfTrack> | null>(null);
   const [favAlbums, setFavAlbums] = useState<JfPage<JfAlbum> | null>(null);
   const [allBusy, setAllBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    if (!cached) return true;
+    if (cached.tab === "albums") return !cached.albums;
+    if (cached.tab === "artists") return !cached.artists;
+    return !cached.tracks;
+  });
   const [error, setError] = useState<string | null>(null);
   const [moreLoading, setMoreLoading] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const seenRefresh = useRef(refreshNonce);
+  const useCachedOnce = useRef(Boolean(cached));
 
   useEffect(() => {
     let cancelled = false;
     const force = seenRefresh.current !== refreshNonce;
     seenRefresh.current = refreshNonce;
+    if (useCachedOnce.current) {
+      useCachedOnce.current = false;
+      if (!force) {
+        setLoading(false);
+        return;
+      }
+    }
     setLoading(true);
     setError(null);
     setMoreLoading(false);
@@ -367,15 +447,21 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
     const req =
       tab === "albums"
         ? api.jellyfinAlbums({ offset: 0, limit: ALBUM_LIMIT, sort, seed: sort === "random" ? seed : undefined, refresh: force }).then((page) => {
-            if (!cancelled) setAlbums(page);
+            if (cancelled) return;
+            setAlbums(page);
+            rememberBrowse({ tab: "albums", sort, seed, albums: page });
           })
         : tab === "artists"
           ? api.jellyfinArtists({ offset: 0, limit: ARTIST_LIMIT, refresh: force }).then((page) => {
-              if (!cancelled) setArtists(page);
+              if (cancelled) return;
+              setArtists(page);
+              rememberBrowse({ tab: "artists", sort, seed, artists: page });
             })
           : tab === "tracks"
             ? api.jellyfinTracks({ offset: 0, limit: TRACK_LIMIT, sort: "random", seed, refresh: force }).then((page) => {
-                if (!cancelled) setTracks(page);
+                if (cancelled) return;
+                setTracks(page);
+                rememberBrowse({ tab: "tracks", sort, seed, tracks: page });
               })
             : Promise.all([
                 api.jellyfinTracks({ offset: 0, limit: TRACK_LIMIT, favorite: true, refresh: force }),
@@ -409,10 +495,18 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
           sort,
           seed: sort === "random" ? seed : undefined
         });
-        setAlbums((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
+        setAlbums((prev) => {
+          const merged = prev ? { ...next, items: [...prev.items, ...next.items] } : next;
+          rememberBrowse({ tab: "albums", sort, seed, albums: merged });
+          return merged;
+        });
       } else if (tab === "artists" && artists) {
         const next = await api.jellyfinArtists({ offset: artists.items.length, limit: ARTIST_LIMIT });
-        setArtists((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
+        setArtists((prev) => {
+          const merged = prev ? { ...next, items: [...prev.items, ...next.items] } : next;
+          rememberBrowse({ tab: "artists", sort, seed, artists: merged });
+          return merged;
+        });
       } else if (tab === "tracks" && tracks) {
         const next = await api.jellyfinTracks({
           offset: tracks.items.length,
@@ -420,7 +514,11 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
           sort: "random",
           seed
         });
-        setTracks((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
+        setTracks((prev) => {
+          const merged = prev ? { ...next, items: [...prev.items, ...next.items] } : next;
+          rememberBrowse({ tab: "tracks", sort, seed, tracks: merged });
+          return merged;
+        });
       }
     } catch (e) {
       toast.error("加载更多失败", { description: errText(e) });
@@ -1228,58 +1326,6 @@ function JfEmpty({ title, description }: { title: string; description?: string }
       <h3>{title}</h3>
       {description ? <p>{description}</p> : null}
     </div>
-  );
-}
-
-function FavoriteButton({
-  id,
-  favorite,
-  title,
-  className = "",
-  onChanged
-}: {
-  id: string;
-  favorite: boolean;
-  title?: string;
-  className?: string;
-  onChanged?: (next: boolean) => void;
-}) {
-  const [on, setOn] = useState(favorite);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => setOn(favorite), [favorite]);
-
-  async function toggle() {
-    if (busy) return;
-    setBusy(true);
-    const next = !on;
-    try {
-      await api.jellyfinSetFavorite(id, next);
-      setOn(next);
-      onChanged?.(next);
-    } catch (e) {
-      toast.error(next ? "收藏失败" : "取消收藏失败", { description: errText(e) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <button
-      type="button"
-      className={"jf-fav-btn" + (on ? " is-on" : "") + (className ? " " + className : "")}
-      aria-label={on ? `取消收藏${title ? " " + title : ""}` : `收藏${title ? " " + title : ""}`}
-      aria-pressed={on}
-      title={on ? "取消收藏" : "收藏"}
-      disabled={busy}
-      onClick={(e) => {
-        e.stopPropagation();
-        void toggle();
-      }}
-    >
-      <svg viewBox="0 0 24 24" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.5 3.2c0 5.6-7.5 10.2-7.5 10.2Z" />
-      </svg>
-    </button>
   );
 }
 

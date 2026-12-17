@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { api, artUrl, fmtClock } from "../api";
 import type { JfLyrics } from "../types";
 import type { PlayerApi } from "./Player";
+import { FavoriteButton, favoriteOf } from "../shell/FavoriteButton";
 
 function Icon({ path, className = "h-5 w-5" }: { path: string; className?: string }) {
   return (
@@ -262,7 +263,18 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
 
         <div className="np-info">
           <div className="np-eyebrow">{cur.album ? cur.album : "正在播放"}</div>
-          <h2 className="np-title">{cur.song || "未知曲目"}</h2>
+          <div className="np-title-row">
+            <h2 className="np-title">{cur.song || "未知曲目"}</h2>
+            {cur.jellyfinId ? (
+              <FavoriteButton
+                key={cur.jellyfinId}
+                id={cur.jellyfinId}
+                favorite={favoriteOf(cur.jellyfinId, cur.favorite === true)}
+                title={cur.song}
+                className="np-fav"
+              />
+            ) : null}
+          </div>
           <div className="np-sub">{cur.artist || "未知艺人"}</div>
 
           <div className="np-progress">
