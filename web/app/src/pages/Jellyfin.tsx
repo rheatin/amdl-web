@@ -454,7 +454,7 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
         ) : null
       ) : tab === "artists" ? (
         loading && !artists ? (
-          <div className="empty-state">正在读取艺人…</div>
+          <ArtistSkeleton />
         ) : artists && artists.items.length === 0 ? (
           <div className="empty-state">Jellyfin 音乐库还没有艺人。</div>
         ) : artists ? (
@@ -475,7 +475,7 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
           </>
         ) : null
       ) : loading && !tracks ? (
-        <div className="empty-state">正在读取歌曲…</div>
+        <TrackSkeleton />
       ) : tracks && tracks.items.length === 0 ? (
         <div className="empty-state">Jellyfin 音乐库还没有歌曲。</div>
       ) : tracks ? (
@@ -588,7 +588,7 @@ function AlbumDetail({
       </button>
 
       {loading && !detail ? (
-        <div className="empty-state">正在读取专辑…</div>
+        <DetailSkeleton />
       ) : error ? (
         <div className="empty-state empty-state-error">
           读取专辑失败：{error}
@@ -745,7 +745,7 @@ function ArtistDetail({
       </button>
 
       {loading && !detail ? (
-        <div className="empty-state">正在读取艺人…</div>
+        <DetailSkeleton artist />
       ) : error ? (
         <div className="empty-state empty-state-error">
           读取艺人失败：{error}
@@ -870,7 +870,7 @@ function SearchView({
           </div>
         </div>
       ) : busy && !results ? (
-        <div className="empty-state">正在搜索「{query}」…</div>
+        <TrackSkeleton rows={4} />
       ) : results ? (
         total === 0 ? (
           <div className="empty-state">没有找到匹配「{query}」的专辑、艺人或歌曲。</div>
@@ -1008,7 +1008,8 @@ function AlbumCard({ album, base, player }: { album: JfAlbum; base: string; play
 }
 
 function ArtistCard({ artist, base }: { artist: JfArtist; base: string }) {
-  const cover = artist.imageTag ? jfCover(artist.id, artist.imageTag, 300) : "";
+  const [broken, setBroken] = useState(false);
+  const cover = !broken && artist.imageTag ? jfCover(artist.id, artist.imageTag, 300) : "";
   const href = `${base}/jellyfin?artist=${encodeURIComponent(artist.id)}`;
   const facts = [
     artist.albumCount !== null ? `${artist.albumCount} 张专辑` : null,
@@ -1034,7 +1035,7 @@ function ArtistCard({ artist, base }: { artist: JfArtist; base: string }) {
         }}
       >
         {cover ? (
-          <img src={cover} alt={`${artist.name} 头像`} loading="lazy" />
+          <img src={cover} alt={`${artist.name} 头像`} loading="lazy" decoding="async" onError={() => setBroken(true)} />
         ) : (
           <span className="jf-artist-initial" aria-hidden>
             {(artist.name || "♪").slice(0, 1).toUpperCase()}
@@ -1069,8 +1070,9 @@ function TrackRow({
   const key = "jf:" + track.id;
   const active = player.current?.key === key;
   const playing = active && player.playing;
+  const [brokenArt, setBrokenArt] = useState(false);
   const tag = track.imageTag || fallbackTag || null;
-  const art = tag ? jfCover(track.albumId || track.id, tag, 100) : "";
+  const art = !brokenArt && tag ? jfCover(track.albumId || track.id, tag, 100) : "";
   const no = track.indexNumber ?? index + 1;
 
   function activate() {
@@ -1079,10 +1081,24 @@ function TrackRow({
   }
 
   return (
-    <div className={"jf-track" + (active ? " is-active" : "")} onClick={activate}>
-      <span className="jf-track-no">{no}</span>
+    <div className={"jf-track" + (active ? " is-active" : "") + (playing ? " is-playing" : "")} onClick={activate}>
+      <span className="jf-track-no">
+        {playing ? (
+          <span className="jf-bars" aria-label="正在播放">
+            <i />
+            <i />
+            <i />
+          </span>
+        ) : (
+          no
+        )}
+      </span>
       <span className="jf-track-art">
-        {art ? <img src={art} alt="" loading="lazy" decoding="async" /> : <span aria-hidden>♪</span>}
+        {art ? (
+          <img src={art} alt="" loading="lazy" decoding="async" onError={() => setBrokenArt(true)} />
+        ) : (
+          <span aria-hidden>♪</span>
+        )}
       </span>
       <span className="min-w-0">
         <span className="jf-track-name block" title={track.name}>
@@ -1140,6 +1156,55 @@ function AlbumSkeleton() {
           <span className="skeleton-line short" />
         </div>
       ))}
+    </div>
+  );
+}
+
+function ArtistSkeleton() {
+  return (
+    <div className="jf-artist-grid" aria-hidden>
+      {Array.from({ length: 12 }, (_, i) => (
+        <div key={i} className="jf-artist-card">
+          <span className="skeleton-art jf-skeleton-round" />
+          <span className="skeleton-line" />
+          <span className="skeleton-line short" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TrackSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <div className="jf-tracklist" aria-hidden>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="jf-track jf-track-skeleton">
+          <span className="skeleton-line" />
+          <span className="skeleton-art jf-skeleton-thumb" />
+          <span className="min-w-0">
+            <span className="skeleton-line" />
+            <span className="skeleton-line short" />
+          </span>
+          <span className="skeleton-line short" />
+          <span />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DetailSkeleton({ artist = false }: { artist?: boolean }) {
+  return (
+    <div className="jf-detail-hero jf-detail-skeleton" aria-hidden>
+      <div className="jf-detail-head">
+        <span className={"skeleton-art" + (artist ? " jf-skeleton-round" : "")} />
+        <div className="min-w-0">
+          <span className="skeleton-line short" />
+          <span className="skeleton-line jf-skeleton-title" />
+          <span className="skeleton-line short" />
+          <span className="skeleton-line" />
+        </div>
+      </div>
     </div>
   );
 }
