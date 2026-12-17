@@ -199,18 +199,13 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
   const searching = q.length > 0;
   const searchBusy = searching && (searchLoading || q !== debounced);
 
-  const subtitle =
+  const connection =
     !boot.configured || (status && !status.configured)
       ? "尚未配置 Jellyfin"
       : statusError || (status && !status.reachable)
         ? "Jellyfin 无法连接"
         : status
-          ? [
-              status.serverName || "Jellyfin",
-              status.userName,
-              status.version ? `v${status.version}` : null,
-              counts ? `${counts.albums} 张专辑 · ${counts.artists} 位艺人 · ${counts.tracks} 首歌曲` : null
-            ]
+          ? [status.serverName || "Jellyfin", status.userName, status.version ? `v${status.version}` : null]
               .filter(Boolean)
               .join(" · ")
           : "正在连接 Jellyfin…";
@@ -223,7 +218,14 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0">
               <h1 className="text-[34px] font-semibold tracking-[-0.03em]">本地音乐</h1>
-              <p className="mt-1 break-words text-[13px] text-[var(--muted)]">{subtitle}</p>
+              <p className="jf-connection">{connection}</p>
+              {ready && counts ? (
+                <div className="jf-stats" aria-label="音乐库统计">
+                  <span><b>{counts.albums}</b> 张专辑</span>
+                  <span><b>{counts.artists}</b> 位艺人</span>
+                  <span><b>{counts.tracks}</b> 首歌曲</span>
+                </div>
+              ) : null}
             </div>
             <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto sm:flex-nowrap">
               <div className="min-w-0 flex-1 sm:w-72 sm:flex-none">
@@ -440,11 +442,13 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
             {albums.items.length > 0 && (
               <AlbumSpotlight album={albums.items[0]} base={boot.base} player={player} />
             )}
-            <div className={"album-grid" + (loading ? " opacity-60" : "")} aria-busy={loading}>
-              {albums.items.map((album) => (
-                <AlbumCard key={album.id} album={album} base={boot.base} player={player} />
-              ))}
-            </div>
+            {albums.items.length > 1 && (
+              <div className={"album-grid" + (loading ? " opacity-60" : "")} aria-busy={loading}>
+                {albums.items.slice(1).map((album) => (
+                  <AlbumCard key={album.id} album={album} base={boot.base} player={player} />
+                ))}
+              </div>
+            )}
             {albums.items.length < albums.total && (
               <LoadMore
                 shown={albums.items.length}
