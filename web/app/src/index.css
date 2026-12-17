@@ -1257,9 +1257,58 @@ a {
 
 /* ---------------------------------------------------------------- jobs */
 .task-composer {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  padding-bottom: 22px;
-  margin-bottom: 22px;
+  position: relative;
+  overflow: hidden;
+  padding: 22px 24px 24px;
+  margin-bottom: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 26px;
+  background:
+    radial-gradient(120% 150% at 0% 0%, rgba(230, 207, 170, 0.09), transparent 46%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.014));
+  box-shadow: 0 34px 80px -58px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px);
+}
+.task-composer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(230, 207, 170, 0.06) 48%, transparent 76%);
+  pointer-events: none;
+}
+.task-composer > form { position: relative; z-index: 1; }
+.task-composer-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.task-composer-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.2em;
+  color: var(--accent);
+}
+.task-composer-head h2 {
+  margin: 3px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--fg);
+}
+.task-composer-note {
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 .job-options {
   display: flex;
@@ -3993,6 +4042,16 @@ button.np-lyric-line.is-active:hover { color: #fff; }
 }
 @media (max-width: 420px) {
   .player-bars { display: none; }
+}
+@media (max-width: 640px) {
+  .task-composer {
+    padding: 16px 14px 18px;
+    border-radius: 20px;
+    margin-bottom: 18px;
+  }
+  .task-composer-head { align-items: flex-start; margin-bottom: 12px; }
+  .task-composer-head h2 { font-size: 16px; }
+  .task-composer-note { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .player-bars i { animation: none; }

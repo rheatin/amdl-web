@@ -318,6 +318,13 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
         </header>
 
         <section className="task-composer">
+          <div className="task-composer-head">
+            <div>
+              <span className="task-composer-kicker">NEW DOWNLOAD</span>
+              <h2>新建下载</h2>
+            </div>
+            <span className="task-composer-note">ALAC · Dolby Atmos · AAC · MV</span>
+          </div>
           <form onSubmit={submit} className="flex flex-col gap-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="min-w-0 flex-1">
