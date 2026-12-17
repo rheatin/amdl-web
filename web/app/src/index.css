@@ -2218,31 +2218,6 @@ body:has(.player.is-on) { padding-bottom: 88px; }
   border-radius: 50%;
   box-shadow: 0 28px 70px -28px #000, 0 0 0 1px rgba(255, 255, 255, 0.05), 0 0 48px -18px var(--accent-soft);
 }
-.jf-artist-play {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  padding-left: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 50%;
-  background: linear-gradient(145deg, rgba(46, 230, 255, 0.94), rgba(99, 102, 241, 0.94));
-  box-shadow: 0 16px 34px -14px rgba(0, 0, 0, 0.9), 0 0 32px -10px var(--accent);
-  color: #051018;
-  font-size: 17px;
-  line-height: 1;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, filter 0.2s ease;
-}
-.jf-artist-play:hover {
-  transform: scale(1.07);
-  filter: brightness(1.06);
-  box-shadow: 0 18px 38px -14px rgba(0, 0, 0, 0.9), 0 0 44px -8px var(--accent);
-}
-.jf-artist-play:active { transform: scale(0.96); }
-.jf-artist-play:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 @media (max-width: 640px) {
   .jf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
   .jf-artist-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }

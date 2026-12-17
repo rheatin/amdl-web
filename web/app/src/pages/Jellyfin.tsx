@@ -778,16 +778,6 @@ function ArtistDetail({
                     {(artist.name || "♪").slice(0, 1).toUpperCase()}
                   </div>
                 )}
-                {topTracks.length > 0 ? (
-                  <button
-                    type="button"
-                    className="jf-artist-play"
-                    aria-label={`播放 ${artist.name} 的热门曲目`}
-                    onClick={() => playTracks(topTracks, 0, player)}
-                  >
-                    ▶
-                  </button>
-                ) : null}
               </div>
               <div className="min-w-0">
                 <div className="label">艺人</div>
@@ -797,6 +787,25 @@ function ArtistDetail({
                   {artist.songCount !== null ? <span className="chip">{artist.songCount} 首歌曲</span> : null}
                 </div>
                 {artist.overview ? <p className="jf-artist-bio">{artist.overview}</p> : null}
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <GlassButton
+                    size="lg"
+                    material="tinted"
+                    className="h-12 gap-2 bg-sky-500 px-5 text-white"
+                    disabled={topTracks.length === 0}
+                    onClick={() => playTracks(topTracks, 0, player)}
+                  >
+                    播放热门曲目
+                  </GlassButton>
+                  <GlassButton
+                    size="lg"
+                    className="h-12 gap-2 px-4 text-[var(--fg)]"
+                    disabled={topTracks.length === 0}
+                    onClick={() => playTracks(topTracks, 0, player, true)}
+                  >
+                    随机播放
+                  </GlassButton>
+                </div>
               </div>
             </div>
           </div>
@@ -820,13 +829,7 @@ function ArtistDetail({
           <section className="item-tracks">
             <div className="item-section-head">
               <h2 className="text-[15px] font-semibold">热门曲目</h2>
-              {topTracks.length > 0 ? (
-                <GlassButton size="sm" onClick={() => playTracks(topTracks, 0, player)}>
-                  播放全部
-                </GlassButton>
-              ) : (
-                <span className="text-[12px] text-[var(--muted)]">0 首</span>
-              )}
+              <span className="text-[12px] text-[var(--muted)]">{topTracks.length} 首</span>
             </div>
             {topTracks.length === 0 ? (
               <div className="empty-state">没有可播放的热门曲目。</div>
