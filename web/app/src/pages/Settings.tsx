@@ -147,14 +147,30 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
     <div className="shell">
       <Nav base={boot.base} user={boot.user || ""} current="settings" queue={boot.queue} />
       <main className="page">
-        <header className="mb-7">
-          <h1 className="text-[34px] font-semibold tracking-[-0.03em]">配置</h1>
-          <p className="mt-1 max-w-3xl text-[13px] leading-6 text-[var(--muted)]">
-            音质、歌词与地区写进 <code>config.yaml</code>，保存后立即生效；端口、路径、并发等部署参数只在 <code>.env</code>，改完需要重建容器。
-          </p>
+        <header className="settings-hero">
+          <div className="settings-hero-top">
+            <div className="min-w-0">
+              <div className="settings-hero-eyebrow">STUDIO SETTINGS</div>
+              <h1>配置</h1>
+              <p>
+                音质、歌词与地区写进 <code>config.yaml</code>，保存后立即生效；端口、路径、并发等部署参数只在 <code>.env</code>，改完需要重建容器。
+              </p>
+            </div>
+            <span className={"settings-sync" + (dirty.length ? " is-dirty" : "")}>
+              <i aria-hidden />
+              {dirty.length ? `${dirty.length} 项待保存` : "已同步到 config.yaml"}
+            </span>
+          </div>
+          <nav className="settings-jump" aria-label="配置分区">
+            <a href="#settings-download">下载设置</a>
+            <a href="#settings-runtime">运行信息</a>
+            <a href="#settings-play">播放</a>
+            <a href="#tfa">Apple 2FA</a>
+            <a href="#settings-engine">引擎配置</a>
+          </nav>
         </header>
 
-        <section className="settings-section">
+        <section className="settings-section" id="settings-download">
           <div className="settings-section-head">
             <div>
               <h2>下载设置</h2>
@@ -205,7 +221,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
         </section>
 
         <div className="settings-columns">
-          <section className="settings-section">
+          <section className="settings-section" id="settings-runtime">
             <div className="settings-section-head"><h2>运行信息</h2></div>
             <dl className="kv">
               <Row k="wrapper-lite 后端" v={rt.liteServer} note="LITE_SERVER" />
@@ -227,10 +243,10 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
           </section>
 
           <div className="settings-stack">
-            <section className="settings-section">
+            <section className="settings-section" id="settings-play">
               <div className="settings-section-head"><h2>播放</h2></div>
               <div className="max-w-xs">
-                <RangeSlider value={player.volume} onChange={player.setVolume} min={0} max={1} step={0.01} size="sm" label="音量" />
+                <RangeSlider value={player.volume} onChange={player.setVolume} min={0} max={1} step={0.01} size="sm" label="音量" color="#e6cfaa" />
               </div>
               <p className="mt-4 text-[12px] leading-6 text-[var(--muted)]">
                 音质、地区与语言以上方「下载设置」为准；这里只保留本次会话的播放音量。
@@ -254,7 +270,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
           </div>
         </div>
 
-        <section className="settings-section">
+        <section className="settings-section" id="settings-engine">
           <div className="settings-section-head">
             <h2>引擎配置 config.yaml</h2>
             {boot.engineText !== null && (
@@ -339,6 +355,7 @@ function FieldControl({ field, value, onChange, dirty, className = "" }: { field
           checked={value === "true"}
           onChange={(v) => onChange(v ? "true" : "false")}
           size="sm"
+          color="#e6cfaa"
         />
         {dirty && <span className="field-dirty">未保存</span>}
       </div>
