@@ -302,6 +302,8 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
   const expected = detail?.meta?.expectedTracks || detail?.progress?.total || selectedRow?.meta?.expectedTracks || selectedRow?.progress?.total || 1;
   const landed = detail?.tracks.length ?? selectedRow?.tracksCount ?? 0;
   const size = (detail?.tracks || []).reduce((a, t) => a + (t.size || 0), 0);
+  const runningCount = rows.filter((r) => r.status === "running").length;
+  const queuedCount = rows.filter((r) => r.status === "queued").length;
 
   return (
     <div className="shell">
@@ -312,9 +314,18 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
         queue={{ running: rows.filter((r) => r.status === "running").length, pending: rows.filter((r) => r.status === "queued").length }}
       />
       <main className="page">
-        <header className="mb-7">
-          <h1 className="text-[34px] font-semibold tracking-[-0.03em]">任务</h1>
-          <p className="mt-1 text-[13px] text-[var(--muted)]">粘贴链接直接下载；输入歌名则去搜索。</p>
+        <header className="jobs-head">
+          <div>
+            <div className="jobs-head-eyebrow">DOWNLOAD STUDIO</div>
+            <h1>任务</h1>
+            <p>粘贴链接直接下载；输入歌名则去搜索。</p>
+          </div>
+          <span className={"jobs-head-state" + (activeCount ? " is-busy" : "")}>
+            <i aria-hidden />
+            {activeCount
+              ? [runningCount ? `${runningCount} 进行中` : "", queuedCount ? `${queuedCount} 等待` : ""].filter(Boolean).join(" · ")
+              : "队列空闲"}
+          </span>
         </header>
 
         <section className="task-composer">
@@ -417,28 +428,40 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
           />
           <aside className={"inspector" + (inspectorOpen ? " is-mobile-open" : "")}>
             <div className="inspector-body">
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <h2 className="text-[15px] font-semibold">检视器</h2>
-                <span className="text-[11px] text-[var(--muted)]">{selectedRow ? INSPECT_TEXT[selectedRow.status] : ""}</span>
-                <button
-                  type="button"
-                  className="inspector-close"
-                  onClick={() => setInspectorOpen(false)}
-                  aria-label="关闭任务详情"
-                >×</button>
+              <div className="inspector-head">
+                <div>
+                  <div className="inspector-kicker">INSPECTOR</div>
+                  <h2>检视器</h2>
+                </div>
+                <div className="inspector-head-right">
+                  {selectedRow && (
+                    <span className={"inspector-state" + (
+                      selectedRow.status === "done" ? " is-ok"
+                        : selectedRow.status === "failed" ? " is-bad"
+                          : selectedRow.status === "partial" ? " is-warn"
+                            : ACTIVE.includes(selectedRow.status) ? " is-run" : ""
+                    )}>{INSPECT_TEXT[selectedRow.status]}</span>
+                  )}
+                  <button
+                    type="button"
+                    className="inspector-close"
+                    onClick={() => setInspectorOpen(false)}
+                    aria-label="关闭任务详情"
+                  >×</button>
+                </div>
               </div>
               {!selectedRow ? (
-                <p className="text-[13px] text-[var(--muted)]">从左侧队列选一条，这里显示它的详情。</p>
+                <p className="text-[13px] leading-6 text-[var(--muted)]">从左侧队列选一条，这里显示它的详情。</p>
               ) : (
                 <>
-                  <div className="flex gap-4">
+                  <div className="inspector-track">
                     {artUrl(selectedRow.meta?.artwork, 200) ? (
-                      <img src={artUrl(selectedRow.meta?.artwork, 200)} alt="" className="h-20 w-20 rounded-xl object-cover" />
+                      <img src={artUrl(selectedRow.meta?.artwork, 200)} alt="" className="inspector-cover" />
                     ) : (
-                      <div className="grid h-20 w-20 place-items-center rounded-xl bg-white/[0.04] text-2xl text-[var(--dim)]">♪</div>
+                      <div className="inspector-cover grid place-items-center text-2xl text-[var(--dim)]">♪</div>
                     )}
                     <div className="min-w-0">
-                      <div className="truncate text-[15px] font-medium">{selectedRow.meta?.title || linkLabel(selectedRow.url)}</div>
+                      <div className="inspector-track-title truncate">{selectedRow.meta?.title || linkLabel(selectedRow.url)}</div>
                       <div className="truncate text-[12px] text-[var(--muted)]">{selectedRow.meta?.artistName || `#${selectedRow.id}`}</div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         <span className="chip">{selectedRow.codec.toUpperCase()}</span>
