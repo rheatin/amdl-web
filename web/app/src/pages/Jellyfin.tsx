@@ -282,16 +282,28 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
               .filter(Boolean)
               .join(" · ")
           : "正在连接 Jellyfin…";
+  const connectionState =
+    !boot.configured || (status && !status.configured)
+      ? "off"
+      : statusError || (status && !status.reachable)
+        ? "bad"
+        : status
+          ? "ok"
+          : "waiting";
 
   return (
     <div className="shell">
       <Nav base={boot.base} user={boot.user || ""} current="jellyfin" />
       <main className="page">
-        <header className="mb-7">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+        <header className="jf-home-hero">
+          <div className="jf-home-top">
             <div className="min-w-0">
-              <h1 className="text-[34px] font-semibold tracking-[-0.03em]">本地音乐</h1>
-              <p className="jf-connection">{connection}</p>
+              <div className="jf-home-eyebrow">LOCAL LIBRARY</div>
+              <h1>本地音乐</h1>
+              <p className="jf-connection">
+                <i className={`jf-home-dot is-${connectionState}`} aria-hidden />
+                {connection}
+              </p>
               {ready && counts ? (
                 <div className="jf-stats" aria-label="音乐库统计">
                   <span><b>{counts.albums}</b> 张专辑</span>
@@ -300,8 +312,8 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
                 </div>
               ) : null}
             </div>
-            <div className="flex w-full flex-wrap items-end gap-2 sm:w-auto sm:flex-nowrap">
-              <div className="min-w-0 flex-1 sm:w-72 sm:flex-none">
+            <div className="jf-home-tools">
+              <div className="jf-home-search">
                 <GlassInput
                   size="lg"
                   className="w-full"
@@ -320,7 +332,7 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
               </div>
               <GlassButton
                 size="md"
-                className="h-12 shrink-0 px-4"
+                className="jf-home-refresh h-12 shrink-0 px-4"
                 onClick={refresh}
                 disabled={statusLoading || !boot.configured}
                 aria-label="刷新本地音乐"
