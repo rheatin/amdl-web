@@ -146,16 +146,19 @@ export function Item({ boot }: { boot: ItemBoot }) {
             className="item-ambient"
             aria-hidden
             style={{
-              backgroundImage: `linear-gradient(180deg, rgba(5, 7, 12, 0.32), rgba(5, 7, 12, 0.9) 82%), url("${artUrl(d.artwork, 600)}")`
+              backgroundImage: `linear-gradient(180deg, rgba(10, 9, 8, 0.28), rgba(10, 9, 8, 0.92) 80%), url("${artUrl(d.artwork, 600)}")`
             }}
           />
         )}
         <button
           type="button"
           onClick={() => go(boot.base || "/")}
-          className="mb-4 inline-flex items-center gap-1 text-[13px] text-[var(--muted)] transition hover:text-[var(--fg)]"
+          className="item-back"
         >
-          ← 返回发现
+          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+            <path d="M19 12H5m6-6-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          返回发现
         </button>
         {boot.error ? (
           <div className="empty-state empty-state-error">取不到这条记录：{boot.error}</div>
@@ -178,7 +181,7 @@ export function Item({ boot }: { boot: ItemBoot }) {
                   <div className="label">{KIND_LABEL[d.kind] || d.kind}</div>
                   <h1 className="item-title">{d.name}</h1>
                   <div className="item-artist">{d.artistName}</div>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  <div className="item-chips">
                     {d.releaseDate?.slice(0, 4) && <span className="chip">{d.releaseDate.slice(0, 4)}</span>}
                     {!!d.trackCount && <span className="chip">{d.trackCount} 首</span>}
                     {(d.genreNames || []).slice(0, 2).map((g) => <span key={g} className="chip">{g}</span>)}
@@ -194,9 +197,9 @@ export function Item({ boot }: { boot: ItemBoot }) {
                       </a>
                     )}
                   </div>
-                  {d.description && <p className="mt-4 max-w-3xl text-[13px] leading-6 text-[var(--muted)]">{d.description}</p>}
+                  {d.description && <p className="item-description">{d.description}</p>}
                   {(d.kind === "album" || d.kind === "playlist" || d.kind === "song" || d.kind === "music-video") && d.url && (
-                    <div className="mt-5 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                    <div className="item-actions">
                       {choices.map((q, i) => (
                         <GlassButton
                           key={q.codec}
@@ -237,8 +240,8 @@ export function Item({ boot }: { boot: ItemBoot }) {
             {(d.tracks.length > 0 || d.kind === "album" || d.kind === "playlist") && (
             <section className="item-tracks">
               <div className="item-section-head">
-                <h2 className="text-[15px] font-semibold">曲目</h2>
-                <span className="text-[12px] text-[var(--muted)]">
+                <h2>曲目</h2>
+                <span className="item-section-note">
                   {d.tracks.length} 首{d.tracks.length > 0 ? ` · ${fmtDuration(d.tracks.reduce((a, t) => a + (t.durationMs || 0), 0))}` : ""}
                 </span>
               </div>
@@ -247,7 +250,7 @@ export function Item({ boot }: { boot: ItemBoot }) {
               ) : (
                 <ul className="tracklist">
                   {d.tracks.map((t, i) => (
-                    <li key={t.id}>
+                    <li key={t.id} className={player.current?.key === t.id ? "is-current" : undefined}>
                       <span className="tr-no">{t.trackNo || String(i + 1).padStart(2, "0")}</span>
                       <span className="tr-main">
                         <span className="tr-name-row">
