@@ -45,6 +45,8 @@ services:
     volumes:
       # token 缓存与 2fa.txt 的持久化位置
       - ./data/wrapper:/app/rootfs/data
+      # 修正上游 entrypoint 的账号数据库路径检查（否则每次重启都会重新登录/可能再要 2FA）
+      - ./wrapper-entrypoint.sh:/app/entrypoint.sh:ro
     ports:
       # 仅绑定回环用于调试；amdl-web 通过 compose 网络访问，不暴露到局域网
       - "127.0.0.1:12340:12340"

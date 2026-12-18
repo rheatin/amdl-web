@@ -1,184 +1,155 @@
 # amdl-web
 
-自托管的 Apple Music 下载站点：**浏览器里登录 → 粘贴链接 → 下载无损音乐**，以 Docker 部署。
+自托管的 Apple Music 网页工作台：**浏览器登录 → 发现/试听 → 下载无损音乐 → 在网页里播放音乐库**，以 Docker 部署。
+Jellyfin 本地音乐库是**可选接入**，不配置时就是一个纯粹的下载站点。
 
-本仓库提供 Web 界面与 Docker 编排；解密与下载复用下面「致谢」中列出的开源组件。
+本仓库提供 Web 界面、任务编排与 Docker 构建；FairPlay 解密与 Apple 媒体获取复用下方「致谢」中的开源组件。
 
 [English README →](README.en.md)
 
 ---
 
-## ✨ 特性
+## ✨ 功能
 
-- **Web 登录 → 填链接 → 下载**：无需命令行；任务有实时日志（SSE）、进度与结果记录。
-- **编码按曲目真实能力生成**：解析链接后查询 Apple 目录 API 的 `audioTraits`，只列出该曲目
-  真正支持的无损 / Dolby Atmos / AAC（专辑与播放列表取全部曲目的能力合集），而不是写死的选项。
-- **不需要 Widevine CDM**：走 FairPlay 路线，只需一个 `wrapper-lite` 服务。
-- **不挂 `docker.sock`**，前端容器**非特权**：ripper 与前端同容器，通过子进程调用。
-- **歌词默认开启**：写进音频标签，并另存一份 `.lrc`；逐行或逐字 / 翻译或罗马音 / `lrc` 或 `ttml` 可按任务临时改。
-- **失败一首不算白下**：引擎只有在全部成功时才打印落盘清单，所以任务失败时前端会按 mtime
-  把这次真正写出的文件找回来 —— 状态记为 `partial`（部分完成）、权限照样统一、并给一个重试按钮。
-- **下载后统一文件权限**（默认 `666`），便于以其它 uid 运行的媒体服务器读取。
-- **元数据地区可按任务覆盖**：选「日本 jp」即把链接改写成日区，文件名与标签拿到日文原名；
-  目标区没有这条记录时**自动回退**并在预览里说明；可选「自动找等价记录」（要求艺人+时长一致，有下错风险）。
-- **榜单 / 推荐 / 搜索结果里可以试听**：电台卡点击直接进直播流（不再跳 Apple Music 网页）；
-  目录给的 30 秒片段**不加密**
-  （实测直接 GET 就返回普通 MP4，头 12 字节是 `ftyp`/`M4A `），
-  所以浏览器**直连 Apple CDN** 播放 —— 不碰 wrapper、不下整首、流量不过 NAS。
-- **详情页直接选格式**：专辑/播放列表/单曲页查询目录能力，列出 ALAC / Dolby Atmos / AAC，
-  每个按钮带位深/采样率或码率；不用回搜索页才能换格式。
-- **触屏也能直接下载**：搜索结果封面在手机上有一个常驻下载键，点开就是格式面板
-  （桌面端仍是悬停/键盘聚焦展开）。
-- **最新发行 + 音乐库亲和**：发现页按发行日期列出最新专辑/单曲，并用已下载音乐的
-  艺人频次 + 发行新鲜度重排「为你精选」；已入库内容不重复推荐，同艺人最多两条。
-- **音乐库可直接下载到本机**：单曲按原始文件保存，整张专辑由服务端流式打包成 zip
-  （音频不再 deflate，避免 NAS 做无用的压缩）；下载落在**浏览器所在电脑**的下载目录。
-- **仅下载到本机**：搜索/详情/任务页可勾选“仅下载到本机”，引擎写到 `data/direct/<任务>`，
-  浏览器取走后立即删除；不进入音乐库。若一直不下载，临时目录 2 小时后自动清理。
-  这是**临时落盘**而不是零写盘 —— 解密仍必须在 NAS 上完成。
-- **网页里直接播放音乐库**：底部常驻播放条（桌面居中浮在内容区、手机贴底）、整张专辑作为队列、可拖动进度条；
-  支持系统媒体控制（锁屏 / 耳机键 / 媒体面板）的播放、暂停、上下曲与进度跳转。
-  引擎落盘的是 ALAC，而 Chrome / Firefox **放不了 ALAC** —— 所以首次播放时服务端把
-  它转成**等价的 FLAC**（两者都是无损，只是熵编码不同，不损失任何信息；实测约 1 秒），
-  缓存后再次播放是瞬时的。缓存上限由 `PLAYCACHE_GB` 控制，超了按最近最少使用淘汰。
-- **本地音乐（Jellyfin）**：设置 `JELLYFIN_URL` 与 `JELLYFIN_API_KEY` 后，导航出现「本地音乐」，
-  可直接浏览/搜索 Jellyfin 的专辑、艺人、歌曲，播放全部与随机播放；播放器升级为全屏
-  Now Playing，带封面环境光、可拖动进度、队列面板与同步歌词。ALAC/APE/DSD 等浏览器
-  不支持的格式由服务端按需转成 FLAC 缓存后再支持拖动。
-- **网页内提交 Apple 2FA 验证码**，无需登录 NAS 改文件。
-- **前端是 React SPA**：Vite + React 19 + Tailwind v4，控件使用 Liquid Glass 组件包（真实 WebGL2 玻璃）；
-  Express 只渲染一个带 `window.__BOOT__` 的外壳，页面数据仍由服务端注入，交互走现有 JSON / SSE / NDJSON 接口。
-- **左侧常驻导航**：桌面 248px 侧栏（队列、命令面板、账户固定在底部），手机 56px 顶栏 + 抽屉；
-  内容不再被顶部 tab 占掉整行，导航与正文各自独立。
-- **专辑页氛围背景**：封面经模糊取色铺在 hero 后方，封面 / 标题 / 曲目表不再套卡片；
-  曲目行改为全宽分隔线，播放与下载放在行尾，手机与桌面保持同一套层级。
-- **导航命令面板**：`Ctrl/Cmd+K` 搜索并跳转页面；设置里的开关/滑杆、任务行的操作组、
-  删除的滑动确认、完整配置的弹窗也都是同一套组件。
-- **组件覆盖**：导航 tab 用 GlassButtonGroup，所有文本输入用 GlassInput，筛选排序用 GlassMenu，
-  任务进度用 3px 细线轨道；内容区不再默认套 GlassCard，玻璃只留给输入、浮层和播放条。
-- **发现页内联搜索**：搜索框从右侧展开，结果就地替换货架，收起即回到发现——不再跳页再返回。
-- **发现 / 榜单编辑密度**：推荐货架与榜单不再套玻璃卡片；桌面 6 列布局、手机横向滑动，
-  歌曲榜是 4 列紧凑排名行，专辑 / 歌单 / MV 用带名次的海报网格；货架超过 6 项时按「全部」原位展开。
-- **滚动条自动隐藏**：页面、侧栏和横向货架默认没有常驻白条；滚动 / 惯性滚动期间才浮出细滚动条。
-- **任务页 / 音乐库 / 配置页**：任务创建区、队列和检视器改为发丝线分隔的平面结构；
-  音乐库去掉网格外卡片；配置页按区块分组，改动后在底部出现浮动保存条（无改动时不占屏幕）。
-- **软导航**：顶部 tab 与站内链接走软跳转（取 HTML 里的 boot JSON 重新渲染），播放器不断、
-  滚动位置可控；异常一律回落到整页跳转。
-- **目录缓存**：服务端对榜单（6 小时）与个性化推荐（2 小时）做进程内 TTL 缓存并合并并发请求；
-  浏览器端再缓存 15/30 分钟，因此反复进出发现页不再重复请求 Apple，手动「刷新」按钮强制绕过。
+### 发现、搜索与试听
+
+- **发现首页**：今日焦点主视觉、最新专辑 / 最新单曲、为你精选、更多 Apple 货架、热门榜单。
+- **最新发行 + 音乐库亲和**：按发行日期排序最新内容；「为你精选」按已下载音乐的艺人亲和度 + 发行新鲜度重排，排除已入库内容，同艺人最多两条，同一专辑不刷屏。
+- **内联搜索**：不跳独立页面；搜索框流式返回结果（NDJSON），支持多商店切换。
+- **真实音质**：目录 `audioTraits` 决定 ALAC / Dolby Atmos / AAC / MV 是否可用；展开详情或下载面板时再取 master playlist 的位深 / 采样率 / 码率。
+- **试听与电台**：搜索结果、榜单和详情支持 30 秒片段；电台是 Apple 排好的曲目队列而非直播流，可准备整首 FLAC 连续播放。
+- **听歌 DNA**：基于本地播放记录和音乐库生成统计、最近播放与混音。
+
+### 下载、队列与音乐库
+
+- **Web 任务队列**：输入 Apple Music 链接或歌名，实时 SSE 日志、进度条、检视器，支持重试 / 取消 / 清理。
+- **按曲目真实能力下载**：不是写死的格式选项；专辑与播放列表取全部曲目的能力合集。
+- **元数据地区覆盖**：按任务把链接重写到指定商店取原生标题；目标区缺失时回退并提示，可选「自动匹配等价记录」（艺人 + 时长一致才替换）。
+- **歌词**：默认写入音频标签并另存 `.lrc`，可按任务覆盖歌词粒度 / 提取内容 / 格式。
+- **失败不白下**：任务失败时按 mtime 找回已落盘文件，记为 `partial` 并统一权限。
+- **MV**：资源需要 PlayReady 的清晰度由引擎与 wrapper 配套支持。
+- **音乐库**：按专辑分组浏览、试听、单曲下载到本机、整张专辑流式 zip 下载。
+- **仅下载到本机**：临时写到 `data/direct/<jobId>`，浏览器取走后立即删除，不进入音乐库；未下载 2 小时后清理。
+
+### 播放器与歌词
+
+- **全屏 Listening Room**：暖黑香槟主题、封面舞台（倾斜高光 / 倒影）、环境光、底部进度与队列面板。
+- **曲库播放**：ALAC 浏览器普遍不支持，首次播放服务端转成等价的 FLAC 并缓存（`PLAYCACHE_GB`，默认 8 GB LRU），之后支持 Range 拖动。
+- **歌词**：当前行大字号高亮、邻近行渐暗景深；支持 Jellyfin 同步歌词与歌词面板 / 全屏模式。
+- **Jellyfin 播放**：不支持的编码（ALAC / APE / DSD 等）按需经 Jellyfin 转 FLAC 缓存，再支持 Range 拖动。
+
+### 本地音乐（Jellyfin，可选）
+
+- Jellyfin 是**外部服务**，不在本项目 compose 里；只有同时设置 `JELLYFIN_URL` 和 `JELLYFIN_API_KEY` 时才启用。
+- 未配置时：导航与命令中心不出现「本地音乐」入口，直接访问 `/jellyfin` 只显示配置提示；下载功能完全不受影响。
+- 启用后支持：专辑 / 艺人 / 歌曲浏览、随机换一批（未播放优先）、混合搜索、专辑与艺人详情、同艺人更多专辑、收藏歌曲与收藏专辑并同步回 Jellyfin、收藏/取消收藏、播放全部、随机播放全部。
+- API key 只留在服务端；`JELLYFIN_USER_ID` 留空时自动使用 Jellyfin 的第一个管理员用户。
+
+### 界面与交互
+
+- **React SPA**：Vite + React 19 + Tailwind v4 + Liquid Glass 组件（WebGL2，失败时 CSS 毛玻璃回退）。
+- **统一视觉**：暖黑 + 香槟金主题、悬浮侧栏、玻璃页头卡片、玻璃空状态与错误状态、移动端适配。
+- **软导航**：站内跳转不整页刷新，播放继续；支持共享封面 View Transition，异常回退整页跳转。
+- **命令中心**：`Ctrl/Cmd+K`，快速前往页面，并支持动作 / 页面 / 本地音乐 / Apple 目录分层搜索。
+- **细节**：骨架屏、键盘焦点环、减少动效支持、滚动条自动显隐、封面悬停反馈、移动端底部详情抽屉。
+
+### 部署与运维
+
+- **两个必需服务**：`wrapper-lite`（FairPlay 解密）+ `amdl-web`（前端 + 引擎子进程）；前端容器无需 `docker.sock`。
+- **GHCR 镜像发布**：tag 触发发布；每周一自动拉取上游 wrapper / engine 刷新 `latest`；普通 push 只跑轻量 CI。
+- **网页提交 Apple 2FA 验证码**，无需登录 NAS 改文件。
+- **运行状态**：侧栏与 `/api/status` 展示 wrapper 可达性、2FA 待处理、token 缓存年龄、队列与近期鉴权失败。
+- **网页配置**：「配置」页带分区跳转与未保存提示，可修改白名单下载设置并原地写回 `config.yaml`，立即生效。
 
 ## 🏗 架构
 
 ```
-浏览器（登录 / 解析链接 / 任务实时日志 / 音乐库）
-   │ HTTP + SSE
+浏览器（React SPA + Liquid Glass）
+   │ HTTP / SSE / NDJSON
    ▼
-amdl-web 容器 ── 前端（Node + Express 外壳 + React SPA）
-   │  spawn 子进程（每个任务一份私有 config.yaml）
-   ▼
-apple-music-dl ── ripper（Go；内含 Temari 完成 FairPlay 解密）
+amdl-web 容器（Node + Express 外壳 + React 资源）
+   ├─ spawn 子进程：apple-music-dl（Go；FairPlay 下载 + 元数据 / 标签）
+   ├─ ffmpeg（ALAC / Jellyfin 不兼容格式 → FLAC 缓存）
+   │
    │ HTTP :12340
    ▼
-wrapper-lite ── 解密后端（Apple Music 账号会话 + /m3u8 /key /lyrics /license）
+wrapper-lite（Apple Music 账号会话 + /m3u8 /key /lyrics /license /webplayback）
    │
+   ├─ 可选 HTTP：Jellyfin（外部媒体服务器，非本栈服务）
    ▼
-音乐目录（ALAC / Atmos / AAC）
+MUSIC_DIR（ALAC / Atmos / AAC） + DATA_DIR（状态 / 缓存 / 临时文件）
 ```
 
-仍然只起两个服务：`wrapper-lite`（唯一的「后端服务」）与 `amdl-web`（前端 + ripper）。
-更多设计细节见 [`docs/DESIGN.md`](docs/DESIGN.md)。
+- **只起两个必需服务**：`wrapper-lite` 与 `amdl-web`。
+- **前端做业务编排，不做解密**：链接解析、目录能力、队列、SSE、音乐库、推荐与 UI 都在 `amdl-web`。
+- **ripper 与前端同容器**：每个任务生成私有 `jobcfg/<id>/config.yaml`，以该目录为 cwd 启动引擎。
+- **Jellyfin 可选**：只通过 `JELLYFIN_URL` 连接外部 Jellyfin；不配置时不创建任何 Jellyfin 请求。
+
+更多设计决策与运行期坑见 [`docs/DESIGN.md`](docs/DESIGN.md)。
 
 ## 📁 目录结构
 
 ```
 .
 ├── docker-compose.yml        # 部署栈（wrapper-lite + amdl-web）
-├── Dockerfile.web            # 合并镜像：Go 编译 ripper + Node 构建前端 + slim 运行时
-├── Dockerfile.amdl           # wrapper-lite 的构建补丁（见「构建相关改动」）
-├── .env.example              # 配置与私密信息集中在此（复制为 .env）
-├── config.example.yaml       # 引擎配置模板（exit-on-error / 落盘目录 / 歌词项）
+├── docker-compose.ghcr.yml   # 覆盖为 GHCR 镜像（pull_policy: always）
+├── wrapper-entrypoint.sh     # 修正上游账号库路径检查，避免重启重复 2FA
+├── Dockerfile.web            # 合并镜像：Go 编译引擎 + Node 构建 SPA + slim 运行时
+├── Dockerfile.amdl           # wrapper-lite 构建补丁（vendor 依赖 + 构建参数）
+├── scripts/fetch-upstream.sh # 拉取 wrapper / engine / Dobby / cJSON 并生成 deps.lock
+├── .env.example              # 部署配置模板（复制为 .env）
+├── config.example.yaml       # 引擎配置模板（嵌套键：general / media / paths / metadata / convert）
 ├── web/                      # 前端源码
-│   ├── src/                  #   Express 服务、认证、Apple 目录客户端、ripper 适配器、队列
-│   ├── app/                  #   React SPA（Vite + Tailwind + Liquid Glass 组件包）
-│   ├── views/                #   唯一模板 next.ejs（React 外壳）
-│   ├── public/app/           #   SPA 构建产物（vite build 生成，不入库）
-│   └── test/                 #   单元测试（含页面 boot 契约）
-├── smoke-wrapper.sh          # 无凭据冒烟测试（验证启动链路与 /status）
-├── verify-stack.sh           # 部署验证脚本
-└── docs/
-    ├── DESIGN.md             # 设计说明与「构建能过、运行才炸」的坑
-    └── DEPENDENCIES.md       # 依赖清单、当前版本、检查与升级步骤
+│   ├── src/                  #   Express 外壳、认证、Apple 目录、队列、推荐、播放缓存、Jellyfin 适配
+│   ├── app/                  #   React SPA（Vite + Tailwind + Liquid Glass 组件）
+│   ├── views/next.ejs        #   唯一 HTML 外壳（React 挂载点 + boot JSON）
+│   ├── public/               #   favicon 与 SPA 构建产物（public/app）
+│   └── test/                 #   服务端单元 / 集成测试
+├── docs/
+│   ├── DESIGN.md             # 架构、边界、机制与运行坑
+│   └── DEPENDENCIES.md       # 依赖清单、版本检查与升级流程
+├── smoke-wrapper.sh          # wrapper 冒烟测试
+└── verify-stack.sh           # 部署验证脚本
 ```
-
-## 🧑‍💻 前端开发
-
-页面由 `web/app` 的 React 应用渲染，`web/src` 只提供外壳与 API。
-
-```bash
-# 构建 SPA 到 web/public/app（Docker 构建也会做这一步）
-cd web/app
-npm ci
-npm run typecheck
-npm run build
-
-# 服务端
-cd ../..
-cd web && npm run build && npm start
-```
-
-Liquid Glass 组件包需要 WebGL2；浏览器不支持时会自动退回 CSS 毛玻璃。
-新增页面时，服务端在 boot 里注入数据，组件只用 `getJson` / `post` / `EventSource` 与现有接口通信。
-
-## 🚀 发布与 CI
-
-- **push / PR 到 main**：只跑 `.github/workflows/ci.yml`，执行服务端 typecheck + 测试、
-  SPA typecheck + 构建；不会构建或推送镜像。
-- **发布 tag**：`git tag -a v2026.12.11 -m "..." && git push origin v2026.12.11`
-  触发 `publish.yml`，发布 `latest`、版本号、`sha-*` 与 `date-*` 镜像。
-- **每周一 04:00 UTC**：`publish.yml` 重新拉取 wrapper / engine，刷新 `latest`。
-- **手动发布**：在 Actions 里运行 `publish`，可指定上游 `wrapper_ref` / `engine_ref`。
-- 仓库与镜像为公开时，标准 GitHub-hosted runner 与公开 GHCR 包不占私有额度；
-  发布节奏按 tag 控制是为了减少无意义的镜像重建和 tag 堆积。
 
 ## 🚀 快速开始
 
-前置：Docker + Compose v2，`linux/amd64` 环境。
+前置：Docker + Compose v2，`linux/amd64` 主机。
 
 ```bash
 git clone <this repo> amdl-web && cd amdl-web
-cp .env.example .env                 # 填 Apple 账号、音乐目录等
+cp .env.example .env                 # 填 Apple 账号、音乐目录等；Jellyfin 可留空
 cp config.example.yaml config.yaml   # 可选：调整引擎默认行为
 
-# 1) 使用 GHCR 上已经构建好的镜像（推荐）
+# 使用 GHCR 已构建镜像（推荐）
 cp docker-compose.ghcr.yml docker-compose.override.yml
 docker compose pull
 
-# 2) 起栈
 docker compose up -d
 # 打开 http://<host>:2000 → 首次访问创建管理员账号
 ```
 
-> `docker-compose.override.yml` 会被 Compose 自动加载，之后所有 `docker compose`
-> 命令都会使用 GHCR 镜像；不需要再本地构建。若网络访问 GHCR 需要认证，先执行
-> `docker login ghcr.io`。
+> `docker-compose.override.yml` 会被 Compose 自动加载，之后 `docker compose` 命令都使用 GHCR 镜像。
+> 若网络需要认证，先执行 `docker login ghcr.io`。
 
-### 本地构建（开发或需要改代码时）
+### 本地构建（开发或改代码）
 
 ```bash
-# 不要加载上面的 override，或先删掉 docker-compose.override.yml
-git clone -b lite https://github.com/WorldObservationLog/wrapper.git wrapper-lite
-git clone https://github.com/zhaarey/apple-music-downloader.git engine
+# 不使用上面 ghcr override，或先移除 docker-compose.override.yml
+sh scripts/fetch-upstream.sh        # 拉取 wrapper-lite/ 与 engine/，写入 deps.lock
 docker compose build
 sh smoke-wrapper.sh
 docker compose up -d
 ```
 
+`scripts/fetch-upstream.sh` 支持 `WRAPPER_REF` / `ENGINE_REF` 指定分支、tag 或 commit；默认跟随 `wrapper@lite` 与 `engine@main`。
+
 ### 接入 Apple 账号
 
-账号登录由 **wrapper-lite** 负责（本节只涉及「解密权限」）。两种方式：
+账号登录由 **wrapper-lite** 负责（仅首次登录需要）：
 
 ```ini
-# .env —— 首次登录用，成功后会话会缓存进 data/wrapper/，可以再留空
+# .env
 USERNAME=your-apple-id@example.com
 PASSWORD=your-apple-password
 ```
@@ -189,300 +160,192 @@ docker compose logs -f wrapper-lite
 ```
 
 - 需要 **Apple Music 付费订阅**。
-- 登录成功后会话缓存在 `data/wrapper/`，**之后可把密码清空**。
-- 若 Apple 要求 **2FA**：容器日志会提示，到网页「配置」页提交 6 位验证码即可
-  （网页写入 `data/wrapper/2fa.txt`，wrapper-lite 轮询读取）。
-- Apple 的 **媒体 token**（`media-user-token` / `authorization-token`）属于「下载相关」，
-  写在 `config.yaml` 里，见下一节。
+- 登录成功后会话缓存在 `data/wrapper/`，之后可清空密码。
+- 若 Apple 要求 **2FA**：到网页「配置」页提交 6 位验证码（写入 `data/wrapper/2fa.txt`，wrapper-lite 轮询读取）。
+- **媒体 token**（`media-user-token` / `authorization-token`）属于下载语义，写在 `config.yaml`。
+- `wrapper-entrypoint.sh` 修正上游 entrypoint 的账号数据库路径检查：账号库在 `rootfs/data/mpl_db/kvs.sqlitedb`，旧检查会让每次重启重新登录并可能再次触发 2FA。
+
+### 接入 Jellyfin（可选）
+
+不需要在 compose 里新增任何服务；它连接你已有的 Jellyfin：
+
+```ini
+# .env
+JELLYFIN_URL=http://192.168.1.30:8096
+JELLYFIN_API_KEY=your-jellyfin-api-key
+JELLYFIN_USER_ID=            # 可选，留空使用第一个管理员用户
+```
+
+- API key 在 Jellyfin 控制台 → 管理 → API 密钥中创建，只在服务端使用，不会下发给浏览器。
+- 未设置 `JELLYFIN_URL` / `JELLYFIN_API_KEY` 时，导航不会显示「本地音乐」，所有 Jellyfin 功能处于隐藏状态。
+- 修改后重启 `amdl-web` 容器即可生效。
 
 ## ⚙️ 配置分层
 
-只有三个地方，各管一摊，互不重叠：
-
 | 放什么 | 放哪里 | 怎么改 |
-| **下载相关**：音质、歌词、封面、命名模板、转码、地区/语言、Apple 凭据 | `config.yaml`（引擎配置） | 网页「配置 → 下载设置」直接改（音质/歌词/地区/语言），**写完立即生效**；其余键（凭据、命名、转码、落盘路径）仍需编辑文件 |
-| **只影响一次**：本次任务的歌词覆盖、**元数据地区** | 网页「新建下载」里的「本次任务临时覆盖」/「元数据地区」 | 直接勾选，不落盘 |
+|---|---|---|
+| **部署/宿主机**：端口、绑定、路径、权限、时区、并发、管理员、会话、出网代理、播放缓存、**可选 Jellyfin** | `.env` | 修改后 `docker compose up -d` |
+| **下载语义**：音质、歌词、封面、命名、转码、地区/语言、Apple 凭据 | `config.yaml`（引擎配置） | 网页「配置 → 下载设置」可改白名单字段并**原地写回**（立即生效）；凭据、命名、路径仍在文件里改 |
+| **单次任务覆盖**：歌词覆盖、元数据地区、自动匹配、仅下载到本机 | 网页「新建下载」/ 搜索浮层 | 不落盘，只作用于这一单 |
 
-网页的「配置 → 下载设置」写回的就是 `config.yaml` 本身（绑定挂载，容器内外同一个文件），
-所以不存在第二份配置，也**不需要重启容器**——写入是原地改，inode 不变。
-每次写入前自动备份到 `data/web/config.yaml.bak`。
-凭据（`media-user-token` / `authorization-token`）与落盘路径**不提供网页入口**：前者属于账号侧，
-后者写错会让音乐库整页变空且当场没有任何报错。
+- 网页写回 `config.yaml` 前会备份到 `data/web/config.yaml.bak`；绑定挂载是原地写，inode 不变，所以不必重启。
+- `config.yaml` 的键以 `config.example.yaml` 为准；代码通过 `web/src/engineconf.ts` 的候选路径兼容上游嵌套结构变化。
 
-页面底部仍会**只读**地展示打码后的 `config.yaml` 全文与 `.env` 实际生效值 —— 随时可以核对。
+### 元数据地区
 
-### 元数据地区（把罗马音标题换成日文原名）
-
-**问题**：同一首歌，Apple 给不同店面配的元数据不同 —— 大陆区常见英文/罗马音
-（`Hanabira`、`Kawakiwoameku`），日区是原名（`はなびら`、`カワキヲアメク`）。
-引擎的**文件名与内嵌标签直接取自「你查询的那个店面」**，所以想要日文原名就得让引擎按日区取数。
-
-**怎么做**：引擎的地区**只从 URL 取**（`checkUrl`），`config.yaml` 里的 `storefront` 只影响引擎自己的搜索。
-因此「本次任务用日区元数据」在实现上就是**改写链接里的地区段**：网页新建下载时选「元数据地区 = 日本 jp」，
-服务端把 `music.apple.com/cn/…` 改成 `music.apple.com/jp/…` 再交给引擎（音频是同一条记录，只是元数据换了写法）。
-
-三种结果，**在点下载之前**就会显示：
+引擎只从 URL 取地区。因此「本次任务用日区元数据」实现为改写链接中的地区段：
 
 | 情况 | 行为 |
 |---|---|
-| 目标区有这条记录 | 按目标区执行（文件名/标签是日文原名） |
-| 目标区没有（目录 404） | **回退**到链接原本的地区，并在预览与任务页注明原因 |
-| 查询失败（网络/token） | 同样回退，但提示写「无法确认」而不是「没有」——两者含义不同，不混为一谈 |
+| 目标区有记录 | 按目标区执行，文件名/标签用当地语言 |
+| 目标区没有（404） | 回退原地区，并在预览与任务页说明 |
+| 探测失败（网络/token） | 同样回退，但提示「无法确认」 |
 
-播放列表与艺人链接**不做预检**（拿不到「整条记录」的概念），按目标区直接跑，失败会在任务里报错。
-
-**发现页的内联搜索也能选商店**（与概览页共用同一个选择器）：搜「Hanabira」时把商店切到日区，出来的就是
-「はなびら」那一条记录，点结果里的下载按钮会带着该商店一起建任务；搜索框旁写明本次搜索范围，
-不指定时用 `config.yaml` 的 `storefront`。想要日文原名时，**先在发现页搜到那条记录**，
-比贴 CN 链接再指望自动匹配更可靠。
-
-勾选「目标区没有时自动找等价记录」后，会先在目标区搜一次：**只有艺人名与时长都一致（±1 秒）**
-才改用搜到的另一条记录（例如 EGOIST《Departures》在日区是 2020 再版，id 不同、标题才是日文原名）；
-任何一项对不上**一律回退，绝不替换**。搜索词从「艺人 + 完整曲名」逐步放宽到「艺人 + 曲名首词」「仅艺人」，
-因为实测完整罗马音标题在日区**一条都搜不到**，缩短后反而能命中。
-
-> ⚠️ 风险：同名不同版本很多（翻唱、现场版、TV size、钢琴版）。艺人+时长是目前最可靠的两个信号，
-> 但仍不能保证 100% 正确 —— 换用后请到任务页核对落盘的曲目名与时长，确认无误再删旧版本。
-> **不勾选则只回退、绝不替换。** 自动匹配只对单曲链接生效（整张专辑换记录会改变任务规模）。
-
-> 另一个已验证的坑：目录查询的 `language` 会覆盖标题语言 —— 日区 + `language: en-US`
-> 拿到的仍是英文/罗马音标题。想稳定拿日文原名，别把 `language`/`LANGUAGE` 设成 `en-US`。
+- 播放列表与艺人链接不做地区预检，直接按目标区执行。
+- 勾选「自动匹配等价记录」时，只有艺人一致且时长 ±1 秒才替换；否则回退。仅对单曲链接生效。
+- 目录查询的 `language` 会覆盖标题语言；想要日文原名时不要把 `language` 固定为 `en-US`。
+- 发现页搜索也可切换商店（默认 / 中国 / 日本 / 美国 / 英国 / 韩国 / 香港 / 台湾 / 新加坡 / 德国 / 法国 / 加拿大 / 澳大利亚），搜索结果与详情链接会带上所选商店。
 
 ### `.env` 键
 
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `USERNAME` / `PASSWORD` | — | Apple ID（仅 wrapper-lite 首次登录需要） |
-| `ADMIN_USER` / `ADMIN_PASSWORD` | 空 | 站点管理员；留空则首次打开网页时创建 |
-| `SESSION_SECRET` / `SESSION_DAYS` | 自动生成 / `30` | 会话签名密钥与有效期 |
-| `MUSIC_DIR` | `./music` | 音乐落盘目录（宿主绝对路径） |
+| `ADMIN_USER` / `ADMIN_PASSWORD` | 空 | 站点管理员；留空则首次打开 `/login` 创建 |
+| `SESSION_SECRET` / `SESSION_DAYS` | 自动 / `30` | 会话签名密钥与有效期 |
+| `MUSIC_DIR` | `./music` | 音乐落盘目录（宿主路径） |
 | `WEB_BIND` / `WEB_PORT` | `0.0.0.0` / `2000` | 网页监听 |
 | `TRUST_PROXY` | `false` | 反向代理后置 `true` 才信任 `X-Forwarded-*` |
-| `TZ` | `UTC` | 时区（日志时间与文件 mtime） |
-| `PUID` / `PGID` | `1000` / `100` | 期望的宿主属主（需与 compose 的 `user:` 一致；仅用于自检提示） |
-| `FILE_MODE` | `666` | 下载后统一文件权限；`keep` 表示沿用引擎默认 `600` |
-| `JOB_CONCURRENCY` | `1` | 并发任务数（Apple 会按 IP 限流，建议保持 1） |
-| `JOB_TIMEOUT_SEC` / `JOB_LOG_LINES` | `7200` / `2000` | 单任务超时与日志保留行数 |
-| `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | 空 | 出网代理（引擎下载媒体流走系统代理） |
-| `STOREFRONT` / `LANGUAGE` | `us` / `en-US` | **仅兜底**：`config.yaml` 里写了就以那里为准 |
-| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | 空 | 本地音乐接入；填了才会出现「本地音乐」。API key 只在服务端使用 |
-| `JELLYFIN_USER_ID` | 空 | 可选；留空自动使用 Jellyfin 第一个管理员用户 |
+| `TZ` | `UTC` | 时区 |
+| `PUID` / `PGID` | `1000` / `100` | 期望宿主属主（compose `user:` 固定 1000:100，仅自检显示） |
+| `FILE_MODE` | `666` | 下载后文件权限；`keep` 保留引擎默认 `600` |
+| `JOB_CONCURRENCY` / `JOB_TIMEOUT_SEC` / `JOB_LOG_LINES` | `1` / `7200` / `2000` | 任务并发、超时与日志保留行数 |
+| `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | 空 | 出网代理（引擎媒体下载与目录查询） |
+| `PLAYCACHE_GB` | `8` | 网页播放 FLAC 缓存上限（GB，按最近最少使用淘汰） |
+| `STOREFRONT` / `LANGUAGE` | `us` / `en-US` | **仅兜底**，`config.yaml` 有值时以那里为准 |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | 空 | **可选**；设置后启用「本地音乐」；API key 只在服务端 |
+| `JELLYFIN_USER_ID` | 空 | 可选；留空使用 Jellyfin 第一个管理员用户 |
 
 ### `config.yaml` 键
 
-见仓库根的 `config.example.yaml`（逐项注释，含 50 余个键：`alac-max`、`lrc-type`、
-`convert-*`、`tag-*`、`save-animated-artwork`、`proxy`…）。把 `config.yaml` 当作
-「引擎的配置文件」而不是「本项目的配置文件」，上游新增的键都能直接用，无需改代码。
+见仓库根 [`config.example.yaml`](config.example.yaml)（50+ 键，含 `alac-max`、`lrc-type`、`convert-*`、`tag-*`、`save-animated-artwork`、`proxy`…）。把它当作引擎配置而不是本项目配置，上游新增键无需改前端代码。
 
 ## 🔌 HTTP API
 
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| GET | `/healthz` | 健康检查（免登录） |
-| GET | `/api/status` | 运行状态：wrapper-lite、2FA、token 缓存、队列与任务数（需登录） |
-| POST | `/api/setup` | 首次运行创建管理员 |
-| POST | `/api/login` · `/api/logout` | 会话 |
-| GET | `/api/codecs?url=&region=&autoMatch=1` | 解析链接并返回**真实可用编码** + 地区计划（会不会回退 / 有没有自动匹配） |
-| GET | `/api/search?q=&region=` | Apple Music 目录搜索（`region` 指定商店，缺省用 `config.yaml` 的 `storefront`） |
-| GET | `/api/charts` | 热门榜单（按商店） |
-| GET | `/api/format?id=&hls=` | 单曲的真实位深 / 采样率 / 码率。搜索列表只带 `audioTraits`（无数字），卡片展开下载面板时按需调用 |
-| GET | `/api/jobs` · POST `/api/jobs` | 任务列表 / 创建（`options` 里的键=本次临时覆盖；`region` / `autoMatch` = 元数据地区） |
-| POST | `/api/jobs/:id/retry` | 重试：克隆原任务（引擎会跳过已下载的曲目，只补失败的几首） |
-| GET | `/api/jobs/:id/events` | SSE：`hello` / `log` / `status` |
-| POST | `/api/jobs/:id/cancel` | 取消排队中或运行中的任务 |
-| DELETE | `/api/jobs/:id` | 删除已结束任务的记录（不动已下载的文件） |
-| POST | `/api/jobs/clear-finished` | 清空所有已结束任务 |
-| GET | `/api/jellyfin/status` | 本地音乐状态（Jellyfin 可达性、用户、版本） |
-| GET | `/api/jellyfin/albums` · `/artists` · `/tracks` | Jellyfin 目录分页（`offset` / `limit` / `q` / `sort`） |
-| GET | `/api/jellyfin/album/:id` · `/artist/:id` · `/search` | 专辑/艺人详情与混合搜索 |
-| GET | `/api/jellyfin/stream/:id` · `/lyrics/:id` · `/image/:id` | 同源音频代理（支持 Range，不支持的编码自动转 FLAC 缓存）、歌词与封面 |
-| GET | `/api/config` | 只读配置快照（凭据打码） |
-| POST | `/api/config` | 写回 `config.yaml`（白名单 + 取值校验 + 原地写，写完立即生效） |
-| GET | `/api/discover` | 「为你推荐」：按账号个性化的货架，Apple 每日刷新（需 `media-user-token`） |
-| GET | `/api/station/next/:id` | 电台接下来要播的曲目（每次 2 首，调用即前移） |
-| POST | `/api/radio/prepare` | 把一首电台曲目准备成可整首播放的 FLAC（下载解密 + 转码 + 清临时文件） |
-| GET | `/api/play?path=` | 播放库内文件：首次边转 FLAC 边发，之后支持 Range（可拖进度条） |
-| GET | `/api/library/track?path=` | 把库内单曲按原始文件下载到浏览器所在电脑（只认 store 登记过的路径） |
-| GET | `/api/library/album?artist=&album=` | 把同一张专辑流式打包成 zip；音频用 store 模式，不再压缩 |
-| GET | `/api/jobs/:id/direct` | 下载“仅下载到本机”任务的临时文件；响应结束后删除 `data/direct/<id>` |
-| GET | `/api/cover?path=&w=` | 音乐库封面。只暴露封面文件本身，路径必须落在落盘目录下；`w` 指定缩略宽度 |
-| POST | `/api/apple/2fa` | 提交 Apple 2FA 验证码 |
+除 `/healthz`、`/favicon.ico`、静态资源与登录/初始化接口外，页面与 `/api/*` 都需要登录会话。
+
+| 分类 | 路由与说明 |
+|---|---|
+| 基础 | `GET /healthz`（免登录）；`POST /api/setup`、`/api/login`、`/api/logout`；`GET /api/status` 运行状态 |
+| 发现 | `GET /api/search?q=&region=`、`GET /api/search/stream`（NDJSON 流式）；`GET /api/charts`、`/api/discover`、`/api/recommendations`、`/api/listening`；`POST /api/listening/play` |
+| 目录/音质 | `GET /api/codecs?url=&region=&autoMatch=1`（能力 + 地区计划）；`GET /api/format?id=&hls=`（位深/采样率/码率）；`POST /api/apple/2fa` |
+| 电台/试听 | `GET /api/station/next/:id`（每批 2 首，调用即前移）；`POST /api/radio/prepare`（准备整首 FLAC） |
+| 任务 | `GET/POST /api/jobs`；`GET /api/jobs/:id/events`（SSE）；`POST /api/jobs/:id/retry`、`/cancel`；`DELETE /api/jobs/:id`；`POST /api/jobs/clear-finished`；`GET /api/jobs/:id/direct` |
+| 音乐库/播放 | `GET /api/play?path=`（FLAC 缓存 + Range）；`GET /api/library/track?path=`；`GET /api/library/album?artist=&album=`（流式 zip）；`GET /api/cover?path=&w=` |
+| 配置 | `GET /api/config`、`POST /api/config`（白名单 + 原地写回 `config.yaml`） |
+| 本地音乐（可选） | `GET /api/jellyfin/status`；`/api/jellyfin/albums`、`/artists`、`/tracks`（支持 `offset/limit/q/sort/seed/favorite/refresh`）；`/api/jellyfin/album/:id`、`/artist/:id`、`/search`、`/lyrics/:id`、`/image/:id`；`GET /api/jellyfin/stream/:id`（同源代理，支持 Range 或转 FLAC 缓存）；`POST /api/jellyfin/favorite` |
 
 ## 🧭 页面
 
 | 路径 | 内容 |
 |---|---|
-| `/` | **发现**：「为你推荐」（按账号个性化，Apple 每日刷新）+ 热门榜单；搜索收在可展开的按钮里 |
-| `/jobs` | **任务**：输入链接/关键词 → 排队 → 进度 → 检视器 |
-| `/search?q=` | 旧链接，302 到发现页并展开内联搜索 |
-| `/item?kind=&id=` | 专辑 / 播放列表详情（深链，不占导航位） |
-| `/library` | 音乐库（按专辑分组，每首可播放） |
-| `/settings` | 配置 |
+| `/` | **发现**：今日焦点、最新发行、为你精选、更多货架、热门榜单、内联搜索 |
+| `/jellyfin` | **本地音乐**（可选）：精选专辑、专辑/艺人/歌曲/收藏 Tab、详情、播放器与歌词 |
+| `/jobs` | **任务**：新建下载、队列、检视器（手机端为底部抽屉） |
+| `/jobs/:id/config` | 单任务生成的引擎配置查看 |
+| `/library` | **音乐库**：馆藏页头、搜索/排序、专辑分组、播放与下载到本机 |
+| `/settings` | **配置**：分区跳转、下载设置、运行信息、播放、2FA、引擎配置 |
+| `/item?kind=&id=&region=` | Apple 专辑 / 单曲 / 艺人 / 播放列表深链页 |
+| `/search?q=` | 旧链接，302 重定向到发现页并展开内联搜索 |
+| `/next/*` | 同一 SPA 的兼容别名（boot 的 `base` 不同） |
 
-> 首页与任务页是分开的：队列一长会把榜单挤到折叠线以下，而没有任务时首屏又空着 ——
-> 两种状态各占半屏，谁都不好。拆开之后各自都能占满。
+## 🧪 开发与测试
 
-### 「为你推荐」需要 `media-user-token`
+```bash
+# 服务端
+cd web
+npm ci
+npm run typecheck
+npm test              # 构建 + 13 组测试；播放相关测试需要 ffmpeg
+npm run app:typecheck
+npm run app:build     # 输出到 web/public/app
 
-发现页顶部那 12 个货架（专属推荐歌单 / 最近播放 / 专属电台推荐 / 最新发行…）来自
-`/v1/me/recommendations`，**按账号个性化、每天刷新**（每个货架带 `nextUpdateDate`）。
-它需要 `config.yaml` 里的 `media-user-token`；没配时这一块整块不出现，页面只剩榜单。
+# SPA 开发
+cd web/app
+npm ci
+npm run dev
+```
 
-两个 token 缺一不可，且**开发者 token 必须是现抓的**：实测用 `config.yaml` 里的
-`authorization-token` 配 `media-user-token` 会 401，必须用从 music.apple.com
-bundle 抓到的那个（`src/ampmusic.ts` 的 `tokenCandidates`）。
+- `web/src` 提供 Express 外壳、API、队列、缓存与适配器；`web/app` 提供 React SPA。
+- 服务端在页面请求时把当前数据以 `window.__BOOT__` 注入；页面交互走 JSON / SSE / NDJSON 接口。
+- 测试不依赖线上 Apple / Jellyfin：使用夹具与局部 stub；真实 Jellyfin 集成由可选环境变量开启。
 
-电台整首播放：点 ▶ 连续播整首（下载 → 解密 → FLAC 缓存 → 清临时目录），第一首要等 20–50 秒。
+## 🚀 发布与 CI
 
-### 电台不是直播流
+- **push / PR 到 `main`**：只跑 `.github/workflows/ci.yml`（Node 22、安装 web 与 web/app 依赖、安装 ffmpeg、服务端 typecheck + `npm test`、SPA typecheck + build），不发布镜像。
+- **发布 tag `v*`**：`publish.yml` 拉取上游 wrapper / engine，构建并推送两个镜像到 GHCR：
+  - `ghcr.io/rheatin/amdl-web:latest`、`v*`、`sha-*`、`date-*`
+  - `ghcr.io/rheatin/amdl-web-wrapper-lite:latest`、`v*`、`sha-*`、`date-*`
+- **每周一 04:00 UTC**：重新拉取上游 wrapper / engine 刷新 `latest`。
+- **手动 dispatch**：可指定 `wrapper_ref` / `engine_ref`。
+- Dependabot 每周检查 `web/`、`web/app/`、Docker 基础镜像与 GitHub Actions；合并 PR 只触发 CI。
 
-实测 CN 区**每一个** station 的 `playParams` 都是 `{format:"tracks", hasDrm:false}`，
-`isLive` 一律 false —— 包括用户自己的个性化电台（`ra.u-*`）与编辑电台
-（贝多芬电台、硬摇滚电台…）。也就是说 Apple 在这里给的「电台」本质是
-**服务端排好的一串曲目**，不是需要解 DRM 的直播流。
+## 🗄 数据与缓存
 
-所以电台播放不碰 Widevine / FairPlay：`POST /v1/me/stations/next-tracks/<id>`
-（必须 POST，GET 是 405）每次给 **2 首**，且每次调用都往前推
-（实测连调三次拿到六首不同的）。界面在剩不到 3 首时再要一批，于是连续播。
-带 `{"trackId":"<id>"}` 可以从某首歌点起。
+以下路径都位于容器内 `/data`（宿主演宿主目录由 `DATA_DIR` 或 compose 卷决定）：
 
-卡片标题仍是外链，想去官网看照样能去。
-若哪天遇到 `format:"stream"` 的台，这条路径取不到流，需要另做 DRM 处理。
+| 路径 | 内容 |
+|---|---|
+| `amdl-web.json` | 本地账号、任务记录与结果（原子写） |
+| `session.secret` | 会话签名密钥（未设置 `SESSION_SECRET` 时自动生成） |
+| `jobcfg/<id>/config.yaml` | 每个任务私有的引擎配置（基于 `config.yaml` + 任务覆盖） |
+| `direct/<id>/` | 仅下载到本机的临时文件；下载响应结束或 TTL 2 小时后删除 |
+| `playcache/` | 音乐库播放的 FLAC 转码缓存（`PLAYCACHE_GB` LRU） |
+| `jellyfin-cache/` | Jellyfin 不兼容编码转 FLAC 的缓存 |
+| `format-cache.json` | 音质明细缓存（6 小时 TTL，最多 500 条） |
+| `ttl-cache.json` | 榜单 / 个性化货架 TTL 缓存的磁盘快照（重启后恢复，按 TTL 刷新） |
+| `listening.json` | 本地播放历史（听歌 DNA 与最近播放） |
+| `config.yaml.bak` | 网页写回 `config.yaml` 前的备份 |
+| `wrapper` 卷（`data/wrapper`） | Apple 账号会话、token 缓存、`2fa.txt` |
 
 ## 🧱 构建相关改动（相对上游）
 
-- **`Dockerfile.amdl`**：wrapper-lite 的 CMake 用 `FetchContent`（内部 `git clone`）拉取
-  cJSON / Dobby。为在 git 受限环境下可构建，依赖被 vendor 到 `wrapper-lite/deps/` 并通过
-  `-DFETCHCONTENT_SOURCE_DIR_*` 注入；同时把 `-j$(nproc)` 收敛为 `-j${BUILD_JOBS}`。
-- **`Dockerfile.web`** 内置**构建期自检**，把「只有点下载时才暴露」的错误提前到构建阶段：
-  引擎二进制能否 `execve`（musl/glibc 不匹配）、引擎能否正常启动、
-  系统 CA 证书是否存在（Go 用系统 CA，而 `node:*-slim` 不带）。
-
-  > 历史：旧版引擎的 FairPlay 解密依赖 Temari 的 **CGO cdylib**（`libtemari.so`），
-  > 靠 `runtime.Caller(0)` 定位「与自己同目录」的它，而那是**编译期**的 module 缓存路径，
-  > 所以当时必须把模块目录名与 cdylib 一起带进运行时镜像再还原。
-  > **上游已换成纯 Go 移植**（`internal/temari/rounds_gen.go`），这段搬运已删除。
-- 引擎配置**按任务覆盖**：引擎从进程 cwd 读 `config.yaml`，故每个任务生成私有配置目录。
-
-详细原因与更多坑（含 bind mount 的 inode 陷阱、entrypoint 的 `chown` 影响等）见
-[`docs/DESIGN.md`](docs/DESIGN.md)。
-
-### 引擎配置：与上游键名解耦
-
-`config.yaml` 用的是**上游的嵌套结构**（`general` / `media` / `paths` / `metadata` / `convert`）。
-上游在 2025 年把配置从扁平结构改成了嵌套结构，例如：
-
-| 旧（扁平） | 新（嵌套） |
-|---|---|
-| `lite-server` | `general.lite-server` |
-| `alac-save-folder` | `paths.alac` |
-| `embed-lrc` | `metadata.lyrics.embed` |
-| `mv-max` | `media.mv.max` |
-
-**本服务的代码里不写死任何一种键名**：`web/src/engineconf.ts` 把每个标量解析成**点分路径**，
-读取一律走候选路径表（`KEYS` + `pickString` / `pickBool`），新路径在前、旧路径在后。
-
-于是上游再改键名时，**只需往 `KEYS` 里加一项候选路径**，调用点（落盘扫描、歌词预填、
-地区读取、任务级覆盖）都不用动。反之，写死旧键名会让 UI **静默失效**：
-落盘目录读不到 → 音乐库整页变空，歌词控件预填值全错。
-
-### 音乐视频（MV）
-
-MV 的取数与音频走**不同的 DRM 通道**，两者都要满足：
-
-* **引擎侧**：上游按 master playlist 的 `ALLOWED-CPC` 判定该档位用哪套 DRM。
-  实测 1440p / 2160p 档为 `com.microsoft.playready:SL3000`（FairPlay 只到 Baseline/AppleBaseline），
-  所以 `mv-max: 2160` **必须**配一个会走 PlayReady 的引擎 —— 否则会报
-  `license acquisition failed`（`errorCode -42585`）。
-* **wrapper 侧**：`POST /license` 需要支持 `drm-type`（`wv`=Widevine 默认，`pr`=PlayReady），
-  它决定请求里的 `key-system`（`com.microsoft.playready` / `com.widevine.alpha`）。
-  旧版 wrapper-lite 没有这个参数，两种 DRM 都会失败。
-
-两者是**配套**的：只升一边仍然下不动 MV。
-
-### 上游源码获取（git 不可用时）
-
-部分受限网络会重置 TLS（`git` 失败但 `curl` 正常），此时改用 tarball：
-
-```bash
-mkdir -p wrapper-lite engine wrapper-lite/deps/cjson wrapper-lite/deps/dobby
-curl -sL https://codeload.github.com/WorldObservationLog/wrapper/tar.gz/refs/heads/lite \
-  | tar xz --strip-components=1 -C wrapper-lite
-curl -sL https://codeload.github.com/DaveGamble/cJSON/tar.gz/refs/tags/v1.7.19 \
-  | tar xz -C wrapper-lite/deps/cjson --strip-components=1
-curl -sL https://codeload.github.com/BepInEx/Dobby/tar.gz/refs/heads/master \
-  | tar xz -C wrapper-lite/deps/dobby --strip-components=1
-curl -sL https://codeload.github.com/zhaarey/apple-music-downloader/tar.gz/refs/heads/main \
-  | tar xz --strip-components=1 -C engine
-```
-
-> wrapper 的 tarball 有约 49MB（内含预编译的 Android rootfs，解包后 116MB+）。
-> 在 `/tmp` 是小分区的机器上要解到大盘，否则会 `No space left on device`。
-> 若只想升级 `lite/` 源码而不想重下 rootfs，至少要连 CA 包和两个启动文件一起解：
-> `tar xzf wrapper.tar.gz -C wrapper --strip-components=1 '*/lite/*' '*/CMakeLists.txt' '*/rootfs/system/etc/security/cacert.pem' '*/entrypoint.sh' '*/wrapper-lite-rootless.c'`。
-> 漏掉 `cacert.pem` 时，新版 wrapper 会在 TLS 校验阶段失败，日志里只有一个连接错误。
-
-## 📦 依赖与版本
-
-所有外部依赖的当前版本、检查命令与升级步骤都在
-[`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md)。
-
-截至 2026-12-06 的落后情况：
-
-| 依赖 | 当前 | 上游 |
-|---|---|---|
-| wrapper-lite（`lite` 分支） | 20 个文件不同，另缺 CA 包 | 2026-12-05 |
-| apple-music-dl | 0.1.0 | 0.1.4 |
-| EJS | 3.1.10 | 7.0.2（大版本） |
-| TypeScript | 5.9.3 | 7.0.2（大版本） |
-
-wrapper 的两处差异值得优先处理：上游新增了把容器 DNS 复制进 Android 层的逻辑（本地没有），
-以及 token 读取改成「文件优先，JSON 缓存只补缺」。项目文档里的 2FA 流程会写 token 文件，
-旧逻辑下过期缓存可能覆盖手写值。
+- **`wrapper-entrypoint.sh`**：修正上游 entrypoint 检查账号数据库路径错误的问题；保留旧路径 fallback，并把容器 DNS 复制进 Android 层 rootfs。
+- **`Dockerfile.amdl`**：vendor cJSON / Dobby 到 `wrapper-lite/deps/` 并用 `-DFETCHCONTENT_SOURCE_DIR_*` 注入；`BUILD_JOBS` 限制并发。
+- **`Dockerfile.web`**：合并镜像并在构建期自检引擎可执行、引擎能否启动、系统 CA 是否存在；上游 FairPlay 已改为纯 Go，不再搬运旧 cdylib。
+- **`scripts/fetch-upstream.sh`**：统一拉取上游 tarball、解析 ref 为 commit、生成 `deps.lock`；镜像 label 记录上游版本。
 
 ## ⚠️ 已知限制
 
-- `wrapper-lite` 的 rootless 启动器需要在容器内挂载 procfs，**部分内核不允许**
-  （实测某 QNAP 内核上 `cap_add: SYS_ADMIN` 与「fork 进新 PID namespace」两种绕法均无效），
-  因此默认使用 `privileged: true`（与上游 README 的做法一致）。若你的环境支持，
-  可改用上游的 `wrapper-lite-qemu`，无需特权。
-- 引擎写出的文件默认 `600`，本项目下载后统一为 `FILE_MODE`；若媒体服务器以别的 uid 运行，
-  保持 `666` 或把其 `PUID` 设为文件属主。
-- Apple 会按 IP 限流，**不建议**提高 `JOB_CONCURRENCY`。
-- **地区改写只管元数据，不管权限**：能下什么由**账号所在店面**的授权决定，
-  贴外区链接不会凭空解锁该区独占曲目（版权上架与否是另一回事）。
-- **自动匹配不是万无一失**：靠 Apple 搜索 + 「艺人 + 时长 ±1s」判断，可能找不到（于是回退），
-  理论上也可能匹配到同名翻唱；任务页会列出匹配到的记录名与时长差，请自行核对。
-- **地区选项对播放列表/艺人不做预检**：会按目标区直接跑，失败表现为任务报错。
-- 任务状态存于 JSON 文件（原子写）；数据量大时可平滑替换为 SQLite。
-- 仅在 `linux/amd64` 上验证过（上游二进制与 ffmpeg 静态包的原因）。
+- `wrapper-lite` 的 rootless 启动器需要在容器内挂载 procfs，部分内核不允许，默认使用 `privileged: true`；若内核支持可改用上游 `wrapper-lite-qemu`。
+- Apple 按 IP 限流，不建议提高 `JOB_CONCURRENCY`（默认 1）。
+- 地区改写只影响元数据，不代表账号有该区曲目的授权。
+- 自动匹配不是万无一失（艺人 + 时长 ±1 秒），请核对任务结果。
+- ALAC 在 Chrome / Firefox 无法直接播放，首次播放需要服务端转 FLAC（无损但需要短暂等待）；FLAC 缓存占用 `PLAYCACHE_GB`。
+- Jellyfin 转码缓存 `jellyfin-cache/` 目前没有自动 LRU 清理，可按需手动清理该目录。
+- 仅验证 `linux/amd64`。
+- 任务状态保存于 JSON 文件，适合个人/小规模使用；数据量很大时可换 SQLite。
 
 ## 🙏 致谢
 
-本项目站在这些开源项目的肩膀上，特此致谢：
-
-| 项目 | 在本项目中的角色 | 许可证 |
+| 项目 | 角色 | 许可证 |
 |---|---|---|
-| [**WorldObservationLog/wrapper**](https://github.com/WorldObservationLog/wrapper)（`lite` 分支） | **解密后端**：Apple Music 账号会话，提供 `/m3u8`、`/key`、`/lyrics`、`/license`、`/webplayback` | MIT |
-| [**WorldObservationLog/Temari**](https://github.com/WorldObservationLog/Temari) | **FairPlay Streaming 解密库**（由 ripper 通过 Go 绑定调用） | MIT |
-| [**zhaarey/apple-music-downloader**](https://github.com/zhaarey/apple-music-downloader) | **ripper 引擎**：目录与元数据、m3u8、分片下载、标签与封面写入 | 上游未声明许可证 |
-| [WorldObservationLog/AppleMusicDecrypt](https://github.com/WorldObservationLog/AppleMusicDecrypt) | 配置与用法参考（其 v2 走 wrapper-manager） | AGPL-3.0 |
-| [glomatico/gamdl](https://github.com/glomatico/gamdl) | 生态中的经典实现，本栈上游的灵感来源之一 | MIT |
-| [mwader/static-ffmpeg](https://hub.docker.com/r/mwader/static-ffmpeg) | 运行时静态 ffmpeg（转码 / 动画封面） | 见其镜像说明（含 GPL 组件） |
+| [WorldObservationLog/wrapper](https://github.com/WorldObservationLog/wrapper)（`lite` 分支） | 解密后端：账号会话、`/m3u8`、`/key`、`/lyrics`、`/license`、`/webplayback` | MIT |
+| [WorldObservationLog/Temari](https://github.com/WorldObservationLog/Temari) | FairPlay Streaming 解密库 | MIT |
+| [zhaarey/apple-music-downloader](https://github.com/zhaarey/apple-music-downloader) | ripper 引擎：目录与元数据、m3u8、分片下载、标签与封面 | 上游未声明许可证 |
+| [WorldObservationLog/AppleMusicDecrypt](https://github.com/WorldObservationLog/AppleMusicDecrypt) | 配置与用法参考 | AGPL-3.0 |
+| [glomatico/gamdl](https://github.com/glomatico/gamdl) | 生态灵感来源 | MIT |
+| [mwader/static-ffmpeg](https://hub.docker.com/r/mwader/static-ffmpeg) | 静态 ffmpeg / ffprobe | 见镜像说明 |
+| [Liquid Glass](https://github.com/bilalgursen/liquid-glass) / `@ui-sdk/react` | SPA 玻璃组件 | 见组件包说明 |
 | [node](https://hub.docker.com/_/node) · [golang](https://hub.docker.com/_/golang) | 构建与运行时基础镜像 | 各自许可证 |
-
-也感谢 [WorldObservationLog](https://github.com/WorldObservationLog) 与
-[zhaarey](https://github.com/zhaarey) 的维护者。
 
 ## 📜 许可证
 
-- 本仓库包含的代码（`web/`、`Dockerfile.*`、脚本、文档）：**MIT**，见 [`LICENSE`](LICENSE)。
+- 本仓库自有代码（`web/`、`Dockerfile.*`、脚本、文档）：**MIT**，见 [`LICENSE`](LICENSE)。
 - `WorldObservationLog/wrapper`、`Temari` 为 **MIT**；`AppleMusicDecrypt` 为 **AGPL-3.0**。
-- `zhaarey/apple-music-downloader` **未声明许可证**：本项目只把它作为**本地构建的依赖**使用，
-  不随镜像或仓库分发；如需再分发请先获得其作者许可。
-- 上游源码（`wrapper-lite/`、`engine/`）**不在本仓库中**，请按上文步骤自行获取。
+- `zhaarey/apple-music-downloader` **未声明许可证**：本项目仅作为本地构建依赖使用，不随仓库或镜像分发。
+- 上游源码（`wrapper-lite/`、`engine/`）不在本仓库中，请按 `scripts/fetch-upstream.sh` 获取。
 
 ## ⚖️ 合规声明
 
-使用本项目需要 Apple Music **付费订阅**。绕过 DRM 在多数司法辖区受 DMCA §1201 / EUCD 第 6 条
-等约束，请**仅用于个人自用归档**，不要公开暴露服务，也不要再分发下载内容。
+使用本项目需要 Apple Music **付费订阅**。绕过 DRM 在多数司法辖区受 DMCA §1201 / EUCD 第 6 条等约束，请**仅用于个人自用归档**，不要公开暴露服务，也不要再分发下载内容。

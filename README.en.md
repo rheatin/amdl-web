@@ -1,10 +1,9 @@
 # amdl-web
 
-A self-hosted Apple Music download site: **log in from the browser → paste a link → get lossless audio**,
-deployed with Docker.
+A self-hosted Apple Music web workspace: **log in from a browser → discover / preview → download lossless audio → play your library in the browser**, deployed with Docker.
+The Jellyfin local music library is an **optional integration**; without it, this is a pure download site.
 
-This repository provides the web UI and the Docker orchestration; decryption and downloading are built on the
-open-source components credited below.
+This repository provides the web UI, job orchestration and Docker builds. FairPlay decryption and media acquisition use the open-source components credited below.
 
 [中文说明 →](README.md)
 
@@ -12,82 +11,105 @@ open-source components credited below.
 
 ## ✨ Features
 
-- **Web login → paste a link → download.** No CLI needed; jobs stream live logs over SSE and results are recorded.
-- **Codec choices come from the track itself.** The link is resolved first and Apple's catalog
-  `audioTraits` decide which of Lossless / Dolby Atmos / AAC are actually offered (albums and playlists
-  use the union across their tracks) — no hardcoded option list.
-- **No Widevine CDM required.** Uses the FairPlay path, so a single `wrapper-lite` service is enough.
-- **No `docker.sock` mount and no privileged frontend container.** The ripper runs inside the frontend
-  container and is invoked as a child process.
-- **Lyrics on by default**: embedded into tags plus a sidecar `.lrc`; line- or syllable-timed /
-  translation or romanization / `lrc` or `ttml` remain per-job overridable.
-- **One failed track is not a wasted job**: the engine only prints its file list when everything
-  succeeds, so on failure the web layer recovers what actually landed (by mtime) — the job becomes
-  `partial` instead of `failed`, permissions are still normalised, and a retry button is offered.
-- **Normalized file permissions after download** (default `666`) so media servers running as another uid
-  can read the files.
-- **Local music (Jellyfin)**: set `JELLYFIN_URL` and `JELLYFIN_API_KEY` to add a “Local Music”
-  section with albums, artists, tracks, search, play-all and shuffle. The player expands into a
-  full-screen Now Playing view with cover-derived ambient color, seekable progress, queue panel and
-  synced lyrics. Browser-unsupported formats (ALAC / APE / DSD) are transcoded to FLAC on demand
-  and cached so seeking still works.
-- **Apple 2FA code can be submitted in the web UI** — no need to touch files on the host.
-- **Per-job metadata region**: pick “Japan jp” and the link is rewritten to that storefront, so file names
-  and tags get the native titles; missing records **fall back** to the link's region with a visible notice,
-  and an optional "auto-find an equivalent record" mode requires a matching artist *and* duration (with risk noted).
-- **Latest releases + library affinity**: Discover lists recent albums/songs by release
-  date and ranks “For You” with downloaded-artist affinity + freshness; owned items are
-  excluded and each artist is capped for diversity.
-- **Download from the library to the local machine**: single tracks are served as their original
-  files; an album is streamed as a zip (audio entries use store mode, so the NAS does not waste CPU
-  re-compressing already-compressed audio). Files land in the browser machine's download folder.
-- **Local-only jobs**: search / item / jobs can create a temporary job that writes to
-  `data/direct/<job>`, streams to the browser, and deletes the directory after the response;
-  it never enters the library. Undownloaded temp files are cleaned after 2 hours. This is still a
-  **brief server-side write** — decryption has to happen on the NAS.
-- **React SPA frontend**: Vite + React 19 + Tailwind v4, with Liquid Glass components (real WebGL2 glass). Express only renders the shell and injects `window.__BOOT__`.
+### Discover, search and preview
+
+- **Discover home**: daily spotlight, latest albums / singles, For You, more Apple shelves and popular charts.
+- **Latest releases + library affinity**: newest items sorted by release date; For You reranks with downloaded-artist affinity + freshness, excludes owned items, caps one entry per album and two per artist.
+- **Inline search**: no separate search page; results stream as NDJSON, with a storefront switcher.
+- **Real quality**: Apple's `audioTraits` decide which of ALAC / Dolby Atmos / AAC / MV are available; real bit depth / sample rate / bitrate are fetched from the master playlist only when a download panel opens.
+- **Preview and radio**: 30-second previews in search, charts and detail pages; Apple stations are server-ordered track queues (not live streams) and can be prepared as full-length FLAC.
+- **Listening DNA**: statistics, recent plays and mixes based on local listening history and your library.
+
+### Downloads, jobs and library
+
+- **Web job queue**: paste an Apple Music link or search a title; SSE live logs, progress bar, inspector, retry / cancel / clear.
+- **Capability-driven codec choices**: not hardcoded; albums and playlists take the union of track capabilities.
+- **Per-job metadata region**: rewrite the link to another storefront for native titles; missing records fall back with a notice; optional auto-match requires matching artist + duration (±1 s).
+- **Lyrics**: enabled by default (embedded tag + sidecar `.lrc`), per-job overrides for timing granularity, content and format.
+- **Partial downloads are not lost**: on failure, files actually written are recovered by mtime, marked `partial`, permission-normalized and offered for retry.
+- **MV**: high-resolution MV tiers that require PlayReady are supported by paired engine + wrapper versions.
+- **Library**: browse by album, preview, download individual tracks to your computer, or stream an album zip.
+- **Local-only jobs**: temporary output under `data/direct/<jobId>`, deleted as soon as the browser finishes downloading; never added to the library; undownloaded dirs expire after 2 hours.
+
+### Player and lyrics
+
+- **Full-screen Listening Room**: warm black + champagne theme, cover stage (tilt highlight / reflection), ambient light, bottom progress and queue panel.
+- **Library playback**: browsers cannot play ALAC; the server transcodes to equivalent FLAC and caches it (`PLAYCACHE_GB`, default 8 GB LRU), then supports Range seeking.
+- **Lyrics**: large highlighted current line, progressively dimmed neighbours; Jellyfin synced lyrics and panel / fullscreen modes.
+- **Jellyfin playback**: unsupported codecs (ALAC / APE / DSD etc.) are transcoded by Jellyfin to a local FLAC cache on demand, with Range support.
+
+### Local music (Jellyfin, optional)
+
+- Jellyfin is an **external service**, not part of this compose stack; it is enabled only when both `JELLYFIN_URL` and `JELLYFIN_API_KEY` are set.
+- When unconfigured: navigation and the command center omit “Local Music”; visiting `/jellyfin` directly only shows setup guidance; downloads are unaffected.
+- When enabled: albums / artists / tracks browsing, random reroll (unplayed first), mixed search, album and artist details, more albums by the same artist, favourite tracks and albums synced back to Jellyfin, favourite toggle, play all, shuffle all.
+- The API key stays server-side; `JELLYFIN_USER_ID` defaults to Jellyfin's first administrator user.
+
+### Interface and interaction
+
+- **React SPA**: Vite + React 19 + Tailwind v4 + Liquid Glass components (WebGL2 with CSS frosted fallback).
+- **Unified visual language**: warm black + champagne gold, floating sidebar, glass page headers, glass empty/error states, mobile layouts.
+- **Soft navigation**: in-app links do not reload the page and playback continues; shared-cover View Transitions; errors fall back to a full page load.
+- **Command center**: `Ctrl/Cmd+K` for quick page navigation plus layered action / page / local music / Apple catalog search.
+- **Details**: skeletons, keyboard focus rings, reduced-motion support, auto-hiding scrollbars, cover hover feedback, mobile inspector drawer.
+
+### Deployment and operations
+
+- **Two required services**: `wrapper-lite` (FairPlay decryption) + `amdl-web` (frontend + engine subprocess); the frontend container needs no `docker.sock`.
+- **GHCR publishing**: tags publish images; weekly schedule refreshes upstream wrapper / engine `latest`; regular pushes only run lightweight CI.
+- **Apple 2FA code submission from the web UI** — no SSH editing needed.
+- **Runtime status**: sidebar and `/api/status` show wrapper reachability, pending 2FA, token cache age, queue and recent auth failures.
+- **Web configuration**: Settings page has section jumps and an unsaved-changes bar; whitelisted download settings are written back to `config.yaml` in place and take effect immediately.
 
 ## 🏗 Architecture
 
 ```
-Browser (login / link resolution / live job log / library)
-   │ HTTP + SSE
+Browser (React SPA + Liquid Glass)
+   │ HTTP / SSE / NDJSON
    ▼
-amdl-web container ── frontend (Node + Express shell + React SPA)
-   │  spawns a child process (one private config.yaml per job)
-   ▼
-apple-music-dl ── ripper (Go; uses Temari to perform FairPlay decryption)
+amdl-web container (Node + Express shell + React assets)
+   ├─ spawns: apple-music-dl (Go; FairPlay download + metadata / tags)
+   ├─ ffmpeg (ALAC / incompatible formats → FLAC cache)
+   │
    │ HTTP :12340
    ▼
-wrapper-lite ── decryption backend (Apple Music account session + /m3u8 /key /lyrics /license)
+wrapper-lite (Apple Music account session + /m3u8 /key /lyrics /license /webplayback)
    │
+   ├─ optional HTTP: Jellyfin (external media server, not a service in this stack)
    ▼
-Music directory (ALAC / Atmos / AAC)
+MUSIC_DIR (ALAC / Atmos / AAC) + DATA_DIR (state / caches / temp files)
 ```
 
-Only two services run: `wrapper-lite` (the single "backend service") and `amdl-web` (frontend + ripper).
-See [`docs/DESIGN.md`](docs/DESIGN.md) for design notes.
+- **Only two required services**: `wrapper-lite` and `amdl-web`.
+- **The frontend orchestrates; it never decrypts**: link parsing, catalog capabilities, queue, SSE, library, recommendations and UI all live in `amdl-web`.
+- **Ripper runs in the same container**: each job gets a private `jobcfg/<id>/config.yaml` and starts the engine with that directory as cwd.
+- **Jellyfin is optional**: it connects to an external Jellyfin via `JELLYFIN_URL`; no Jellyfin request is made when unconfigured.
+
+See [`docs/DESIGN.md`](docs/DESIGN.md) for decisions and runtime pitfalls.
 
 ## 📁 Layout
 
 ```
 .
-├── docker-compose.yml        # deployment stack (wrapper-lite + amdl-web)
-├── Dockerfile.web            # combined image: Go-built ripper + Node-built frontend + slim runtime
-├── Dockerfile.amdl           # build patch for wrapper-lite (see "Build changes")
-├── .env.example              # all configuration and secrets live here (copy to .env)
-├── config.example.yaml       # engine config template (exit-on-error / output dirs / lyrics)
+├── docker-compose.yml        # stack (wrapper-lite + amdl-web)
+├── docker-compose.ghcr.yml   # GHCR image override (pull_policy: always)
+├── wrapper-entrypoint.sh     # fixes upstream account DB path check; avoids repeat 2FA
+├── Dockerfile.web            # combined image: Go engine + Node SPA build + slim runtime
+├── Dockerfile.amdl           # wrapper-lite build patch (vendored deps + build args)
+├── scripts/fetch-upstream.sh # fetches wrapper / engine / Dobby / cJSON and writes deps.lock
+├── .env.example              # deployment config template (copy to .env)
+├── config.example.yaml       # engine config template (nested general / media / paths / metadata / convert)
 ├── web/                      # frontend source
-│   ├── src/                  #   Express app, auth, Apple catalog client, ripper adapter, queue
+│   ├── src/                  #   Express shell, auth, Apple catalog, queue, recommendations, play cache, Jellyfin adapter
 │   ├── app/                  #   React SPA (Vite + Tailwind + Liquid Glass)
-│   ├── views/                #   next.ejs shell only
-│   ├── public/               #   stylesheet and browser script (no framework)
-│   └── test/                 #   unit tests (engine output parsing / link parsing)
-├── smoke-wrapper.sh          # credential-free smoke test (startup path and /status)
-├── verify-stack.sh           # deployment verification script
-└── docs/
-    ├── DESIGN.md             # design notes and "builds fine, breaks at runtime" pitfalls
-    └── DEPENDENCIES.md       # pinned versions, how to check for updates, how to upgrade
+│   ├── views/next.ejs        #   only HTML shell (React mount + boot JSON)
+│   ├── public/               #   favicon and SPA build output (public/app)
+│   └── test/                 #   server unit / integration tests
+├── docs/
+│   ├── DESIGN.md             # architecture, boundaries, mechanisms and runtime pitfalls
+│   └── DEPENDENCIES.md       # dependency inventory, checks and upgrade flow
+├── smoke-wrapper.sh          # wrapper smoke test
+└── verify-stack.sh           # deployment verification script
 ```
 
 ## 🚀 Quick start
@@ -96,39 +118,38 @@ Requirements: Docker + Compose v2 on a `linux/amd64` host.
 
 ```bash
 git clone <this repo> amdl-web && cd amdl-web
-cp .env.example .env                 # fill in your Apple account and music directory
-cp config.example.yaml config.yaml   # optional: tweak engine defaults
+cp .env.example .env                 # Apple account, music directory, etc.; Jellyfin optional
+cp config.example.yaml config.yaml   # optional: tune engine defaults
 
-# 1) use the images already published on GHCR (recommended)
+# use images published to GHCR (recommended)
 cp docker-compose.ghcr.yml docker-compose.override.yml
 docker compose pull
 
-# 2) start the stack
 docker compose up -d
 # open http://<host>:2000 → create the admin account on first visit
 ```
 
-> Compose loads `docker-compose.override.yml` automatically, so every later
-> `docker compose` command uses the GHCR images; no local build is needed.
-> If GHCR requires authentication on your network, run `docker login ghcr.io` first.
+> Compose loads `docker-compose.override.yml` automatically, so later `docker compose` commands use GHCR images.
+> If your network requires GHCR auth, run `docker login ghcr.io` first.
 
-### Local build (development or local code changes)
+### Local build (development or local changes)
 
 ```bash
-# do not use the override above, or remove docker-compose.override.yml first
-git clone -b lite https://github.com/WorldObservationLog/wrapper.git wrapper-lite
-git clone https://github.com/zhaarey/apple-music-downloader.git engine
+# do not use the GHCR override above, or remove docker-compose.override.yml first
+sh scripts/fetch-upstream.sh        # fetch wrapper-lite/ and engine/, write deps.lock
 docker compose build
 sh smoke-wrapper.sh
 docker compose up -d
 ```
 
+`scripts/fetch-upstream.sh` accepts `WRAPPER_REF` / `ENGINE_REF` as branch, tag or commit; defaults are `wrapper@lite` and `engine@main`.
+
 ### Connecting your Apple account
 
-Account login is handled by **wrapper-lite** (this section is only about decryption rights):
+Account login is handled by **wrapper-lite** (first login only):
 
 ```ini
-# .env — needed for the first login; the session is cached under data/wrapper/ afterwards
+# .env
 USERNAME=your-apple-id@example.com
 PASSWORD=your-apple-password
 ```
@@ -139,256 +160,188 @@ docker compose logs -f wrapper-lite
 ```
 
 - An **active Apple Music subscription** is required.
-- After a successful login the session is cached under `data/wrapper/`, so **the password can be left
-  empty afterwards**.
-- If Apple asks for **2FA**, the container log says so — submit the 6-digit code on the web UI's
-  **Config** page (the UI writes `data/wrapper/2fa.txt`, which wrapper-lite polls).
-- Your Apple **media tokens** (`media-user-token` / `authorization-token`) are download-related and
-  live in `config.yaml` — see the next section.
+- After a successful login, the session is cached under `data/wrapper/`, and the password can be cleared.
+- If Apple asks for **2FA**, submit the 6-digit code on the web UI's **Settings** page (written to `data/wrapper/2fa.txt`, polled by wrapper-lite).
+- **Media tokens** (`media-user-token` / `authorization-token`) are download semantics and live in `config.yaml`.
+- `wrapper-entrypoint.sh` fixes upstream's account database path check: the DB lives at `rootfs/data/mpl_db/kvs.sqlitedb`; the old check re-ran login on every restart and could trigger 2FA again.
+
+### Connecting Jellyfin (optional)
+
+No extra compose service is needed — connect your existing Jellyfin:
+
+```ini
+# .env
+JELLYFIN_URL=http://192.168.1.30:8096
+JELLYFIN_API_KEY=your-jellyfin-api-key
+JELLYFIN_USER_ID=            # optional; defaults to the first admin user
+```
+
+- Create the API key in Jellyfin Dashboard → API Keys. It is used server-side only and never sent to the browser.
+- When `JELLYFIN_URL` / `JELLYFIN_API_KEY` are empty, “Local Music” is hidden from navigation and command search; direct `/jellyfin` access only shows setup guidance.
+- Restart the `amdl-web` container after changing these values.
 
 ## ⚙️ Configuration layers
 
-Three places, each with exactly one job:
-
 | What | Where | How to change |
 |---|---|---|
-| **Deployment**: port, bind address, paths, permissions, timezone, egress proxy, concurrency, timeouts, admin password, sessions | `.env` | edit the file, then `docker compose up -d` |
-| **Download semantics**: quality, lyrics, artwork, naming templates, conversion, storefront/language, Apple credentials | `config.yaml` (engine config) | edit the file, then **restart the container** (a single-file bind mount follows the inode) |
-| **One-off overrides**: lyrics flags, **metadata region** for a single job | web UI → "per-job override" / "metadata region" | tick it; nothing is persisted |
+| **Deployment / host**: port, bind, paths, permissions, timezone, concurrency, admin, session, egress proxy, play cache, **optional Jellyfin** | `.env` | edit and run `docker compose up -d` |
+| **Download semantics**: quality, lyrics, artwork, naming, conversion, storefront/language, Apple credentials | `config.yaml` (engine config) | Settings → Download whitelist writes back **in place** (effective immediately); credentials, naming and paths stay in the file |
+| **Per-job overrides**: lyrics flags, metadata region, auto-match, local-only download | web UI (new download / search panel) | not persisted; applies to that job only |
 
-The web UI's **Config** page renders all of the above **read-only** (credentials masked), including the
-effective `storefront` / `language` and the whole `config.yaml` — no need to SSH into the host to check.
+- Before writing `config.yaml`, the web layer backs it up to `data/web/config.yaml.bak`. In-place writes preserve the bind-mount inode, so no restart is needed.
+- Keys follow `config.example.yaml`; `web/src/engineconf.ts` supports candidate paths for upstream nested config changes.
 
-### Metadata region (romanized titles → native titles)
+### Metadata region
 
-**The problem**: Apple localizes metadata per storefront. The same song appears as `Hanabira` in one
-storefront and `はなびら` in another, and the engine takes **file names and embedded tags straight from
-whichever storefront you queried**.
-
-**The trick**: the engine takes the region **from the URL only** (`checkUrl`); `storefront` in
-`config.yaml` merely affects the engine's own search command. So "use Japanese metadata for this job"
-is implemented as **rewriting the region segment of the link**: pick “metadata region = Japan jp” and the
-server turns `music.apple.com/cn/…` into `music.apple.com/jp/…` before handing it to the engine
-(same catalog record, different metadata).
-
-Three outcomes, all shown **before you press Download**:
+The engine takes the region from the URL only. “Use Japanese metadata for this job” therefore rewrites the link's region segment:
 
 | Case | Behaviour |
 |---|---|
-| Target region has the record | Job runs against that region (native titles) |
-| Target region lacks it (catalog 404) | **Falls back** to the link's own region, with the reason shown on the preview and job page |
-| Probe failed (network/token) | Also falls back, but the message says "could not confirm" instead of "not available" — the two are not the same thing |
+| Target region has the record | runs against that region (localized filename / tags) |
+| Target region lacks it (404) | falls back to the original region with an explanation on preview and job page |
+| Probe failed (network/token) | also falls back, but says “could not confirm” |
 
-Playlists and artist links are **not pre-checked** (there is no single "record" to check); they run against
-the target region directly and surface the engine error if that region has nothing.
-
-**The search page picks a storefront too** (same selector as the overview page): search "Hanabira" with the
-storefront set to Japan and you get the 「はなびら」 record itself; its download buttons carry that storefront
-into the job. The page states the search scope, falling back to `storefront` from `config.yaml` when unset —
-in practice, **finding the record on the search page** beats pasting a CN link and hoping auto-matching finds it.
-
-With **"auto-find an equivalent record"** enabled, the target region is searched first: an alternative
-record is used **only if the artist name matches and the duration is within ±1 s** (e.g. EGOIST's
-*Departures* exists in the JP store as a 2020 reissue with a different id and the native title). If either
-check fails, it **always falls back — it never substitutes**. Search queries widen from
-“artist + full title” to “artist + first word” to “artist only”, because the full romanized title was
-measured to return **zero** results in the JP storefront.
-
-> ⚠️ Risk: many same-name variants exist (covers, live takes, TV-size edits). Artist + duration are the
-> most reliable signals available but are not infallible — after a substitution, verify the landed track
-> name and duration on the job page before deleting the old romanized copy.
-> **Without the checkbox it only falls back, never substitutes.** Auto-matching applies to single-song
-> links only (swapping an album record would change the scope of the job).
-
-> Another verified pitfall: the catalog `language` overrides title language — JP storefront plus
-> `language: en-US` still yields English/romanized titles. Keep `language`/`LANGUAGE` away from `en-US`
-> if you want native titles.
+- Playlists and artist links are not pre-checked and run against the target region directly.
+- Auto-match uses another record only when the artist matches and duration is within ±1 s; otherwise it falls back. Single-song links only.
+- Catalog `language` overrides title language; avoid fixing `language` to `en-US` if you want native Japanese titles.
+- Discover search also selects a storefront (default / China / Japan / US / UK / Korea / Hong Kong / Taiwan / Singapore / Germany / France / Canada / Australia) and carries it into item links and jobs.
 
 ### `.env` keys
 
 | Key | Default | Description |
 |---|---|---|
-| `USERNAME` / `PASSWORD` | — | Apple ID (only needed for wrapper-lite's first login) |
-| `ADMIN_USER` / `ADMIN_PASSWORD` | empty | Site admin; leave empty to create it from the web UI |
-| `SESSION_SECRET` / `SESSION_DAYS` | auto / `30` | Session signing key and lifetime |
-| `MUSIC_DIR` | `./music` | Output directory on the host |
+| `USERNAME` / `PASSWORD` | — | Apple ID (first wrapper-lite login only) |
+| `ADMIN_USER` / `ADMIN_PASSWORD` | empty | Site admin; leave empty to create from `/login` |
+| `SESSION_SECRET` / `SESSION_DAYS` | auto / `30` | Session signing secret and lifetime |
+| `MUSIC_DIR` | `./music` | Host music output directory |
 | `WEB_BIND` / `WEB_PORT` | `0.0.0.0` / `2000` | Web listener |
 | `TRUST_PROXY` | `false` | Set `true` behind a reverse proxy to trust `X-Forwarded-*` |
-| `TZ` | `UTC` | Timezone (log timestamps, file mtimes) |
-| `PUID` / `PGID` | `1000` / `100` | Expected host ownership (must match compose's `user:`; shown for self-check only) |
-| `FILE_MODE` | `666` | Permission applied to downloaded files; `keep` keeps the engine default `600` |
-| `JOB_CONCURRENCY` | `1` | Concurrent jobs (Apple rate-limits by IP; keep at 1) |
-| `JOB_TIMEOUT_SEC` / `JOB_LOG_LINES` | `7200` / `2000` | Per-job timeout and retained log lines |
-| `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | empty | Egress proxy (the engine downloads media through the system proxy) |
-| `STOREFRONT` / `LANGUAGE` | `us` / `en-US` | **Fallback only** — `config.yaml` wins when it sets them |
-| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | empty | Local music integration; the nav entry appears when set. The API key stays server-side |
-| `JELLYFIN_USER_ID` | empty | Optional; defaults to Jellyfin's first administrator user |
+| `TZ` | `UTC` | Timezone |
+| `PUID` / `PGID` | `1000` / `100` | Expected host ownership (compose `user:` is 1000:100; self-check only) |
+| `FILE_MODE` | `666` | Permission applied after download; `keep` keeps engine default `600` |
+| `JOB_CONCURRENCY` / `JOB_TIMEOUT_SEC` / `JOB_LOG_LINES` | `1` / `7200` / `2000` | Job concurrency, timeout and log line limit |
+| `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` | empty | Egress proxy (engine media + catalog requests) |
+| `PLAYCACHE_GB` | `8` | Browser playback FLAC cache limit (GB, LRU eviction) |
+| `STOREFRONT` / `LANGUAGE` | `us` / `en-US` | **Fallback only** — `config.yaml` wins when set |
+| `JELLYFIN_URL` / `JELLYFIN_API_KEY` | empty | **Optional**; enables Local Music when both set; API key stays server-side |
+| `JELLYFIN_USER_ID` | empty | Optional; defaults to Jellyfin's first administrator |
 
 ### `config.yaml` keys
 
-See `config.example.yaml` in the repo root: a fully commented template covering 50+ keys
-(`alac-max`, `lrc-type`, `convert-*`, `tag-*`, `save-animated-artwork`, `proxy`, …). Treat it as
-**the engine's config file** rather than this project's, so new upstream keys work without code changes.
+See [`config.example.yaml`](config.example.yaml) (50+ keys: `alac-max`, `lrc-type`, `convert-*`, `tag-*`, `save-animated-artwork`, `proxy`, …). Treat it as the engine's config; new upstream keys work without frontend changes.
 
 ## 🔌 HTTP API
 
-| Method | Path | Description |
-|---|---|---|
-| GET | `/healthz` | Health check (no auth) |
-| GET | `/api/status` | Runtime status: wrapper-lite, 2FA, token cache, queue and job count (auth required) |
-| POST | `/api/setup` | Create the first admin account |
-| POST | `/api/login` · `/api/logout` | Session |
-| GET | `/api/codecs?url=&region=&autoMatch=1` | Resolve a link and return its **real available codecs** plus the region plan (fallback / auto-match) |
-| GET | `/api/search?q=&region=` | Apple Music catalog search (`region` selects the storefront; defaults to `storefront` from `config.yaml`) |
-| GET | `/api/charts` | Popular charts for a storefront |
-| GET | `/api/format?id=&hls=` | Bit depth, sample rate and bitrate for one song. The search list carries only `audioTraits` (no numbers), so the card requests this when its download panel opens |
-| GET | `/api/jobs` · POST `/api/jobs` | List / create jobs (keys inside `options` = per-job overrides; `region` / `autoMatch` = metadata region) |
-| POST | `/api/jobs/:id/retry` | Retry: clones the job (the engine skips tracks already on disk, so only failures are re-fetched) |
-| GET | `/api/jobs/:id/events` | SSE: `hello` / `log` / `status` |
-| POST | `/api/jobs/:id/cancel` | Cancel a queued or running job |
-| DELETE | `/api/jobs/:id` | Delete the record of a finished job (downloaded files are kept) |
-| POST | `/api/jobs/clear-finished` | Delete every finished job record |
-| GET | `/api/jellyfin/status` | Local music status (reachability, user, version) |
-| GET | `/api/jellyfin/albums` · `/artists` · `/tracks` | Jellyfin catalog pages (`offset` / `limit` / `q` / `sort`) |
-| GET | `/api/jellyfin/album/:id` · `/artist/:id` · `/search` | Album/artist detail and mixed search |
-| GET | `/api/jellyfin/stream/:id` · `/lyrics/:id` · `/image/:id` | Same-origin audio proxy (Range; unsupported codecs cached as FLAC), lyrics and cover art |
-| GET | `/api/config` | Read-only config snapshot (credentials masked) |
-| POST | `/api/config` | Write `config.yaml` back (whitelist, value checks, in-place write, effective immediately) |
-| GET | `/api/discover` | Personalised shelves for the account (needs `media-user-token`) |
-| GET | `/api/station/next/:id` | Next tracks for a station (two per call, each call advances the cursor) |
-| POST | `/api/radio/prepare` | Prepare one station track as a full-length FLAC |
-| GET | `/api/play?path=` | Play a library file: first play transcodes to FLAC and streams, later plays support Range |
-| GET | `/api/library/track?path=` | Download one library track as its original file (only paths registered in the store) |
-| GET | `/api/library/album?artist=&album=` | Stream an album as a zip in store mode (audio is not re-compressed) |
-| GET | `/api/jobs/:id/direct` | Download a local-only job's temp files; `data/direct/<id>` is removed after the response |
-| GET | `/api/cover?path=&w=` | Library cover art. Only the cover file itself is exposed, and the path must sit under a download root. `w` sets the thumbnail width |
-| POST | `/api/apple/2fa` | Submit the Apple 2FA code |
+Except `/healthz`, `/favicon.ico`, static assets and login/setup endpoints, pages and `/api/*` require a session.
 
-Config writes go through `/api/config`, which edits `config.yaml` in place. Per-job overrides
-live only for that one download.
+| Area | Routes |
+|---|---|
+| Basics | `GET /healthz` (public); `POST /api/setup`, `/api/login`, `/api/logout`; `GET /api/status` runtime status |
+| Discover | `GET /api/search?q=&region=`, `GET /api/search/stream` (NDJSON streaming); `GET /api/charts`, `/api/discover`, `/api/recommendations`, `/api/listening`; `POST /api/listening/play` |
+| Catalog / quality | `GET /api/codecs?url=&region=&autoMatch=1`; `GET /api/format?id=&hls=`; `POST /api/apple/2fa` |
+| Radio / preview | `GET /api/station/next/:id`; `POST /api/radio/prepare` (full-length FLAC) |
+| Jobs | `GET/POST /api/jobs`; `GET /api/jobs/:id/events` (SSE); `POST /api/jobs/:id/retry`, `/cancel`; `DELETE /api/jobs/:id`; `POST /api/jobs/clear-finished`; `GET /api/jobs/:id/direct` |
+| Library / playback | `GET /api/play?path=` (FLAC cache + Range); `GET /api/library/track?path=`; `GET /api/library/album?artist=&album=` (streamed zip); `GET /api/cover?path=&w=` |
+| Config | `GET /api/config`, `POST /api/config` (whitelist, in-place write to `config.yaml`) |
+| Local music (optional) | `GET /api/jellyfin/status`; `/api/jellyfin/albums`, `/artists`, `/tracks` (`offset/limit/q/sort/seed/favorite/refresh`); `/album/:id`, `/artist/:id`, `/search`, `/lyrics/:id`, `/image/:id`; `GET /api/jellyfin/stream/:id` (Range or FLAC cache); `POST /api/jellyfin/favorite` |
 
 ## 🧭 Pages
 
 | Path | Content |
 |---|---|
-| `/` | **Discover**: personalised shelves (Apple refreshes them daily) and popular charts. Search sits in a collapsible button |
-| `/jobs` | **Jobs**: paste a link or a keyword, queue it, watch progress, inspect it |
-| `/search?q=` | Legacy link, 302 to Discover with inline search open |
-| `/library` | Downloaded tracks, grouped by album. Every track plays in the browser |
-| `/settings` | Engine and deployment settings |
+| `/` | **Discover**: spotlight, latest releases, For You, more shelves, charts, inline search |
+| `/jellyfin` | **Local Music** (optional): featured album, albums/artists/tracks/favorites tabs, detail, player and lyrics |
+| `/jobs` | **Jobs**: new download card, queue, inspector (mobile bottom drawer) |
+| `/jobs/:id/config` | Generated per-job engine config viewer |
+| `/library` | **Library**: collection header, search/sort, album grouping, playback and local download |
+| `/settings` | **Settings**: section jumps, download settings, runtime, playback, 2FA, engine config |
+| `/item?kind=&id=&region=` | Apple album / song / artist / playlist deep link |
+| `/search?q=` | Legacy link, 302 to Discover with inline search opened |
+| `/next/*` | Same SPA under compatibility aliases (`base` differs in boot) |
 
-Discover and Jobs are separate pages. A long queue used to push the charts below the fold, and an
-empty queue left half the screen blank. Split, each page fills the screen with its own content.
+## 🧪 Development and tests
 
-Two details of Discover are unusual enough to state. The personalised shelves need
-`media-user-token` in `config.yaml`; without it the block is hidden and only charts remain. A
-station is not a live stream: every station returns `playParams.format = "tracks"`, so playback
-fetches two tracks per call from `POST /v1/me/stations/next-tracks/<id>` and asks for more when two
-or fewer remain.
+```bash
+# server
+cd web
+npm ci
+npm run typecheck
+npm test              # server build + 13 test groups; playback tests need ffmpeg
+npm run app:typecheck
+npm run app:build     # outputs to web/public/app
+
+# SPA development
+cd web/app
+npm ci
+npm run dev
+```
+
+## 🚀 CI and releases
+
+- **push / PR to `main`**: only `.github/workflows/ci.yml` runs (Node 22, web + web/app install, ffmpeg, server typecheck + tests, SPA typecheck + build); no images published.
+- **tag `v*`**: `publish.yml` fetches upstream wrapper / engine, builds and pushes both images to GHCR:
+  - `ghcr.io/rheatin/amdl-web:latest`, `v*`, `sha-*`, `date-*`
+  - `ghcr.io/rheatin/amdl-web-wrapper-lite:latest`, `v*`, `sha-*`, `date-*`
+- **Weekly Monday 04:00 UTC**: re-fetch upstream wrapper / engine and refresh `latest`.
+- **Manual dispatch**: choose `wrapper_ref` / `engine_ref`.
+- Dependabot checks `web/`, `web/app/`, Docker base images and GitHub Actions weekly; merging a PR only triggers CI.
+
+## 🗄 Data and caches
+
+All paths below live under container `/data` (host directory is set by compose volume / `DATA_DIR`):
+
+| Path | Contents |
+|---|---|
+| `amdl-web.json` | Local users, job records and results (atomic writes) |
+| `session.secret` | Session signing secret (generated when `SESSION_SECRET` is unset) |
+| `jobcfg/<id>/config.yaml` | Private engine config per job (base `config.yaml` + job overrides) |
+| `direct/<id>/` | Local-only temporary files; deleted after browser download or 2h TTL |
+| `playcache/` | Library FLAC playback cache (`PLAYCACHE_GB` LRU) |
+| `jellyfin-cache/` | FLAC cache for Jellyfin codecs browsers cannot play |
+| `format-cache.json` | Quality detail cache (6h TTL, max 500 entries) |
+| `ttl-cache.json` | Disk snapshot of charts / personalized shelf TTL cache (restored on restart; refreshed by TTL) |
+| `listening.json` | Local listening history (Listening DNA and recent plays) |
+| `config.yaml.bak` | Backup before a Settings write-back |
+| wrapper volume (`data/wrapper`) | Apple session, token cache, `2fa.txt` |
 
 ## 🧱 Build changes relative to upstream
 
-- **`Dockerfile.amdl`**: wrapper-lite's CMake pulls cJSON and Dobby through `FetchContent`
-  (which uses `git clone` internally). To build on hosts where git is unusable, those dependencies are
-  vendored into `wrapper-lite/deps/` and injected via `-DFETCHCONTENT_SOURCE_DIR_*`; `-j$(nproc)` is
-  also narrowed to `-j${BUILD_JOBS}`.
-- **`Dockerfile.web`** runs **build-time self-checks** that turn "only fails when you click
-  Download" errors into build failures: whether the engine binary can `execve` (musl/glibc mismatch)
-  and whether system CA certificates are present (Go uses the system CA store, while
-  `node:*-slim` does not ship it).
-
-  Older engine versions loaded the FairPlay code from a CGO cdylib (`libtemari.so`) at a path baked
-  in at build time, so the image carried that library and restored it. Upstream replaced it with a
-  pure Go port (`internal/temari/rounds_gen.go`), and the copy step is gone.
-- **Per-job engine configuration**: the engine reads `config.yaml` from its process cwd, so each job gets
-  its own config directory.
-
-See [`docs/DESIGN.md`](docs/DESIGN.md) for the reasoning and further pitfalls (bind-mount inode trap,
-the wrapper entrypoint's `chown`, and others).
-
-### Fetching upstream sources (when git is unusable)
-
-Some restricted networks reset TLS (git fails while `curl` works). Use tarballs instead:
-
-```bash
-mkdir -p wrapper-lite engine wrapper-lite/deps/cjson wrapper-lite/deps/dobby
-curl -sL https://codeload.github.com/WorldObservationLog/wrapper/tar.gz/refs/heads/lite \
-  | tar xz --strip-components=1 -C wrapper-lite
-curl -sL https://codeload.github.com/DaveGamble/cJSON/tar.gz/refs/tags/v1.7.19 \
-  | tar xz -C wrapper-lite/deps/cjson --strip-components=1
-curl -sL https://codeload.github.com/BepInEx/Dobby/tar.gz/refs/heads/master \
-  | tar xz -C wrapper-lite/deps/dobby --strip-components=1
-curl -sL https://github.com/zhaarey/apple-music-downloader/archive/refs/heads/main.tar.gz \
-  | tar xz --strip-components=1 -C engine
-```
-
-## 📦 Dependencies
-
-[`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) lists every pinned dependency, the commands that
-check for updates, and the upgrade steps.
-
-As of 2026-12-06:
-
-| Dependency | Current | Upstream |
-|---|---|---|
-| wrapper-lite (`lite` branch) | 20 files differ, CA bundle missing | 2026-12-05 |
-| apple-music-dl | 0.1.0 | 0.1.4 |
-| EJS | 3.1.10 | 7.0.2 (major) |
-| TypeScript | 5.9.3 | 7.0.2 (major) |
-
-Two wrapper changes matter for this deployment. Upstream now copies the container DNS settings
-into the Android layer, which the local copy lacks. And token loading now prefers the token files,
-with the JSON cache only filling gaps. The 2FA flow in this project writes token files, so a stale
-cache could override them under the old logic.
+- **`wrapper-entrypoint.sh`**: fixes upstream's account DB path check; keeps a legacy path fallback and copies container DNS into the Android rootfs.
+- **`Dockerfile.amdl`**: vendors cJSON / Dobby under `wrapper-lite/deps/` and injects via `-DFETCHCONTENT_SOURCE_DIR_*`; `BUILD_JOBS` limits parallelism.
+- **`Dockerfile.web`**: combined image with build-time self-checks for engine exec/start and system CA; upstream FairPlay is pure Go now, so the old cdylib copy is gone.
+- **`scripts/fetch-upstream.sh`**: unified upstream tarball fetch, ref-to-commit resolution and `deps.lock`; image labels record upstream versions.
 
 ## ⚠️ Known limitations
 
-- `wrapper-lite`'s rootless launcher mounts procfs inside the container, which **some kernels refuse**.
-  On one tested QNAP kernel neither `cap_add: SYS_ADMIN` nor patching in a fork into a new PID namespace
-  helped, so `privileged: true` is the default (matching the upstream README). If your kernel allows it,
-  upstream's `wrapper-lite-qemu` launcher avoids the privilege requirement.
-- The engine writes files as `600`; this project normalizes them to `FILE_MODE`. If your media server runs
-  as another uid, keep `666` or set its `PUID` to the file owner.
-- Apple rate-limits by IP — **do not** raise `JOB_CONCURRENCY`.
-- **Region rewriting only affects metadata, not entitlements**: what you can download is decided by the
-  storefront your account is entitled in; pasting a foreign link does not unlock region-exclusive tracks.
-- **Auto-matching is not foolproof**: it relies on Apple search plus "artist + duration ±1 s", so it may
-  find nothing (then it falls back) and could in theory pick a same-name cover. The job page lists the
-  matched record and the duration delta for you to verify.
-- **Region selection does not pre-check playlists or artists** — they run against the target region and
-  fail visibly if that region has nothing.
-- Job state is kept in a JSON file (atomic writes); swap in SQLite if the volume grows.
-- Only verified on `linux/amd64` (upstream binaries and the static ffmpeg build).
+- `wrapper-lite`'s rootless launcher mounts procfs inside the container; some kernels refuse it, so `privileged: true` is the default. Upstream `wrapper-lite-qemu` avoids that on supported kernels.
+- Apple rate-limits by IP; do not raise `JOB_CONCURRENCY` (default 1).
+- Region rewriting only affects metadata, not account entitlements.
+- Auto-match is not infallible (artist + duration ±1 s); verify landed tracks on the job page.
+- ALAC cannot play directly in Chrome / Firefox; first play transcodes to FLAC (lossless, short wait) and occupies `PLAYCACHE_GB`.
+- Jellyfin transcode cache `jellyfin-cache/` has no automatic LRU yet; clean it manually if needed.
+- Only verified on `linux/amd64`.
+- Job state is stored in a JSON file; suitable for personal/small use, swap to SQLite for very large volumes.
 
 ## 🙏 Credits
 
-This project stands on the shoulders of these open-source projects:
-
 | Project | Role here | License |
 |---|---|---|
-| [**WorldObservationLog/wrapper**](https://github.com/WorldObservationLog/wrapper) (`lite` branch) | **Decryption backend**: Apple Music account session, `/m3u8`, `/key`, `/lyrics`, `/license`, `/webplayback` | MIT |
-| [**WorldObservationLog/Temari**](https://github.com/WorldObservationLog/Temari) | **FairPlay Streaming decryption library** (called by the ripper through its Go binding) | MIT |
-| [**zhaarey/apple-music-downloader**](https://github.com/zhaarey/apple-music-downloader) | **Ripper engine**: catalog and metadata, m3u8, segment download, tagging and artwork | No license declared upstream |
-| [WorldObservationLog/AppleMusicDecrypt](https://github.com/WorldObservationLog/AppleMusicDecrypt) | Configuration and usage reference (its v2 uses wrapper-manager) | AGPL-3.0 |
-| [glomatico/gamdl](https://github.com/glomatico/gamdl) | A classic implementation in this ecosystem and one of the inspirations for the stack above | MIT |
-| [mwader/static-ffmpeg](https://hub.docker.com/r/mwader/static-ffmpeg) | Static ffmpeg at runtime (transcoding / animated artwork) | See image notes (includes GPL components) |
-| [node](https://hub.docker.com/_/node) · [golang](https://hub.docker.com/_/golang) | Base images for building and running | Their respective licenses |
-
-Thanks also to the maintainers of [WorldObservationLog](https://github.com/WorldObservationLog) and
-[zhaarey](https://github.com/zhaarey).
+| [WorldObservationLog/wrapper](https://github.com/WorldObservationLog/wrapper) (`lite` branch) | Decryption backend: account session, `/m3u8`, `/key`, `/lyrics`, `/license`, `/webplayback` | MIT |
+| [WorldObservationLog/Temari](https://github.com/WorldObservationLog/Temari) | FairPlay Streaming decryption library | MIT |
+| [zhaarey/apple-music-downloader](https://github.com/zhaarey/apple-music-downloader) | Ripper engine: catalog/metadata, m3u8, segments, tags and artwork | No license declared upstream |
+| [WorldObservationLog/AppleMusicDecrypt](https://github.com/WorldObservationLog/AppleMusicDecrypt) | Configuration and usage reference | AGPL-3.0 |
+| [glomatico/gamdl](https://github.com/glomatico/gamdl) | Ecosystem inspiration | MIT |
+| [mwader/static-ffmpeg](https://hub.docker.com/r/mwader/static-ffmpeg) | Static ffmpeg / ffprobe | See image notes |
+| [Liquid Glass](https://github.com/bilalgursen/liquid-glass) / `@ui-sdk/react` | SPA glass components | See package notes |
+| [node](https://hub.docker.com/_/node) · [golang](https://hub.docker.com/_/golang) | Build and runtime base images | Their respective licenses |
 
 ## 📜 License
 
-- This project's own code (`web/`, `Dockerfile.*`, scripts, docs): **MIT**, see [`LICENSE`](LICENSE).
+- This repository's own code (`web/`, `Dockerfile.*`, scripts, docs): **MIT**, see [`LICENSE`](LICENSE).
 - `WorldObservationLog/wrapper` and `Temari` are **MIT**; `AppleMusicDecrypt` is **AGPL-3.0**.
-- `zhaarey/apple-music-downloader` **declares no license**: this project only uses it as a
-  **locally built dependency** and does not redistribute it in the repository or image. Obtain the
-  author's permission before redistributing it.
-- Upstream sources (`wrapper-lite/`, `engine/`) are **not** part of this repository — fetch them as
-  described above.
+- `zhaarey/apple-music-downloader` **declares no license**: used only as a locally built dependency and not redistributed in this repository or image.
+- Upstream sources (`wrapper-lite/`, `engine/`) are not part of this repository — fetch them with `scripts/fetch-upstream.sh`.
 
 ## ⚖️ Legal notice
 
-Using this project requires a **paid Apple Music subscription**. Circumventing DRM is restricted under
-DMCA §1201 / EUCD Art. 6 and similar laws in many jurisdictions. Use it **for personal archiving only**,
-do not expose the service publicly, and do not redistribute downloaded content.
+Using this project requires a **paid Apple Music subscription**. Circumventing DRM is restricted under DMCA §1201 / EUCD Art. 6 and similar laws in many jurisdictions. Use it **for personal archiving only**; do not expose the service publicly or redistribute downloaded content.
