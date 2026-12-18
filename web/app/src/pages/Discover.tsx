@@ -17,7 +17,7 @@ import { usePlayer } from "../player/Player";
 import { go } from "../nav";
 
 type DiscoverBoot = Extract<Boot, { path: "discover" }>;
-const CHART_LABEL: Record<string, string> = { song: "歌曲", album: "专辑", playlist: "播放列表", "music-video": "MV" };
+const CHART_LABEL: Record<string, string> = { song: "歌曲", album: "专辑", playlist: "播放列表", "music-video": "MV", artist: "艺人" };
 
 /** 客户端缓存多久算新鲜。服务端还有更长的 TTL，这里只决定「要不要发请求」。 */
 const DISCOVER_TTL = 15 * 60_000;
@@ -166,6 +166,29 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
   const sections = snap?.sections ?? [];
   const recs = snap?.recs ?? { latestAlbums: [], latestSongs: [], forYou: [] };
   const hasRecs = Boolean(recs.latestAlbums.length || recs.latestSongs.length || recs.forYou.length);
+  /* 首页主角：优先为你精选里第一条可打开的条目，其次最新发行。 */
+  const spotlight = recs.forYou.find((item) => item.url && ITEM_KINDS.has(item.type || "")) ||
+    recs.latestAlbums.find((item) => item.url && ITEM_KINDS.has(item.type || "")) ||
+    recs.latestSongs.find((item) => item.url && ITEM_KINDS.has(item.type || "")) || null;
+  const spotlightKey = spotlight ? `${spotlight.type}:${spotlight.id}` : "";
+  const latestAlbums = spotlightKey
+    ? recs.latestAlbums.filter((item) => `${item.type}:${item.id}` !== spotlightKey)
+    : recs.latestAlbums;
+  const latestSongs = spotlightKey
+    ? recs.latestSongs.filter((item) => `${item.type}:${item.id}` !== spotlightKey)
+    : recs.latestSongs;
+  const forYou = spotlightKey
+    ? recs.forYou.filter((item) => `${item.type}:${item.id}` !== spotlightKey)
+    : recs.forYou;
+  const spotlightSource = spotlight
+    ? recs.forYou.some((item) => `${item.type}:${item.id}` === spotlightKey)
+      ? "为你精选"
+      : recs.latestAlbums.some((item) => `${item.type}:${item.id}` === spotlightKey)
+        ? "最新发行"
+        : "近期热门"
+    : "";
+  const spotlightCurrent = spotlight ? player.current?.key === spotlight.id : false;
+  const spotlightPlaying = spotlightCurrent && player.playing;
   /* 首页已经展示过的条目不再出现在「更多推荐」里；跨货架也去重，
      否则 Apple 的几个货架经常把同一张专辑重复推给用户。 */
   const shown = new Set(
@@ -209,6 +232,32 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
     u.searchParams.delete("q");
     u.searchParams.delete("region");
     window.history.replaceState(null, "", u);
+  }
+
+  function openSpotlight(el?: HTMLElement) {
+    if (!spotlight || !spotlight.url) return;
+    if (el) el.style.viewTransitionName = "shared-cover";
+    const kind = spotlight.type || "song";
+    go(`${boot.base}/item?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(spotlight.id)}${boot.region ? `&region=${encodeURIComponent(boot.region)}` : ""}`);
+  }
+
+  function toggleSpotlight() {
+    if (!spotlight?.previewUrl) return;
+    if (spotlightCurrent) {
+      player.toggle();
+      return;
+    }
+    player.play(
+      [{
+        key: spotlight.id,
+        preview: true,
+        url: spotlight.previewUrl,
+        song: spotlight.name,
+        artist: spotlight.artistName,
+        artwork: artUrl(spotlight.artwork, 160)
+      }],
+      0
+    );
   }
 
   return (
@@ -286,24 +335,79 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
           </section>
         ) : null}
 
-        {!searching && (recs.latestAlbums.length > 0 || recs.latestSongs.length > 0) && (
+        {!searching && spotlight && (
+          <section className="discover-spotlight" aria-label="今日焦点">
+            <div className="spotlight-copy">
+              <div className="spotlight-eyebrow"><span />DAILY SPOTLIGHT <em>·</em> 今日焦点</div>
+              <h2 title={spotlight.name}>{spotlight.name}</h2>
+              <p className="spotlight-artist">{spotlight.artistName || "未知艺人"}</p>
+              <div className="spotlight-tags">
+                <span>{CHART_LABEL[spotlight.type || "song"] || "推荐"}</span>
+                {spotlight.releaseDate && <span>{spotlight.releaseDate.slice(0, 10)}</span>}
+                {spotlightSource && <span>{spotlightSource}</span>}
+              </div>
+              <div className="spotlight-actions">
+                <GlassButton
+                  size="md"
+                  material="tinted"
+                  className="spotlight-cta accent-solid h-12 px-6"
+                  onClick={() => openSpotlight()}
+                >
+                  打开{CHART_LABEL[spotlight.type || "song"] || "详情"}
+                  <svg viewBox="0 0 24 24" className="ml-2 h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+                    <path d="M5 12h14m-6-6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </GlassButton>
+                {spotlight.previewUrl && (
+                  <GlassButton size="md" className="spotlight-preview h-12 px-5" onClick={toggleSpotlight}>
+                    {spotlightPlaying ? "暂停试听" : "试听 30 秒"}
+                  </GlassButton>
+                )}
+              </div>
+            </div>
+            <div className="spotlight-visual">
+              <span className="spotlight-disc" aria-hidden />
+              <button
+                type="button"
+                className="spotlight-cover"
+                aria-label={`打开 ${spotlight.name}`}
+                onClick={(e) => openSpotlight(e.currentTarget)}
+              >
+                {artUrl(spotlight.artwork, 640) ? (
+                  <img src={artUrl(spotlight.artwork, 640)} alt="" decoding="async" />
+                ) : (
+                  <span className="spotlight-fallback" aria-hidden>♪</span>
+                )}
+                <span className="spotlight-shine" aria-hidden />
+                <span className="spotlight-open-hint" aria-hidden>
+                  打开{CHART_LABEL[spotlight.type || "song"] || "详情"}
+                  <svg viewBox="0 0 24 24" className="ml-1 h-3 w-3 fill-none stroke-current stroke-2">
+                    <path d="M7 17 17 7m-7 0h7v7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {!searching && (latestAlbums.length > 0 || latestSongs.length > 0) && (
           <section className="discover-section">
             <div className="home-section-head">
               <h2>最新发行</h2>
               <span className="home-section-note">按发行日期</span>
             </div>
             <div className="media-sections">
-              {recs.latestAlbums.length > 0 && (
-                <ShelfSection shelf={{ title: "最新专辑", items: recs.latestAlbums }} base={boot.base} region={boot.storefront} showDate />
+              {latestAlbums.length > 0 && (
+                <ShelfSection shelf={{ title: "最新专辑", items: latestAlbums }} base={boot.base} region={boot.storefront} showDate />
               )}
-              {recs.latestSongs.length > 0 && (
-                <ShelfSection shelf={{ title: "最新单曲", items: recs.latestSongs }} base={boot.base} region={boot.storefront} showDate />
+              {latestSongs.length > 0 && (
+                <ShelfSection shelf={{ title: "最新单曲", items: latestSongs }} base={boot.base} region={boot.storefront} showDate />
               )}
             </div>
           </section>
         )}
 
-        {!searching && recs.forYou.length > 0 && (
+        {!searching && forYou.length > 0 && (
           <section className="discover-section">
             <div className="home-section-head">
               <h2>为你精选</h2>
@@ -313,7 +417,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
             </div>
             <div className="media-sections">
               <ShelfSection
-                shelf={{ title: recs.libraryCount === 0 ? "近期值得一听" : "根据你已下载的音乐", items: recs.forYou }}
+                shelf={{ title: recs.libraryCount === 0 ? "近期值得一听" : "根据你已下载的音乐", items: forYou }}
                 base={boot.base}
                 region={boot.storefront}
               />

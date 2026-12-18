@@ -905,6 +905,157 @@ a {
 .shelf-date { color: var(--dim); font-size: 9.5px; }
 
 /* ---------------------------------------------------------------- discover */
+.discover-spotlight {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  margin-bottom: 36px;
+  padding: 30px 36px;
+  border: 1px solid rgba(230, 207, 170, 0.14);
+  border-radius: 28px;
+  background:
+    radial-gradient(75% 130% at 12% 0%, rgba(230, 207, 170, 0.13), transparent 62%),
+    radial-gradient(45% 90% at 90% 50%, rgba(230, 207, 170, 0.065), transparent 70%),
+    linear-gradient(145deg, rgba(28, 25, 21, 0.9), rgba(11, 10, 9, 0.94));
+  box-shadow:
+    0 32px 90px -56px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.spotlight-copy { position: relative; z-index: 2; min-width: 0; flex: 1; max-width: 650px; }
+.spotlight-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.spotlight-eyebrow > span { width: 22px; height: 1px; background: linear-gradient(90deg, transparent, var(--accent)); }
+.spotlight-eyebrow em { font-style: normal; opacity: 0.55; letter-spacing: 0; }
+.spotlight-copy h2 {
+  margin-top: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--fg);
+  font-size: clamp(32px, 3.5vw, 50px);
+  font-weight: 680;
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.spotlight-artist { margin-top: 10px; color: var(--muted); font-size: 15px; letter-spacing: 0.01em; }
+.spotlight-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+.spotlight-tags span {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 246, 230, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 248, 236, 0.035);
+  color: rgba(242, 237, 228, 0.72);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+.spotlight-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.spotlight-cta { border-radius: 999px !important; font-size: 12.5px !important; font-weight: 650 !important; }
+.spotlight-preview { border-radius: 999px !important; font-size: 12px !important; }
+.spotlight-visual {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 280px;
+  width: 280px;
+  height: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.spotlight-disc {
+  position: absolute;
+  top: 20px;
+  right: 0;
+  width: 242px;
+  height: 242px;
+  border-radius: 50%;
+  border: 1px solid rgba(230, 207, 170, 0.12);
+  background:
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.055) 0 1px, transparent 1px 6px),
+    radial-gradient(circle at 42% 38%, #26201a 0 12%, #14110e 35%, #090807 74%);
+  box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.95), inset 0 0 0 16px rgba(255, 255, 255, 0.015);
+  transform: rotate(8deg);
+}
+.spotlight-disc::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 54px;
+  height: 54px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid rgba(230, 207, 170, 0.28);
+  background: radial-gradient(circle, var(--accent) 0 12%, rgba(230, 207, 170, 0.2) 13% 30%, #15120e 31% 100%);
+}
+.spotlight-cover {
+  position: relative;
+  z-index: 2;
+  width: 254px;
+  height: 254px;
+  margin-left: -18px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 24px;
+  background: #15120f;
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.98), 0 0 0 1px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transform: rotate(-1.6deg);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s;
+}
+.spotlight-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.spotlight-fallback { display: grid; place-items: center; width: 100%; height: 100%; color: var(--accent); font-size: 48px; }
+.spotlight-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.16), transparent 28%, transparent 68%, rgba(230, 207, 170, 0.08));
+}
+.spotlight-open-hint {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(10, 9, 8, 0.62);
+  color: rgba(247, 242, 233, 0.9);
+  font-size: 10.5px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.22s, transform 0.22s;
+  backdrop-filter: blur(14px);
+}
+.spotlight-cover:hover .spotlight-open-hint,
+.spotlight-cover:focus-visible .spotlight-open-hint { opacity: 1; transform: none; }
+.spotlight-cover:hover {
+  transform: rotate(0deg) translateY(-3px) scale(1.015);
+  box-shadow: 0 36px 70px -28px rgba(0, 0, 0, 0.98), 0 0 0 1px rgba(230, 207, 170, 0.2);
+}
+.spotlight-cover:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+@media (hover: none) {
+  .spotlight-open-hint { opacity: 1; transform: none; }
+}
 .discover-section { margin-bottom: 46px; }
 .discover-section:last-of-type { margin-bottom: 18px; }
 .home-section-head {
@@ -1077,6 +1228,30 @@ a {
 
 @media (max-width: 900px) and (min-width: 641px) {
   .chart-songs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .discover-spotlight {
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 28px;
+    padding: 18px 16px;
+    border-radius: 22px;
+  }
+  .spotlight-visual { order: -1; flex: 0 0 114px; width: 114px; height: 114px; }
+  .spotlight-cover { width: 110px; height: 110px; margin-left: 0; border-radius: 16px; transform: none; }
+  .spotlight-cover:hover { transform: none; }
+  .spotlight-disc { top: 10px; right: -2px; width: 98px; height: 98px; }
+  .spotlight-disc::after { width: 26px; height: 26px; }
+  .spotlight-eyebrow { gap: 6px; font-size: 8.5px; letter-spacing: 0.13em; }
+  .spotlight-eyebrow > span { width: 12px; }
+  .spotlight-copy h2 { margin-top: 9px; font-size: 22px; line-height: 1.12; -webkit-line-clamp: 3; }
+  .spotlight-artist { margin-top: 6px; font-size: 12px; }
+  .spotlight-tags { margin-top: 10px; gap: 4px; }
+  .spotlight-tags span { height: 22px; padding: 0 8px; font-size: 9.5px; }
+  .spotlight-actions { margin-top: 12px; gap: 7px; }
+  .spotlight-cta { height: 40px !important; padding: 0 14px !important; font-size: 11px !important; }
+  .spotlight-preview { height: 40px !important; padding: 0 12px !important; font-size: 10.5px !important; }
+  .spotlight-open-hint { display: none; }
 }
 @media (max-width: 640px) {
   .discover-section { margin-bottom: 34px; }
