@@ -72,6 +72,8 @@ export function Library({ boot }: { boot: LibraryBoot }) {
   }, [boot.tracks, sort]);
   const [filter, setFilter] = useState("");
   const player = usePlayer();
+  const artists = new Set(boot.tracks.map((t) => (t.artist || "").trim()).filter(Boolean)).size;
+  const totalBytes = boot.tracks.reduce((sum, t) => sum + (t.size || 0), 0);
 
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -97,32 +99,42 @@ export function Library({ boot }: { boot: LibraryBoot }) {
     <div className="shell">
       <Nav base={boot.base} user={boot.user || ""} current="library" />
       <main className="page">
-        <header className="mb-7">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1 className="text-[34px] font-semibold tracking-[-0.03em]">音乐库</h1>
-              <p className="mt-1 text-[13px] text-[var(--muted)]">
-                {boot.tracks.length} 首 · {groups.length} 张专辑
-                <span className="ml-2 font-mono text-[11px] text-[var(--dim)]" title="音乐库目录">· {boot.musicDir}</span>
+        <header className="library-hero">
+          <div className="library-hero-top">
+            <div className="min-w-0">
+              <div className="library-hero-eyebrow">LOCAL COLLECTION</div>
+              <h1>音乐库</h1>
+              <p className="library-hero-sub">已下载的音乐，随时试听或带回本机。</p>
+              <p className="library-hero-path" title={`音乐库目录：${boot.musicDir}`}>
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-none stroke-current stroke-[1.8]" aria-hidden>
+                  <path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4.1l2 2h6.9a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span>{boot.musicDir}</span>
               </p>
             </div>
-            <div className="flex w-full items-end gap-2 sm:w-auto">
-              <GlassMenu>
-                <GlassMenuTrigger className="h-12 shrink-0 px-4 text-[12px]">
-                  排序<span className="hidden sm:inline"> · {sort === "recent" ? "最近" : sort === "album" ? "专辑" : "艺人"}</span>
-                </GlassMenuTrigger>
-                <GlassMenuContent align="end">
-                  <GlassMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}>
-                    <GlassMenuRadioItem value="recent">最近添加</GlassMenuRadioItem>
-                    <GlassMenuRadioItem value="album">按专辑名</GlassMenuRadioItem>
-                    <GlassMenuRadioItem value="artist">按艺人</GlassMenuRadioItem>
-                  </GlassMenuRadioGroup>
-                </GlassMenuContent>
-              </GlassMenu>
-              <div className="min-w-0 flex-1 sm:w-72">
-                <GlassInput size="lg" className="w-full" value={filter} onValueChange={setFilter} placeholder="筛选歌名 / 艺人 / 专辑…" />
-              </div>
+            <dl className="library-hero-stats" aria-label="音乐库统计">
+              <div><dt>曲目</dt><dd>{boot.tracks.length}</dd></div>
+              <div><dt>专辑</dt><dd>{groups.length}</dd></div>
+              <div><dt>艺人</dt><dd>{artists}</dd></div>
+              <div><dt>容量</dt><dd>{totalBytes > 0 ? fmtBytes(totalBytes) : "0 MB"}</dd></div>
+            </dl>
+          </div>
+          <div className="library-hero-tools">
+            <div className="library-hero-search">
+              <GlassInput size="lg" className="w-full" value={filter} onValueChange={setFilter} placeholder="筛选歌名 / 艺人 / 专辑…" />
             </div>
+            <GlassMenu>
+              <GlassMenuTrigger className="library-sort-trigger h-11 shrink-0 px-4 text-[12px]">
+                排序<span className="hidden sm:inline"> · {sort === "recent" ? "最近" : sort === "album" ? "专辑" : "艺人"}</span>
+              </GlassMenuTrigger>
+              <GlassMenuContent align="end">
+                <GlassMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}>
+                  <GlassMenuRadioItem value="recent">最近添加</GlassMenuRadioItem>
+                  <GlassMenuRadioItem value="album">按专辑名</GlassMenuRadioItem>
+                  <GlassMenuRadioItem value="artist">按艺人</GlassMenuRadioItem>
+                </GlassMenuRadioGroup>
+              </GlassMenuContent>
+            </GlassMenu>
           </div>
         </header>
 

@@ -1713,6 +1713,145 @@ a {
 }
 
 /* ---------------------------------------------------------------- library */
+.library-hero {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 24px;
+  padding: 26px 28px 20px;
+  border: 1px solid rgba(230, 207, 170, 0.14);
+  border-radius: 26px;
+  background:
+    radial-gradient(80% 140% at 0% 0%, rgba(230, 207, 170, 0.145), transparent 58%),
+    radial-gradient(46% 110% at 100% 100%, rgba(230, 207, 170, 0.055), transparent 70%),
+    linear-gradient(145deg, rgba(28, 25, 21, 0.88), rgba(11, 10, 9, 0.93));
+  box-shadow:
+    0 36px 90px -48px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(24px) saturate(1.25);
+}
+.library-hero::before {
+  content: "";
+  position: absolute;
+  right: -76px;
+  top: -120px;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, rgba(230, 207, 170, 0.17), rgba(230, 207, 170, 0.03) 46%, transparent 68%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+.library-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 32%, rgba(255, 247, 232, 0.045) 48%, transparent 60%);
+}
+.library-hero-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 22px;
+}
+.library-hero-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.2em;
+}
+.library-hero-eyebrow::before {
+  content: "";
+  width: 16px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+}
+.page > .library-hero h1 {
+  margin: 6px 0 0;
+  font-size: clamp(38px, 4vw, 52px);
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+  color: #f7f2e9;
+}
+.library-hero-sub {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.library-hero-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 430px;
+  margin-top: 10px;
+  color: var(--dim);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+.library-hero-path span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(76px, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 10px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.025);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+.library-hero-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+.library-hero-stats > div:first-child { border-left: 0; }
+.library-hero-stats dt {
+  color: var(--dim);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+}
+.library-hero-stats dd {
+  margin: 0;
+  color: #f4ebdc;
+  font-size: 18px;
+  font-weight: 620;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.library-hero-tools {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.library-hero-search {
+  flex: 1;
+  min-width: 0;
+  max-width: 430px;
+}
+.library-hero-tools .library-sort-trigger { margin-left: auto; }
 .library-section-head {
   display: flex;
   align-items: baseline;
@@ -2168,6 +2307,31 @@ body:has(.player.is-on) { padding-bottom: 88px; }
 }
 
 /* 小屏两列：搜索/音乐库的封面不再一张占满一屏 */
+@media (max-width: 760px) {
+  .library-hero {
+    margin-bottom: 18px;
+    padding: 20px 18px 16px;
+    border-radius: 22px;
+  }
+  .library-hero-top { align-items: stretch; gap: 16px; }
+  .page > .library-hero h1 { font-size: 36px; }
+  .library-hero-sub { margin-top: 8px; font-size: 12.5px; }
+  .library-hero-path { max-width: 100%; margin-top: 8px; }
+  .library-hero-stats {
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 9px 0;
+    border-radius: 16px;
+  }
+  .library-hero-stats > div { padding: 0 10px; }
+  .library-hero-stats dd { font-size: 16px; }
+  .library-hero-tools { margin-top: 14px; padding-top: 13px; }
+  .library-hero-search { max-width: none; }
+}
+@media (max-width: 420px) {
+  .library-hero-stats dt { font-size: 9px; letter-spacing: 0.03em; }
+  .library-hero-stats > div { padding: 0 7px; }
+}
 @media (max-width: 640px) {
   .cover-wall,
   .album-grid {
