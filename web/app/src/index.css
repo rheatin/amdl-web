@@ -3461,6 +3461,42 @@ body:has(.player.is-on) { padding-bottom: 88px; }
 }
 .jf-home-search { width: min(300px, 30vw); min-width: 220px; }
 .jf-home-refresh { height: 48px !important; }
+.jf-detail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border: 1px solid rgba(230, 207, 170, 0.12);
+  border-radius: 20px;
+  background:
+    radial-gradient(70% 140% at 0% 0%, rgba(230, 207, 170, 0.09), transparent 62%),
+    linear-gradient(145deg, rgba(28, 25, 21, 0.82), rgba(12, 11, 10, 0.9));
+  box-shadow: 0 24px 60px -48px #000, inset 0 1px 0 rgba(255, 255, 255, 0.055);
+}
+.jf-detail-bar-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.jf-detail-back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px 0 10px;
+  border: 1px solid rgba(255, 246, 230, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 248, 236, 0.04);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: color 0.16s, background 0.16s, border-color 0.16s;
+}
+.jf-detail-back svg { width: 14px; height: 14px; opacity: 0.65; }
+.jf-detail-back:hover { border-color: rgba(230, 207, 170, 0.25); background: rgba(230, 207, 170, 0.085); }
+.jf-detail-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.jf-detail-bar-kicker { color: var(--dim); font-size: 9.5px; font-weight: 600; letter-spacing: 0.18em; }
+.jf-detail-bar-search { width: min(300px, 34vw); min-width: 200px; }
 @media (max-width: 720px) {
   .jf-home-hero { margin-bottom: 20px; padding: 20px 18px 18px; border-radius: 22px; }
   .jf-home-top { flex-direction: column; align-items: stretch; gap: 16px; }
@@ -3469,6 +3505,11 @@ body:has(.player.is-on) { padding-bottom: 88px; }
   .jf-home-search { flex: 1; width: auto; min-width: 0; }
   .jf-home-hero .jf-stats { gap: 5px; margin-top: 12px; }
   .jf-home-hero .jf-stats span { padding: 4px 8px; font-size: 10.5px; }
+  .jf-detail-bar { flex-wrap: wrap; gap: 10px; margin-bottom: 16px; padding: 11px 12px; border-radius: 18px; }
+  .jf-detail-bar-left { flex: 1; }
+  .jf-detail-bar-kicker { display: none; }
+  .jf-detail-back { height: 34px; padding: 0 12px 0 9px; font-size: 11px; }
+  .jf-detail-bar-search { flex-basis: 100%; width: 100%; min-width: 0; }
 }
 .jf-grid {
   display: grid;

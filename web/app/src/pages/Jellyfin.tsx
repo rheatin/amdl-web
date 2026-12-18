@@ -290,66 +290,83 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
         : status
           ? "ok"
           : "waiting";
+  const detailMode = Boolean(boot.albumId || boot.artistId);
+  const searchField = (
+    <GlassInput
+      size={detailMode ? "md" : "lg"}
+      className="w-full"
+      value={query}
+      onValueChange={setQuery}
+      placeholder="搜索专辑 / 艺人 / 歌曲…"
+      clearLabel="清除搜索"
+      aria-label="搜索本地音乐"
+      start={
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4 4" strokeLinecap="round" />
+        </svg>
+      }
+    />
+  );
 
   return (
     <div className="shell">
       <Nav base={boot.base} user={boot.user || ""} current="jellyfin" />
       <main className="page">
-        <header className="jf-home-hero">
-          <div className="jf-home-top">
-            <div className="min-w-0">
-              <div className="jf-home-eyebrow">LOCAL LIBRARY</div>
-              <h1>本地音乐</h1>
-              <p className="jf-connection">
-                <i className={`jf-home-dot is-${connectionState}`} aria-hidden />
-                {connection}
-              </p>
-              {ready && counts ? (
-                <div className="jf-stats" aria-label="音乐库统计">
-                  <span><b>{counts.albums}</b> 张专辑</span>
-                  <span><b>{counts.artists}</b> 位艺人</span>
-                  <span><b>{counts.tracks}</b> 首歌曲</span>
-                </div>
-              ) : null}
-            </div>
-            <div className="jf-home-tools">
-              <div className="jf-home-search">
-                <GlassInput
-                  size="lg"
-                  className="w-full"
-                  value={query}
-                  onValueChange={setQuery}
-                  placeholder="搜索专辑 / 艺人 / 歌曲…"
-                  clearLabel="清除搜索"
-                  aria-label="搜索本地音乐"
-                  start={
-                    <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
-                      <circle cx="11" cy="11" r="6.5" />
-                      <path d="m16 16 4 4" strokeLinecap="round" />
-                    </svg>
-                  }
-                />
-              </div>
-              <GlassButton
-                size="md"
-                className="jf-home-refresh h-12 shrink-0 px-4"
-                onClick={refresh}
-                disabled={statusLoading || !boot.configured}
-                aria-label="刷新本地音乐"
-                title="刷新本地音乐"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  className={`h-4 w-4 fill-none stroke-current stroke-2 ${statusLoading ? "animate-spin" : ""}`}
-                  aria-hidden
-                >
-                  <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" strokeLinecap="round" strokeLinejoin="round" />
+        {detailMode ? (
+          <header className="jf-detail-bar">
+            <div className="jf-detail-bar-left">
+              <button type="button" className="jf-detail-back" onClick={() => go(`${boot.base}/jellyfin`)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                  <path d="M15 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
-                <span className="ml-1.5 hidden text-[12px] sm:inline">刷新</span>
-              </GlassButton>
+                本地音乐
+              </button>
+              <span className="jf-detail-bar-kicker">LOCAL LIBRARY</span>
             </div>
-          </div>
-        </header>
+            <div className="jf-detail-bar-search">{searchField}</div>
+          </header>
+        ) : (
+          <header className="jf-home-hero">
+            <div className="jf-home-top">
+              <div className="min-w-0">
+                <div className="jf-home-eyebrow">LOCAL LIBRARY</div>
+                <h1>本地音乐</h1>
+                <p className="jf-connection">
+                  <i className={`jf-home-dot is-${connectionState}`} aria-hidden />
+                  {connection}
+                </p>
+                {ready && counts ? (
+                  <div className="jf-stats" aria-label="音乐库统计">
+                    <span><b>{counts.albums}</b> 张专辑</span>
+                    <span><b>{counts.artists}</b> 位艺人</span>
+                    <span><b>{counts.tracks}</b> 首歌曲</span>
+                  </div>
+                ) : null}
+              </div>
+              <div className="jf-home-tools">
+                <div className="jf-home-search">{searchField}</div>
+                <GlassButton
+                  size="md"
+                  className="jf-home-refresh h-12 shrink-0 px-4"
+                  onClick={refresh}
+                  disabled={statusLoading || !boot.configured}
+                  aria-label="刷新本地音乐"
+                  title="刷新本地音乐"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className={`h-4 w-4 fill-none stroke-current stroke-2 ${statusLoading ? "animate-spin" : ""}`}
+                    aria-hidden
+                  >
+                    <path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span className="ml-1.5 hidden text-[12px] sm:inline">刷新</span>
+                </GlassButton>
+              </div>
+            </div>
+          </header>
+        )}
 
         {!configured ? (
           <SetupCard base={boot.base} />
@@ -938,14 +955,6 @@ function AlbumDetail({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => go(`${boot.base}/jellyfin`)}
-        className="mb-4 inline-flex items-center gap-1 text-[13px] text-[var(--muted)] transition hover:text-[var(--fg)]"
-      >
-        ← 返回本地音乐
-      </button>
-
       {loading && !detail ? (
         <DetailSkeleton />
       ) : error ? (
@@ -1115,14 +1124,6 @@ function ArtistDetail({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => go(`${boot.base}/jellyfin`)}
-        className="mb-4 inline-flex items-center gap-1 text-[13px] text-[var(--muted)] transition hover:text-[var(--fg)]"
-      >
-        ← 返回本地音乐
-      </button>
-
       {loading && !detail ? (
         <DetailSkeleton artist />
       ) : error ? (
