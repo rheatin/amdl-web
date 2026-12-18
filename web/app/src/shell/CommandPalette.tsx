@@ -48,6 +48,7 @@ export function CommandPalette({ base, full = false }: { base: string; full?: bo
   const { boot } = useNav();
   const player = usePlayer();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -59,6 +60,10 @@ export function CommandPalette({ base, full = false }: { base: string; full?: bo
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
 
   const hasTrack = Boolean(player.current);
   const actions: GlassSearchItem[] = [
@@ -217,6 +222,8 @@ export function CommandPalette({ base, full = false }: { base: string; full?: bo
     go(base + item.value);
   }
 
+  const quickPages = layers.find((layer) => layer.value === "pages")?.items ?? [];
+
   return (
     <>
       <GlassButton
@@ -238,17 +245,53 @@ export function CommandPalette({ base, full = false }: { base: string; full?: bo
         {full && <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-[var(--dim)]">Ctrl K</span>}
       </GlassButton>
       <GlassDialog open={open} onOpenChange={setOpen}>
-        <GlassDialogContent tint={0.72} blur={12} dim={0.45} className="!w-[min(92vw,560px)]">
-          <div className="w-full p-4">
-            <GlassSearch
-              label="命令中心"
-              placeholder="搜索页面、动作、本地音乐、Apple Music…"
-              layers={layers}
-              onAction={act}
-              limit={40}
-              className="!w-full"
-              arrive
-            />
+        <GlassDialogContent tint={0.72} blur={12} dim={0.5} className="command-dialog !w-[min(94vw,640px)] !p-0">
+          <div className="command-panel">
+            <div className="command-head">
+              <div>
+                <div className="command-eyebrow">COMMAND CENTER</div>
+                <h2>命令中心</h2>
+              </div>
+              <span className="command-kbd" aria-hidden>ESC</span>
+            </div>
+            <div className="command-search">
+              <GlassSearch
+                label="命令中心"
+                placeholder="搜索页面、动作、本地音乐、Apple Music…"
+                layers={layers}
+                onAction={act}
+                onQueryChange={setQuery}
+                limit={40}
+                className="!w-full"
+                arrive
+              />
+            </div>
+            {query.trim() === "" && quickPages.length > 0 && (
+              <div className="command-quick">
+                <span className="command-quick-label">快速前往</span>
+                <div className="command-quick-grid">
+                  {quickPages.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      className="command-quick-link"
+                      onClick={() => {
+                        setOpen(false);
+                        go(base + item.value);
+                      }}
+                    >
+                      {pageIcon}
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="command-foot" aria-hidden>
+              <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+              <span><kbd>Enter</kbd> 打开</span>
+              <span><kbd>Esc</kbd> 关闭</span>
+            </div>
           </div>
         </GlassDialogContent>
       </GlassDialog>

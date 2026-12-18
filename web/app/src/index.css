@@ -4944,3 +4944,43 @@ button.np-lyric-line.is-active:hover { color: #fff; }
   .player-bars i { animation: none; }
   .player-play:hover { transform: none; }
 }
+/* ---------------------------------------------------------------- command center */
+.command-dialog[data-glass-host] {
+  width: min(94vw, 640px) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(230, 207, 170, 0.18) !important;
+  border-radius: 26px !important;
+  background:
+    radial-gradient(80% 120% at 0% 0%, rgba(230, 207, 170, 0.13), transparent 62%),
+    linear-gradient(145deg, rgba(28, 25, 21, 0.92), rgba(11, 10, 9, 0.96)) !important;
+  box-shadow: 0 40px 100px -40px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  backdrop-filter: blur(26px) saturate(1.2);
+}
+.command-panel { display: flex; flex-direction: column; gap: 14px; padding: 22px 22px 15px; }
+.command-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.command-eyebrow { display: flex; align-items: center; gap: 8px; color: var(--accent); font-size: 9.5px; font-weight: 650; letter-spacing: 0.18em; }
+.command-eyebrow::before { content: ""; width: 18px; height: 1px; background: linear-gradient(90deg, transparent, var(--accent)); }
+.command-head h2 { margin-top: 5px; color: var(--fg); font-size: 25px; font-weight: 650; letter-spacing: -0.035em; line-height: 1.08; }
+.command-kbd { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 8px; border: 1px solid rgba(255, 246, 230, 0.12); border-radius: 7px; background: rgba(255, 248, 236, 0.035); color: var(--dim); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; letter-spacing: 0.06em; }
+.command-search { width: 100%; }
+.command-quick { padding-top: 1px; }
+.command-quick-label { display: block; margin-bottom: 8px; color: var(--dim); font-size: 10px; letter-spacing: 0.08em; }
+.command-quick-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.command-quick-link { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px 0 10px; border: 1px solid rgba(255, 246, 230, 0.085); border-radius: 11px; background: rgba(255, 248, 236, 0.03); color: rgba(242, 237, 228, 0.72); font-size: 11.5px; cursor: pointer; transition: color 0.16s, background 0.16s, border-color 0.16s, transform 0.16s; }
+.command-quick-link svg { width: 14px; height: 14px; opacity: 0.62; }
+.command-quick-link:hover { color: var(--fg); border-color: rgba(230, 207, 170, 0.22); background: rgba(230, 207, 170, 0.085); transform: translateY(-1px); }
+.command-quick-link:hover svg { opacity: 0.9; color: var(--accent); }
+.command-quick-link:active { transform: translateY(0); }
+.command-quick-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.command-foot { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.07); color: var(--dim); font-size: 10.5px; }
+.command-foot span { display: inline-flex; align-items: center; gap: 4px; }
+.command-foot kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 5px; background: rgba(255, 255, 255, 0.04); color: rgba(242, 237, 228, 0.65); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9.5px; }
+@media (max-width: 560px) {
+  .command-panel { gap: 12px; padding: 18px 16px 13px; }
+  .command-head h2 { font-size: 21px; }
+  .command-quick-grid { gap: 5px; }
+  .command-quick-link { flex: 1 1 calc(50% - 3px); height: 38px; }
+  .command-foot { gap: 8px; font-size: 9.5px; }
+  .command-dialog[data-glass-host] { width: calc(100vw - 24px) !important; border-radius: 22px !important; }
+}
