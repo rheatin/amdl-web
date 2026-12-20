@@ -78,20 +78,22 @@ import { cachePath, isCached, keyForPath, transcodeStream, transcodeToCache } fr
 import { sanitizeJobMeta, store } from "./store.js";
 import { getRuntimeStatus } from "./runtime.js";
 import {
-    jellyfinAlbum,
-    jellyfinAlbums,
-    jellyfinArtist,
-    jellyfinArtists,
-    jellyfinConfigured,
-    jellyfinImage,
-    jellyfinLyrics,
-    jellyfinPlaylist,
-    jellyfinPlaylists,
-    jellyfinSearch,
-    jellyfinSetFavorite,
-    jellyfinStatus,
-    jellyfinStream,
-    jellyfinTracks
+  jellyfinAddToPlaylist,
+  jellyfinAlbum,
+  jellyfinAlbums,
+  jellyfinArtist,
+  jellyfinArtists,
+  jellyfinConfigured,
+  jellyfinCreatePlaylist,
+  jellyfinImage,
+  jellyfinLyrics,
+  jellyfinPlaylist,
+  jellyfinPlaylists,
+  jellyfinSearch,
+  jellyfinSetFavorite,
+  jellyfinStatus,
+  jellyfinStream,
+  jellyfinTracks
 } from "./jellyfin.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
 import { cached, clearCache, hydrate as hydrateTtlCache, setPersist as persistTtlCache, type CacheSnapshot } from "./ttlcache.js";
@@ -1419,11 +1421,29 @@ app.get("/api/jellyfin/playlists", requireAuth, async (req: Request, res: Respon
 });
 
 app.get("/api/jellyfin/playlist/:id", requireAuth, async (req: Request, res: Response) => {
-    try {
-        res.json(await jellyfinPlaylist(String(req.params["id"] ?? "")));
-    } catch (err) {
-        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
-    }
+  try {
+    res.json(await jellyfinPlaylist(String(req.params["id"] ?? "")));
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+app.post("/api/jellyfin/playlists", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const body = (req.body ?? {}) as { name?: unknown; trackIds?: unknown };
+    res.json(await jellyfinCreatePlaylist(String(body.name ?? ""), body.trackIds ?? []));
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+  }
+});
+
+app.post("/api/jellyfin/playlist/:id/items", requireAuth, async (req: Request, res: Response) => {
+  try {
+    const body = (req.body ?? {}) as { trackIds?: unknown };
+    res.json(await jellyfinAddToPlaylist(String(req.params["id"] ?? ""), body.trackIds));
+  } catch (err) {
+    res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+  }
 });
 
 app.get("/api/jellyfin/artists", requireAuth, async (req: Request, res: Response) => {

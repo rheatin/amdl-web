@@ -320,6 +320,9 @@ export const api = {
       })}`
     ),
   jellyfinSetFavorite: (id: string, favorite: boolean) => post<{ id: string; favorite: boolean }>("/api/jellyfin/favorite", { id, favorite }),
+  jellyfinPlaylistCreate: (name: string, trackIds: string[] = []) => post<JfPlaylist>("/api/jellyfin/playlists", { name, trackIds }),
+  jellyfinPlaylistAdd: (playlistId: string, trackIds: string[]) =>
+    post<{ id: string; added: number }>(`/api/jellyfin/playlist/${encodeURIComponent(playlistId)}/items`, { trackIds }),
   jellyfinAlbum: (id: string) => getJson<JfAlbumDetail>(`/api/jellyfin/album/${encodeURIComponent(id)}`),
   jellyfinPlaylist: (id: string) => getJson<JfPlaylistDetail>(`/api/jellyfin/playlist/${encodeURIComponent(id)}`),
   jellyfinArtist: (id: string) => getJson<JfArtistDetail>(`/api/jellyfin/artist/${encodeURIComponent(id)}`),

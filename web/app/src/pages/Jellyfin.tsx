@@ -16,6 +16,7 @@ import type {
 } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassCard } from "../components/liquid-glass/glass-card";
+import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from "../components/liquid-glass/glass-dialog";
 import { GlassInput } from "../components/liquid-glass/glass-input";
 import { GlassTabs } from "../components/liquid-glass/glass-tabs";
 import {
@@ -91,6 +92,12 @@ const browseCache: BrowseCache = {
 
 function rememberBrowse(patch: Partial<BrowseCache>): void {
   Object.assign(browseCache, patch, { at: Date.now() });
+}
+
+/** 新建播放列表或加入曲目后，丢弃浏览缓存，回到列表时重新拉取。 */
+function invalidatePlaylistCache(): void {
+  browseCache.at = 0;
+  browseCache.playlists = null;
 }
 
 const countsCache: { at: number; value: { albums: number; artists: number; tracks: number } | null } = {
@@ -456,6 +463,7 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
   const [favAlbums, setFavAlbums] = useState<JfPage<JfAlbum> | null>(null);
   const [favPlaylists, setFavPlaylists] = useState<JfPage<JfPlaylist> | null>(null);
   const [allBusy, setAllBusy] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [loading, setLoading] = useState(() => {
     if (!cached) return true;
     if (cached.tab === "albums") return !cached.albums;
@@ -692,17 +700,27 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
               {allBusy ? "正在整理…" : "随机播放全部"}
             </GlassButton>
           )}
-          {tab === "favorites" && (
-            <GlassButton
-              size="sm"
-              material="tinted"
-              className="h-10 accent-solid px-4 text-white"
-              onClick={() => void playAllFavorites()}
-              disabled={allBusy}
-            >
-              {allBusy ? "正在整理…" : "随机播放收藏"}
-            </GlassButton>
-          )}
+           {tab === "favorites" && (
+             <GlassButton
+               size="sm"
+               material="tinted"
+               className="h-10 accent-solid px-4 text-white"
+               onClick={() => void playAllFavorites()}
+               disabled={allBusy}
+             >
+               {allBusy ? "正在整理…" : "随机播放收藏"}
+             </GlassButton>
+           )}
+           {tab === "playlists" && (
+             <GlassButton
+               size="sm"
+               material="tinted"
+               className="h-10 accent-solid px-4 text-white"
+               onClick={() => setCreateOpen(true)}
+             >
+               新建播放列表
+             </GlassButton>
+           )}
           {(tab === "tracks" || (tab === "albums" && sort === "random")) && (
             <GlassButton size="sm" className="h-10 shrink-0 px-4 text-[12px]" onClick={reroll}>
               换一批
@@ -827,7 +845,7 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
         ) : playlists && playlists.items.length === 0 ? (
           <JfEmpty
             title="还没有播放列表"
-            description="在 Jellyfin 中创建播放列表后，点右上角刷新即可。"
+            description="点右上角「新建播放列表」创建第一个，或从歌曲 / 专辑里加入曲目。"
           />
         ) : playlists ? (
           <>
@@ -975,6 +993,17 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
           </div>
         )
       ) : null}
+      {createOpen && (
+        <PlaylistDialog
+          trackIds={[]}
+          onClose={() => setCreateOpen(false)}
+          onDone={() => {
+            invalidatePlaylistCache();
+            setPlaylists(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -996,6 +1025,7 @@ function AlbumDetail({
   const [attempt, setAttempt] = useState(0);
   const [moreAlbums, setMoreAlbums] = useState<JfAlbum[]>([]);
   const [brokenCover, setBrokenCover] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -1106,16 +1136,24 @@ function AlbumDetail({
                   >
                     播放全部
                   </GlassButton>
-                  <GlassButton
-                    size="lg"
-                    className="h-12 gap-2 px-4 text-[var(--fg)]"
-                    disabled={tracks.length === 0}
-                    onClick={() => playTracks(tracks, 0, player, true)}
-                  >
-                    随机播放
-                  </GlassButton>
-                  <FavoriteButton
-                    id={album.id}
+                   <GlassButton
+                     size="lg"
+                     className="h-12 gap-2 px-4 text-[var(--fg)]"
+                     disabled={tracks.length === 0}
+                     onClick={() => playTracks(tracks, 0, player, true)}
+                   >
+                     随机播放
+                   </GlassButton>
+                   <GlassButton
+                     size="lg"
+                     className="h-12 gap-2 px-4 text-[var(--fg)]"
+                     disabled={tracks.length === 0}
+                     onClick={() => setPickerOpen(true)}
+                   >
+                     加入播放列表
+                   </GlassButton>
+                   <FavoriteButton
+                     id={album.id}
                     favorite={album.favorite}
                     title={album.name}
                     className="jf-hero-fav"
@@ -1168,12 +1206,20 @@ function AlbumDetail({
             </section>
           ) : null}
         </>
-      ) : (
-        <JfEmpty title="找不到这张专辑" description="它可能已在 Jellyfin 中被删除，返回本地音乐重新选择。" />
+       ) : (
+         <JfEmpty title="找不到这张专辑" description="它可能已在 Jellyfin 中被删除，返回本地音乐重新选择。" />
+       )}
+      {pickerOpen && (
+        <PlaylistDialog
+          trackIds={tracks.map((t) => t.id)}
+          label={album?.name}
+          onClose={() => setPickerOpen(false)}
+          onDone={() => invalidatePlaylistCache()}
+        />
       )}
-    </>
-  );
-}
+     </>
+   );
+ }
 
 function PlaylistDetail({
   playlistId,
@@ -1307,23 +1353,26 @@ function PlaylistDetail({
                 {tracks.length} 首{totalMs > 0 ? ` · ${fmtDuration(totalMs)}` : ""}
               </span>
             </div>
-            {tracks.length === 0 ? (
-              <JfEmpty title="这个播放列表没有曲目" description="在 Jellyfin 中给播放列表添加歌曲后再回来查看。" />
-            ) : (
-              <div className="jf-tracklist">
-                {tracks.map((track, i) => (
-                  <TrackRow
-                    key={track.id}
-                    track={track}
-                    index={i}
-                    player={player}
-                    fallbackTag={playlist.imageTag}
-                    sub={[track.artist, track.album].filter(Boolean).join(" · ")}
-                    onPlay={() => playTracks(tracks, i, player)}
-                  />
-                ))}
-              </div>
-            )}
+             {tracks.length === 0 ? (
+               <JfEmpty title="这个播放列表没有曲目" description="点歌曲或专辑上的「加入播放列表」，把曲目加进来。" />
+             ) : (
+               <div className="jf-tracklist">
+                 {tracks.map((track, i) => (
+                   <TrackRow
+                     key={track.id}
+                     track={track}
+                     index={i}
+                     player={player}
+                     fallbackTag={playlist.imageTag}
+                     sub={[track.artist, track.album].filter(Boolean).join(" · ")}
+                     onPlay={() => playTracks(tracks, i, player)}
+                     onAddedToPlaylist={(pid) => {
+                       if (pid === playlistId) setAttempt((n) => n + 1);
+                     }}
+                   />
+                 ))}
+               </div>
+             )}
           </section>
         </>
       ) : (
@@ -1910,6 +1959,197 @@ function ArtistCard({ artist, base }: { artist: JfArtist; base: string }) {
   );
 }
 
+function PlaylistPlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 6h10M4 12h10M4 18h7" />
+      <path d="M17 13v6M14 16h6" />
+    </svg>
+  );
+}
+
+function PlaylistDialog({
+  trackIds,
+  label,
+  onClose,
+  onDone
+}: {
+  trackIds: string[];
+  label?: string;
+  onClose: () => void;
+  onDone?: (playlistId: string) => void;
+}) {
+  const hasTracks = trackIds.length > 0;
+  const [playlists, setPlaylists] = useState<JfPlaylist[] | null>(hasTracks ? null : []);
+  const [loading, setLoading] = useState(hasTracks);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    if (!hasTracks) return;
+    let cancelled = false;
+    api
+      .jellyfinPlaylists({ offset: 0, limit: 100, sort: "name", refresh: true })
+      .then((page) => {
+        if (!cancelled) setPlaylists(page.items);
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setError(errText(e));
+          setPlaylists([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasTracks]);
+
+  async function addTo(playlist: JfPlaylist) {
+    if (busyId || creating) return;
+    setBusyId(playlist.id);
+    try {
+      await api.jellyfinPlaylistAdd(playlist.id, trackIds);
+      toast.success(`已加入「${playlist.name}」`, {
+        description: hasTracks ? `${trackIds.length} 首曲目` : undefined
+      });
+      invalidatePlaylistCache();
+      onDone?.(playlist.id);
+      onClose();
+    } catch (e) {
+      toast.error("加入播放列表失败", { description: errText(e) });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function create() {
+    const trimmed = name.trim();
+    if (!trimmed || creating || busyId) return;
+    setCreating(true);
+    try {
+      const created = await api.jellyfinPlaylistCreate(trimmed, trackIds);
+      toast.success(hasTracks ? `已新建「${created.name}」并加入` : `已新建「${created.name}」`, {
+        description: hasTracks ? `${trackIds.length} 首曲目` : "可以从歌曲或专辑里继续加入曲目"
+      });
+      invalidatePlaylistCache();
+      onDone?.(created.id);
+      onClose();
+    } catch (e) {
+      toast.error("新建播放列表失败", { description: errText(e) });
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  return (
+    <GlassDialog open onOpenChange={(next: boolean) => !next && onClose()}>
+      <GlassDialogContent
+        tint={0.78}
+        blur={14}
+        dim={0.5}
+        optics={{
+          tintColor: "#0a0908",
+          dark: { tint: 0.78, tintColor: "#0a0908", borderColor: "#ffffff", borderAlpha: 0.16 }
+        }}
+        className="playlist-dialog !w-[min(92vw,440px)] !p-0"
+      >
+        <div className="playlist-dialog-body">
+          <div>
+            <div className="playlist-dialog-eyebrow">{hasTracks ? "ADD TO PLAYLIST" : "NEW PLAYLIST"}</div>
+            <GlassDialogTitle className="playlist-dialog-title">{hasTracks ? "加入播放列表" : "新建播放列表"}</GlassDialogTitle>
+            <GlassDialogDescription className="playlist-dialog-desc">
+              {hasTracks
+                ? `${label ? `「${label}」` : `${trackIds.length} 首曲目`} · 选择已有播放列表，或新建一个`
+                : "给新播放列表起个名字，稍后可以把歌曲或整张专辑加进来。"}
+            </GlassDialogDescription>
+          </div>
+
+          {hasTracks && (
+            <div className="playlist-dialog-list" role="list">
+              {loading ? (
+                <div className="playlist-dialog-empty">读取播放列表…</div>
+              ) : error ? (
+                <div className="playlist-dialog-empty">{error}</div>
+              ) : playlists && playlists.length > 0 ? (
+                playlists.map((playlist) => (
+                  <button
+                    key={playlist.id}
+                    type="button"
+                    className="playlist-pick-row"
+                    disabled={Boolean(busyId) || creating}
+                    onClick={() => void addTo(playlist)}
+                  >
+                    <span className="playlist-pick-icon" aria-hidden>
+                      ♪
+                    </span>
+                    <span className="min-w-0 flex-1 text-left">
+                      <span className="playlist-pick-name">{playlist.name}</span>
+                      <span className="playlist-pick-meta">
+                        {playlist.trackCount !== null ? `${playlist.trackCount} 首` : "播放列表"}
+                        {playlist.favorite ? " · 已收藏" : ""}
+                      </span>
+                    </span>
+                    <span className="playlist-pick-action">{busyId === playlist.id ? "加入中…" : "加入"}</span>
+                  </button>
+                ))
+              ) : (
+                <div className="playlist-dialog-empty">还没有播放列表，在下面新建一个。</div>
+              )}
+            </div>
+          )}
+
+          <form
+            className="playlist-create"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void create();
+            }}
+          >
+            <div className="playlist-create-label">{hasTracks ? "或者新建播放列表" : "播放列表名称"}</div>
+            <div className="playlist-create-row">
+              <GlassInput
+                className="!w-full min-w-0 flex-1 text-[var(--fg)]"
+                blur={8}
+                optics={{
+                  tintColor: "#0a0908",
+                  dark: { tint: 0.6, tintColor: "#0a0908", borderColor: "#ffffff", borderAlpha: 0.16 }
+                }}
+                value={name}
+                onValueChange={setName}
+                placeholder="例如：夜跑歌单"
+                aria-label="新播放列表名称"
+                maxLength={120}
+                autoFocus={!hasTracks}
+                clearLabel="清除名称"
+              />
+              <GlassButton
+                type="submit"
+                size="sm"
+                material="tinted"
+                className="h-10 shrink-0 accent-solid px-4 text-white"
+                disabled={!name.trim() || creating || Boolean(busyId)}
+              >
+                {creating ? "创建中…" : hasTracks ? "新建并加入" : "新建"}
+              </GlassButton>
+            </div>
+          </form>
+
+          <div className="playlist-dialog-foot">
+            <GlassButton size="sm" className="h-9 px-4" onClick={onClose}>
+              关闭
+            </GlassButton>
+          </div>
+        </div>
+      </GlassDialogContent>
+    </GlassDialog>
+  );
+}
+
 function TrackRow({
   track,
   index,
@@ -1917,7 +2157,8 @@ function TrackRow({
   sub,
   fallbackTag,
   onPlay,
-  onFavoriteChange
+  onFavoriteChange,
+  onAddedToPlaylist
 }: {
   track: JfTrack;
   index: number;
@@ -1926,11 +2167,13 @@ function TrackRow({
   fallbackTag?: string | null;
   onPlay: () => void;
   onFavoriteChange?: (next: boolean) => void;
+  onAddedToPlaylist?: (playlistId: string) => void;
 }) {
   const key = "jf:" + track.id;
   const active = player.current?.key === key;
   const playing = active && player.playing;
   const [brokenArt, setBrokenArt] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const tag = track.imageTag || fallbackTag || null;
   const art = !brokenArt && tag ? jfCover(track.albumId || track.id, tag, 100) : "";
   const no = track.indexNumber ?? index + 1;
@@ -1941,55 +2184,77 @@ function TrackRow({
   }
 
   return (
-    <div className={"jf-track" + (active ? " is-active" : "") + (playing ? " is-playing" : "")} onClick={activate}>
-      <span className="jf-track-no">
-        {playing ? (
-          <span className="jf-bars" aria-label="正在播放">
-            <i />
-            <i />
-            <i />
-          </span>
-        ) : (
-          no
-        )}
-      </span>
-      <span className="jf-track-art">
-        {art ? (
-          <img src={art} alt="" loading="lazy" decoding="async" onError={() => setBrokenArt(true)} />
-        ) : (
-          <span aria-hidden>♪</span>
-        )}
-      </span>
-      <span className="min-w-0">
-        <span className="jf-track-name block" title={track.name}>
-          {track.name}
+    <>
+      <div className={"jf-track" + (active ? " is-active" : "") + (playing ? " is-playing" : "")} onClick={activate}>
+        <span className="jf-track-no">
+          {playing ? (
+            <span className="jf-bars" aria-label="正在播放">
+              <i />
+              <i />
+              <i />
+            </span>
+          ) : (
+            no
+          )}
         </span>
-        {sub ? (
-          <span className="jf-track-sub block" title={sub}>
-            {sub}
+        <span className="jf-track-art">
+          {art ? (
+            <img src={art} alt="" loading="lazy" decoding="async" onError={() => setBrokenArt(true)} />
+          ) : (
+            <span aria-hidden>♪</span>
+          )}
+        </span>
+        <span className="min-w-0">
+          <span className="jf-track-name block" title={track.name}>
+            {track.name}
           </span>
-        ) : null}
-      </span>
-      <span className="jf-track-dur">{fmtDuration(track.durationMs)}</span>
-      <FavoriteButton
-        id={track.id}
-        favorite={track.favorite}
-        title={track.name}
-        className="jf-track-fav"
-        onChanged={onFavoriteChange}
-      />
-      <button
-        type="button"
-        className="jf-track-play"
-        aria-label={`${playing ? "暂停" : "播放"} ${track.name}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          activate();
-        }}
-      >
-        {playing ? "⏸" : "▶"}
-      </button>
-    </div>
+          {sub ? (
+            <span className="jf-track-sub block" title={sub}>
+              {sub}
+            </span>
+          ) : null}
+        </span>
+        <span className="jf-track-dur">{fmtDuration(track.durationMs)}</span>
+        <button
+          type="button"
+          className="jf-track-add"
+          aria-label={`加入播放列表：${track.name}`}
+          title="加入播放列表"
+          onClick={(e) => {
+            e.stopPropagation();
+            setPickerOpen(true);
+          }}
+        >
+          <PlaylistPlusIcon />
+        </button>
+        <FavoriteButton
+          id={track.id}
+          favorite={track.favorite}
+          title={track.name}
+          className="jf-track-fav"
+          onChanged={onFavoriteChange}
+        />
+        <button
+          type="button"
+          className="jf-track-play"
+          aria-label={`${playing ? "暂停" : "播放"} ${track.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            activate();
+          }}
+        >
+          {playing ? "⏸" : "▶"}
+        </button>
+      </div>
+      {pickerOpen && (
+        <PlaylistDialog
+          trackIds={[track.id]}
+          label={track.name}
+          onClose={() => setPickerOpen(false)}
+          onDone={onAddedToPlaylist}
+        />
+      )}
+    </>
   );
 }
 

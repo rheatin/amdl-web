@@ -42,7 +42,7 @@ Jellyfin 本地音乐库是**可选接入**，不配置时就是一个纯粹的�
 
 - Jellyfin 是**外部服务**，不在本项目 compose 里；只有同时设置 `JELLYFIN_URL` 和 `JELLYFIN_API_KEY` 时才启用。
 - 未配置时：导航与命令中心不出现「本地音乐」入口，直接访问 `/jellyfin` 只显示配置提示；下载功能完全不受影响。
-- 启用后支持：专辑 / 艺人 / 歌曲 / 播放列表浏览、随机换一批（未播放优先）、混合搜索、专辑与艺人详情、同艺人更多专辑、播放列表详情与整单播放 / 随机播放、收藏歌曲 / 专辑 / 播放列表并同步回 Jellyfin、收藏/取消收藏、播放全部、随机播放全部。
+- 启用后支持：专辑 / 艺人 / 歌曲 / 播放列表浏览、随机换一批（未播放优先）、混合搜索、专辑与艺人详情、同艺人更多专辑、播放列表新建 / 详情 / 整单播放 / 随机播放、单曲或整张专辑加入播放列表、收藏歌曲 / 专辑 / 播放列表并同步回 Jellyfin、收藏/取消收藏、播放全部、随机播放全部。
 - API key 只留在服务端；`JELLYFIN_USER_ID` 留空时自动使用 Jellyfin 的第一个管理员用户。
 
 ### 界面与交互
@@ -243,7 +243,7 @@ JELLYFIN_USER_ID=            # 可选，留空使用第一个管理员用户
 | 任务 | `GET/POST /api/jobs`；`GET /api/jobs/:id/events`（SSE）；`POST /api/jobs/:id/retry`、`/cancel`；`DELETE /api/jobs/:id`；`POST /api/jobs/clear-finished`；`GET /api/jobs/:id/direct` |
 | 音乐库/播放 | `GET /api/play?path=`（FLAC 缓存 + Range）；`GET /api/library/track?path=`；`GET /api/library/album?artist=&album=`（流式 zip）；`GET /api/cover?path=&w=` |
 | 配置 | `GET /api/config`、`POST /api/config`（白名单 + 原地写回 `config.yaml`） |
-| 本地音乐（可选） | `GET /api/jellyfin/status`；`/api/jellyfin/albums`、`/artists`、`/tracks`、`/playlists`（支持 `offset/limit/q/sort/seed/favorite/refresh`）；`/api/jellyfin/album/:id`、`/artist/:id`、`/playlist/:id`、`/search`、`/lyrics/:id`、`/image/:id`；`GET /api/jellyfin/stream/:id`（同源代理，支持 Range 或转 FLAC 缓存）；`POST /api/jellyfin/favorite` |
+| 本地音乐（可选） | `GET /api/jellyfin/status`；`/api/jellyfin/albums`、`/artists`、`/tracks`、`/playlists`（支持 `offset/limit/q/sort/seed/favorite/refresh`）；`/api/jellyfin/album/:id`、`/artist/:id`、`/playlist/:id`、`/search`、`/lyrics/:id`、`/image/:id`；`GET /api/jellyfin/stream/:id`（同源代理，支持 Range 或转 FLAC 缓存）；`POST /api/jellyfin/favorite`；`POST /api/jellyfin/playlists`（新建，可带 `trackIds`）；`POST /api/jellyfin/playlist/:id/items`（加入曲目） |
 
 ## 🧭 页面
 

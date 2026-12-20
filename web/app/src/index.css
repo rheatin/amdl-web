@@ -3560,7 +3560,7 @@ body:has(.player.is-on) { padding-bottom: 88px; }
 }
 .jf-track {
   display: grid;
-  grid-template-columns: 32px 42px minmax(0, 1fr) auto 32px 36px;
+  grid-template-columns: 32px 42px minmax(0, 1fr) auto 32px 32px 36px;
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
@@ -3568,6 +3568,18 @@ body:has(.player.is-on) { padding-bottom: 88px; }
   cursor: pointer;
   transition: background-color 0.18s ease, box-shadow 0.18s ease;
 }
+.jf-track-add {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--dim);
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+.jf-track-add svg { width: 16px; height: 16px; }
+.jf-track-add:hover { background: rgba(255, 255, 255, 0.08); color: var(--accent); transform: scale(1.06); }
+.jf-track-add:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 .jf-fav-btn {
   display: inline-grid;
   place-items: center;
@@ -3665,8 +3677,26 @@ body:has(.player.is-on) { padding-bottom: 88px; }
 .jf-detail-skeleton .jf-detail-head .skeleton-line { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   .jf-bars i { animation: none; }
-  .jf-artist-art, .jf-artist-art img, .jf-track-play { transition: none; }
+  .jf-artist-art, .jf-artist-art img, .jf-track-play, .jf-track-add { transition: none; }
 }
+.playlist-dialog[data-glass-host] { width: min(92vw, 440px) !important; border-radius: 24px !important; }
+.playlist-dialog-body { display: flex; flex-direction: column; gap: 18px; padding: 22px 22px 18px; color: var(--fg); }
+.playlist-dialog-eyebrow { margin-bottom: 6px; font-size: 9.5px; font-weight: 650; letter-spacing: 0.18em; color: var(--dim); }
+.playlist-dialog-title { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; }
+.playlist-dialog-desc { margin-top: 6px; font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.playlist-dialog-list { display: flex; flex-direction: column; gap: 6px; max-height: min(42vh, 300px); overflow-y: auto; padding-right: 2px; }
+.playlist-dialog-empty { padding: 18px 12px; text-align: center; font-size: 12.5px; color: var(--muted); }
+.playlist-pick-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 14px; background: rgba(255, 255, 255, 0.035); color: var(--fg); text-align: left; cursor: pointer; transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease; }
+.playlist-pick-row:hover:not(:disabled) { background: rgba(255, 255, 255, 0.075); border-color: rgba(230, 207, 170, 0.22); transform: translateY(-1px); }
+.playlist-pick-row:disabled { opacity: 0.55; cursor: default; }
+.playlist-pick-icon { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: rgba(230, 207, 170, 0.1); color: var(--accent); font-size: 15px; }
+.playlist-pick-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 550; }
+.playlist-pick-meta { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); }
+.playlist-pick-action { flex: none; font-size: 11.5px; color: var(--accent); }
+.playlist-create { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.playlist-create-label { font-size: 11px; color: var(--muted); }
+.playlist-create-row { display: flex; align-items: center; gap: 8px; }
+.playlist-dialog-foot { display: flex; justify-content: flex-end; }
 .jf-spotlight {
   position: relative;
   isolation: isolate;
@@ -3860,9 +3890,10 @@ body:has(.player.is-on) { padding-bottom: 88px; }
   .jf-detail-head { grid-template-columns: 1fr; gap: 16px; }
   .jf-detail-art { width: min(62vw, 240px); }
   .jf-artist-portrait-wrap { width: min(62vw, 240px); max-width: min(62vw, 240px); }
-  .jf-track { grid-template-columns: 26px 36px minmax(0, 1fr) 30px 30px; gap: 8px; padding: 10px 10px; }
+  .jf-track { grid-template-columns: 26px 36px minmax(0, 1fr) 30px 30px 28px; gap: 8px; padding: 10px 10px; }
   .jf-track-dur { display: none; }
   .jf-track-fav { width: 30px; height: 30px; }
+  .jf-track-add { width: 28px; height: 28px; }
   .jf-track-play { width: 28px; height: 28px; }
   .jf-card-fav { width: 30px; height: 30px; }
   .jf-fav-btn { transition: none; }

@@ -594,6 +594,59 @@ export async function jellyfinAlbum(id: string): Promise<JfAlbumDetail> {
     });
 }
 
+function trackIdList(value: unknown, allowEmpty: boolean): string[] {
+    if (!Array.isArray(value)) throw new Error("无效的曲目列表");
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of value) {
+        if (typeof raw !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(raw)) throw new Error("无效的曲目 id");
+        if (!seen.has(raw)) {
+            seen.add(raw);
+            ids.push(raw);
+        }
+    }
+    if (!allowEmpty && ids.length === 0) throw new Error("没有要加入的曲目");
+    if (ids.length > 500) throw new Error("一次最多操作 500 首曲目");
+    return ids;
+}
+
+function clearPlaylistMemo(id?: string): void {
+    for (const key of [...memo.keys()]) {
+        if (key.startsWith("playlists:") || key.startsWith("all:Playlist:") || (id ? key === `playlist:${id}` : key.startsWith("playlist:"))) {
+            memo.delete(key);
+        }
+    }
+    rankedMemo.clear();
+}
+
+export async function jellyfinCreatePlaylist(name: string, trackIds: unknown = []): Promise<JfPlaylist> {
+    const cleanName = name.trim();
+    if (!cleanName || cleanName.length > 120) throw new Error("无效的播放列表名称");
+    const ids = trackIdList(trackIds, true);
+    const uid = await resolveUserId();
+    const res = await rawFetch(`/Playlists?userId=${encodeURIComponent(uid)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ Name: cleanName, Ids: ids, MediaType: "Audio" })
+    });
+    const data = asRecord(await res.json().catch(() => ({})));
+    const id = str(data["Id"]);
+    if (!id) throw new Error("Jellyfin 未返回新播放列表 id");
+    clearPlaylistMemo(id);
+    const item = asRecord(await getJson(await userPath(`/Items/${encodeURIComponent(id)}`)));
+    return mapPlaylist(item);
+}
+
+export async function jellyfinAddToPlaylist(playlistId: string, trackIds: unknown): Promise<{ id: string; added: number }> {
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(playlistId)) throw new Error("无效的播放列表 id");
+    const ids = trackIdList(trackIds, false);
+    const uid = await resolveUserId();
+    const qs = new URLSearchParams({ ids: ids.join(","), userId: uid });
+    await rawFetch(`/Playlists/${encodeURIComponent(playlistId)}/Items?${qs}`, { method: "POST" });
+    clearPlaylistMemo(playlistId);
+    return { id: playlistId, added: ids.length };
+}
+
 export async function jellyfinPlaylist(id: string): Promise<JfPlaylistDetail> {
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new Error("无效的播放列表 id");
     return memoize(`playlist:${id}`, DETAIL_TTL, async () => {

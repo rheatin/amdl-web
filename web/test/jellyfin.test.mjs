@@ -45,6 +45,8 @@ const playlist = {
     Overview: "A playlist used by tests",
     ImageTags: { Primary: "tag-p1" }
 };
+const playlists = [playlist];
+let nextPlaylistId = 2;
 const trackFlac = {
     Id: "t1",
     Type: "Audio",
@@ -71,6 +73,9 @@ const trackApe = {
     UserData: { PlayCount: 0, Played: false },
     MediaSources: [{ Container: "ape", MediaStreams: [{ Type: "Audio", Codec: "ape" }] }]
 };
+const playlistTracks = new Map([
+    ["p1", [trackFlac, trackApe]]
+]);
 
 function json(res, body, status = 200) {
     res.writeHead(status, { "content-type": "application/json" });
@@ -90,6 +95,52 @@ const jf = http.createServer((req, res) => {
         else if (req.method === "DELETE") favoriteIds.delete(fav[1]);
         return json(res, {});
     }
+    if (req.method === "POST" && p === "/Playlists") {
+        let raw = "";
+        req.on("data", (chunk) => (raw += chunk));
+        req.on("end", () => {
+            const body = JSON.parse(raw || "{}");
+            const id = `p${nextPlaylistId++}`;
+            const created = {
+                Id: id,
+                Type: "Playlist",
+                Name: body.Name,
+                ChildCount: (body.Ids || []).length,
+                Overview: "",
+                ImageTags: {}
+            };
+            const byId = new Map([
+                ["t1", trackFlac],
+                ["t2", trackApe]
+            ]);
+            playlistTracks.set(
+                id,
+                (body.Ids || []).map((trackId) => byId.get(trackId)).filter(Boolean)
+            );
+            playlists.push(created);
+            json(res, { Id: id });
+        });
+        return;
+    }
+    const addItems = /^\/Playlists\/([^/]+)\/Items$/.exec(p);
+    if (req.method === "POST" && addItems) {
+        const id = addItems[1];
+        const ids = (url.searchParams.get("ids") || "").split(",").filter(Boolean);
+        const byId = new Map([
+            ["t1", trackFlac],
+            ["t2", trackApe]
+        ]);
+        const list = playlistTracks.get(id) || [];
+        for (const trackId of ids) {
+            const track = byId.get(trackId);
+            if (track) list.push(track);
+        }
+        playlistTracks.set(id, list);
+        const target = playlists.find((x) => x.Id === id);
+        if (target) target.ChildCount = list.length;
+        res.writeHead(204);
+        return res.end();
+    }
     if (p === "/Users/u1/Items") {
         const type = url.searchParams.get("IncludeItemTypes") || "";
         const parent = url.searchParams.get("ParentId");
@@ -100,7 +151,7 @@ const jf = http.createServer((req, res) => {
             return json(res, { TotalRecordCount: items.length, Items: items });
         }
         if (type === "Playlist") {
-            const items = [withFav(playlist)].filter((x) => !onlyFav || favoriteIds.has(x.Id));
+            const items = playlists.map(withFav).filter((x) => !onlyFav || favoriteIds.has(x.Id));
             return json(res, { TotalRecordCount: items.length, Items: items });
         }
         if (type === "MusicArtist") return json(res, { TotalRecordCount: 1, Items: [{ Id: "ar1", Name: "Tester", ChildCount: 1, RecursiveItemCount: 2 }] });
@@ -110,9 +161,14 @@ const jf = http.createServer((req, res) => {
         }
         return json(res, { TotalRecordCount: 3, Items: [withFav(album), { Id: "ar1", Type: "MusicArtist", Name: "Tester" }, withFav(trackFlac)] });
     }
-    if (p === "/Playlists/p1/Items") return json(res, { TotalRecordCount: 2, Items: [withFav(trackFlac), withFav(trackApe)] });
+    const playlistItems = /^\/Playlists\/([^/]+)\/Items$/.exec(p);
+    if (playlistItems && req.method === "GET") {
+        const items = (playlistTracks.get(playlistItems[1]) || []).map(withFav);
+        return json(res, { TotalRecordCount: items.length, Items: items });
+    }
     if (p === "/Users/u1/Items/a1") return json(res, album);
-    if (p === "/Users/u1/Items/p1") return json(res, withFav(playlist));
+    const itemPlaylist = playlists.find((x) => p === `/Users/u1/Items/${x.Id}`);
+    if (itemPlaylist) return json(res, withFav(itemPlaylist));
     if (p === "/Users/u1/Items/ar1") return json(res, { Id: "ar1", Name: "Tester", ChildCount: 1, RecursiveItemCount: 2 });
     if (p === "/Users/u1/Items/t1") return json(res, trackFlac);
     if (p === "/Users/u1/Items/t2") return json(res, trackApe);
@@ -290,6 +346,34 @@ try {
         });
         const after = await (await get("/api/jellyfin/playlists?favorite=1&limit=10")).json();
         assert.equal(after.total, 0);
+    });
+
+    await check("新建播放列表并加入曲目", async () => {
+        const create = await get("/api/jellyfin/playlists", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ name: "Road Trip", trackIds: ["t1"] })
+        });
+        assert.equal(create.status, 200);
+        const created = await create.json();
+        assert.ok(created.id);
+        assert.equal(created.name, "Road Trip");
+        assert.equal(created.trackCount, 1);
+        const first = await (await get(`/api/jellyfin/playlist/${created.id}`)).json();
+        assert.deepEqual(first.tracks.map((x) => x.id), ["t1"]);
+        const add = await get(`/api/jellyfin/playlist/${created.id}/items`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ trackIds: ["t2"] })
+        });
+        assert.equal(add.status, 200);
+        assert.equal((await add.json()).added, 1);
+        const detail = await (await get(`/api/jellyfin/playlist/${created.id}`)).json();
+        assert.equal(detail.playlist.trackCount, 2);
+        assert.deepEqual(detail.tracks.map((x) => x.id), ["t1", "t2"]);
+        const list = await (await get("/api/jellyfin/playlists?limit=10")).json();
+        assert.equal(list.total, 2);
+        assert.ok(list.items.some((x) => x.id === created.id && x.trackCount === 2));
     });
 
     await check("搜索返回混合结果", async () => {
