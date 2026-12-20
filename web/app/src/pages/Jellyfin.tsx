@@ -7,6 +7,8 @@ import type {
   JfArtist,
   JfArtistDetail,
   JfPage,
+  JfPlaylist,
+  JfPlaylistDetail,
   JfSearch,
   JfStatus,
   JfTrack,
@@ -30,13 +32,14 @@ import { usePlayer, type PlayerApi } from "../player/Player";
 import { go } from "../nav";
 
 type JellyfinBoot = Extract<Boot, { path: "jellyfin" }>;
-type Tab = "albums" | "artists" | "tracks" | "favorites";
+type Tab = "albums" | "artists" | "tracks" | "playlists" | "favorites";
 type AlbumSort = "random" | "recent" | "name" | "year" | "artist";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "albums", label: "专辑" },
   { value: "artists", label: "艺人" },
   { value: "tracks", label: "歌曲" },
+  { value: "playlists", label: "播放列表" },
   { value: "favorites", label: "收藏" }
 ];
 
@@ -51,6 +54,7 @@ const ALBUM_SORT_KEYS: AlbumSort[] = ["random", "recent", "name", "year", "artis
 const ALBUM_LIMIT = 48;
 const ARTIST_LIMIT = 60;
 const TRACK_LIMIT = 50;
+const PLAYLIST_LIMIT = 36;
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -70,6 +74,7 @@ type BrowseCache = {
   albums: JfPage<JfAlbum> | null;
   artists: JfPage<JfArtist> | null;
   tracks: JfPage<JfTrack> | null;
+  playlists: JfPage<JfPlaylist> | null;
 };
 
 const BROWSE_TTL = 30 * 60_000;
@@ -80,7 +85,8 @@ const browseCache: BrowseCache = {
   seed: "",
   albums: null,
   artists: null,
-  tracks: null
+  tracks: null,
+  playlists: null
 };
 
 function rememberBrowse(patch: Partial<BrowseCache>): void {
@@ -290,7 +296,7 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
         : status
           ? "ok"
           : "waiting";
-  const detailMode = Boolean(boot.albumId || boot.artistId);
+  const detailMode = Boolean(boot.albumId || boot.artistId || boot.playlistId);
   const searchField = (
     <GlassInput
       size={detailMode ? "md" : "lg"}
@@ -391,6 +397,8 @@ export function Jellyfin({ boot }: { boot: JellyfinBoot }) {
             boot={boot}
             player={player}
           />
+        ) : boot.playlistId ? (
+          <PlaylistDetail playlistId={boot.playlistId} player={player} refreshNonce={refreshNonce} />
         ) : boot.albumId ? (
           <AlbumDetail boot={boot} albumId={boot.albumId} player={player} refreshNonce={refreshNonce} />
         ) : boot.artistId ? (
@@ -443,13 +451,16 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
   const [albums, setAlbums] = useState<JfPage<JfAlbum> | null>(cached?.albums ?? null);
   const [artists, setArtists] = useState<JfPage<JfArtist> | null>(cached?.artists ?? null);
   const [tracks, setTracks] = useState<JfPage<JfTrack> | null>(cached?.tracks ?? null);
+  const [playlists, setPlaylists] = useState<JfPage<JfPlaylist> | null>(cached?.playlists ?? null);
   const [favTracks, setFavTracks] = useState<JfPage<JfTrack> | null>(null);
   const [favAlbums, setFavAlbums] = useState<JfPage<JfAlbum> | null>(null);
+  const [favPlaylists, setFavPlaylists] = useState<JfPage<JfPlaylist> | null>(null);
   const [allBusy, setAllBusy] = useState(false);
   const [loading, setLoading] = useState(() => {
     if (!cached) return true;
     if (cached.tab === "albums") return !cached.albums;
     if (cached.tab === "artists") return !cached.artists;
+    if (cached.tab === "playlists") return !cached.playlists;
     return !cached.tracks;
   });
   const [error, setError] = useState<string | null>(null);
@@ -492,14 +503,22 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
                 setTracks(page);
                 rememberBrowse({ tab: "tracks", sort, seed, tracks: page });
               })
-            : Promise.all([
-                api.jellyfinTracks({ offset: 0, limit: TRACK_LIMIT, favorite: true, refresh: force }),
-                api.jellyfinAlbums({ offset: 0, limit: ALBUM_LIMIT, sort: "name", favorite: true, refresh: force })
-              ]).then(([trackPage, albumPage]) => {
-                if (cancelled) return;
-                setFavTracks(trackPage);
-                setFavAlbums(albumPage);
-              });
+            : tab === "playlists"
+              ? api.jellyfinPlaylists({ offset: 0, limit: PLAYLIST_LIMIT, refresh: force }).then((page) => {
+                  if (cancelled) return;
+                  setPlaylists(page);
+                  rememberBrowse({ tab: "playlists", sort, seed, playlists: page });
+                })
+              : Promise.all([
+                  api.jellyfinTracks({ offset: 0, limit: TRACK_LIMIT, favorite: true, refresh: force }),
+                  api.jellyfinAlbums({ offset: 0, limit: ALBUM_LIMIT, sort: "name", favorite: true, refresh: force }),
+                  api.jellyfinPlaylists({ offset: 0, limit: PLAYLIST_LIMIT, favorite: true, refresh: force })
+                ]).then(([trackPage, albumPage, playlistPage]) => {
+                  if (cancelled) return;
+                  setFavTracks(trackPage);
+                  setFavAlbums(albumPage);
+                  setFavPlaylists(playlistPage);
+                });
 
     req
       .catch((e) => {
@@ -548,6 +567,16 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
           rememberBrowse({ tab: "tracks", sort, seed, tracks: merged });
           return merged;
         });
+      } else if (tab === "playlists" && playlists) {
+        const next = await api.jellyfinPlaylists({
+          offset: playlists.items.length,
+          limit: PLAYLIST_LIMIT
+        });
+        setPlaylists((prev) => {
+          const merged = prev ? { ...next, items: [...prev.items, ...next.items] } : next;
+          rememberBrowse({ tab: "playlists", sort, seed, playlists: merged });
+          return merged;
+        });
       }
     } catch (e) {
       toast.error("加载更多失败", { description: errText(e) });
@@ -556,7 +585,7 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
     }
   }
 
-  async function loadMoreFavorites(kind: "tracks" | "albums") {
+  async function loadMoreFavorites(kind: "tracks" | "albums" | "playlists") {
     if (moreLoading) return;
     setMoreLoading(true);
     try {
@@ -575,6 +604,13 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
           favorite: true
         });
         setFavAlbums((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
+      } else if (kind === "playlists" && favPlaylists) {
+        const next = await api.jellyfinPlaylists({
+          offset: favPlaylists.items.length,
+          limit: PLAYLIST_LIMIT,
+          favorite: true
+        });
+        setFavPlaylists((prev) => (prev ? { ...next, items: [...prev.items, ...next.items] } : next));
       }
     } catch (e) {
       toast.error("加载更多收藏失败", { description: errText(e) });
@@ -756,7 +792,7 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
             )}
           </>
         ) : null
-          ) : tab === "tracks" ? (
+      ) : tab === "tracks" ? (
         loading && !tracks ? (
           <TrackSkeleton />
         ) : tracks && tracks.items.length === 0 ? (
@@ -785,13 +821,38 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
             )}
           </>
         ) : null
+      ) : tab === "playlists" ? (
+        loading && !playlists ? (
+          <AlbumSkeleton />
+        ) : playlists && playlists.items.length === 0 ? (
+          <JfEmpty
+            title="还没有播放列表"
+            description="在 Jellyfin 中创建播放列表后，点右上角刷新即可。"
+          />
+        ) : playlists ? (
+          <>
+            <div className={"album-grid" + (loading ? " opacity-60" : "")} aria-busy={loading}>
+              {playlists.items.map((playlist) => (
+                <PlaylistCard key={playlist.id} playlist={playlist} base={boot.base} player={player} />
+              ))}
+            </div>
+            {playlists.items.length < playlists.total && (
+              <LoadMore
+                shown={playlists.items.length}
+                total={playlists.total}
+                loading={moreLoading}
+                onClick={() => void loadMore()}
+              />
+            )}
+          </>
+        ) : null
       ) : tab === "favorites" ? (
-        loading && !favTracks && !favAlbums ? (
+        loading && !favTracks && !favAlbums && !favPlaylists ? (
           <TrackSkeleton rows={5} />
-        ) : favTracks && favAlbums && favTracks.total === 0 && favAlbums.total === 0 ? (
+        ) : favTracks && favAlbums && favPlaylists && favTracks.total === 0 && favAlbums.total === 0 && favPlaylists.total === 0 ? (
           <JfEmpty
             title="还没有收藏"
-            description="在歌曲或专辑上点击心形收藏，会同步到 Jellyfin 的收藏列表。"
+            description="在歌曲、专辑或播放列表上点击心形收藏，会同步到 Jellyfin 的收藏列表。"
           />
         ) : (
           <div className="flex flex-col gap-9">
@@ -869,6 +930,44 @@ function Browse({ boot, player, refreshNonce }: { boot: JellyfinBoot; player: Pl
                     total={favAlbums.total}
                     loading={moreLoading}
                     onClick={() => void loadMoreFavorites("albums")}
+                  />
+                )}
+              </section>
+            )}
+            {favPlaylists && favPlaylists.total > 0 && (
+              <section>
+                <div className="library-section-head">
+                  <h2>收藏的播放列表</h2>
+                  <span>{favPlaylists.total} 个</span>
+                </div>
+                <div className="album-grid">
+                  {favPlaylists.items.map((playlist) => (
+                    <PlaylistCard
+                      key={playlist.id}
+                      playlist={playlist}
+                      base={boot.base}
+                      player={player}
+                      onFavoriteChange={(next) => {
+                        if (next) return;
+                        setFavPlaylists((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                total: Math.max(0, prev.total - 1),
+                                items: prev.items.filter((x) => x.id !== playlist.id)
+                              }
+                            : prev
+                        );
+                      }}
+                    />
+                  ))}
+                </div>
+                {favPlaylists.items.length < favPlaylists.total && (
+                  <LoadMore
+                    shown={favPlaylists.items.length}
+                    total={favPlaylists.total}
+                    loading={moreLoading}
+                    onClick={() => void loadMoreFavorites("playlists")}
                   />
                 )}
               </section>
@@ -1071,6 +1170,164 @@ function AlbumDetail({
         </>
       ) : (
         <JfEmpty title="找不到这张专辑" description="它可能已在 Jellyfin 中被删除，返回本地音乐重新选择。" />
+      )}
+    </>
+  );
+}
+
+function PlaylistDetail({
+  playlistId,
+  player,
+  refreshNonce
+}: {
+  playlistId: string;
+  player: PlayerApi;
+  refreshNonce: number;
+}) {
+  const [detail, setDetail] = useState<JfPlaylistDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [brokenCover, setBrokenCover] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setBrokenCover(false);
+    api
+      .jellyfinPlaylist(playlistId)
+      .then((d) => {
+        if (!cancelled) setDetail(d);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(errText(e));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [playlistId, refreshNonce, attempt]);
+
+  const playlist = detail?.playlist ?? null;
+  const tracks = detail?.tracks ?? [];
+  const totalMs = tracks.reduce((sum, t) => sum + (t.durationMs || 0), 0);
+  const cover = !brokenCover && playlist?.imageTag ? jfCover(playlist.id, playlist.imageTag, 600) : "";
+
+  return (
+    <>
+      {loading && !detail ? (
+        <DetailSkeleton />
+      ) : error ? (
+        <div className="empty-state empty-state-error">
+          读取播放列表失败：{error}
+          <div className="mt-4 flex justify-center">
+            <GlassButton size="md" onClick={() => setAttempt((n) => n + 1)}>
+              重试
+            </GlassButton>
+          </div>
+        </div>
+      ) : playlist ? (
+        <>
+          <div className="jf-detail-hero">
+            {cover ? <img className="jf-detail-bg" src={cover} alt="" aria-hidden /> : null}
+            <div className="jf-detail-head">
+              {cover ? (
+                <img
+                  className="jf-detail-art"
+                  src={cover}
+                  alt={`${playlist.name} 封面`}
+                  style={{ viewTransitionName: "shared-cover" }}
+                  onError={() => setBrokenCover(true)}
+                />
+              ) : (
+                <div className="jf-detail-art" aria-hidden style={{ viewTransitionName: "shared-cover" }}>
+                  ♪
+                </div>
+              )}
+              <div className="min-w-0">
+                <div className="label">播放列表</div>
+                <h2 className="item-title break-words">{playlist.name}</h2>
+                <div className="item-artist">Jellyfin 播放列表</div>
+                {playlist.overview ? (
+                  <p
+                    className="mt-3 max-w-3xl text-[12.5px] leading-6 text-[var(--muted)]"
+                    style={{
+                      display: "-webkit-box",
+                      WebkitLineClamp: 3,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden"
+                    }}
+                  >
+                    {playlist.overview}
+                  </p>
+                ) : null}
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {playlist.trackCount ? <span className="chip">{playlist.trackCount} 首</span> : null}
+                  {totalMs > 0 ? <span className="chip">{fmtDuration(totalMs)}</span> : null}
+                </div>
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <GlassButton
+                    size="lg"
+                    material="tinted"
+                    className="h-12 gap-2 accent-solid px-5 text-white"
+                    disabled={tracks.length === 0}
+                    onClick={() => playTracks(tracks, 0, player)}
+                  >
+                    播放全部
+                  </GlassButton>
+                  <GlassButton
+                    size="lg"
+                    className="h-12 gap-2 px-4 text-[var(--fg)]"
+                    disabled={tracks.length === 0}
+                    onClick={() => playTracks(tracks, 0, player, true)}
+                  >
+                    随机播放
+                  </GlassButton>
+                  <FavoriteButton
+                    id={playlist.id}
+                    favorite={playlist.favorite}
+                    title={playlist.name}
+                    className="jf-hero-fav"
+                    onChanged={(next) =>
+                      setDetail((prev) => (prev ? { ...prev, playlist: { ...prev.playlist, favorite: next } } : prev))
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <section className="item-tracks">
+            <div className="item-section-head">
+              <h2 className="text-[15px] font-semibold">曲目</h2>
+              <span className="text-[12px] text-[var(--muted)]">
+                {tracks.length} 首{totalMs > 0 ? ` · ${fmtDuration(totalMs)}` : ""}
+              </span>
+            </div>
+            {tracks.length === 0 ? (
+              <JfEmpty title="这个播放列表没有曲目" description="在 Jellyfin 中给播放列表添加歌曲后再回来查看。" />
+            ) : (
+              <div className="jf-tracklist">
+                {tracks.map((track, i) => (
+                  <TrackRow
+                    key={track.id}
+                    track={track}
+                    index={i}
+                    player={player}
+                    fallbackTag={playlist.imageTag}
+                    sub={[track.artist, track.album].filter(Boolean).join(" · ")}
+                    onPlay={() => playTracks(tracks, i, player)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      ) : (
+        <JfEmpty title="找不到这个播放列表" description="它可能已在 Jellyfin 中被删除，返回本地音乐重新选择。" />
       )}
     </>
   );
@@ -1510,6 +1767,98 @@ function AlbumCard({
         <div className="album-facts">
           {album.year ? <span className="chip">{album.year}</span> : null}
           {album.trackCount ? <span className="chip">{album.trackCount} 首</span> : null}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function PlaylistCard({
+  playlist,
+  base,
+  player,
+  onFavoriteChange
+}: {
+  playlist: JfPlaylist;
+  base: string;
+  player: PlayerApi;
+  onFavoriteChange?: (next: boolean) => void;
+}) {
+  const [broken, setBroken] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const cover = !broken && playlist.imageTag ? jfCover(playlist.id, playlist.imageTag, 400) : "";
+  const href = `${base}/jellyfin?playlist=${encodeURIComponent(playlist.id)}`;
+
+  async function play(e: MouseEvent) {
+    e.stopPropagation();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const detail = await api.jellyfinPlaylist(playlist.id);
+      if (!detail.tracks.length) {
+        toast("这个播放列表没有可播放的曲目");
+        return;
+      }
+      playTracks(detail.tracks, 0, player);
+    } catch (err) {
+      toast.error("无法播放播放列表", { description: errText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <article className="album-card group">
+      <div
+        className={"album-art cursor-pointer" + (cover ? "" : " no-art")}
+        role="link"
+        tabIndex={0}
+        aria-label={`打开播放列表 ${playlist.name}`}
+        onClick={(e) => {
+          e.currentTarget.style.viewTransitionName = "shared-cover";
+          go(href);
+        }}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.currentTarget.style.viewTransitionName = "shared-cover";
+            go(href);
+          }
+        }}
+      >
+        {cover ? (
+          <img src={cover} alt={`${playlist.name} 封面`} loading="lazy" onError={() => setBroken(true)} />
+        ) : (
+          <span className="album-art-fallback" aria-hidden>
+            ♪
+          </span>
+        )}
+        <button
+          type="button"
+          className="shelf-play"
+          onClick={(e) => void play(e)}
+          aria-label={`播放播放列表 ${playlist.name}`}
+          aria-busy={busy}
+          title="播放播放列表"
+        >
+          {busy ? "…" : "▶"}
+        </button>
+        <FavoriteButton
+          id={playlist.id}
+          favorite={playlist.favorite}
+          title={playlist.name}
+          className="jf-card-fav"
+          onChanged={onFavoriteChange}
+        />
+      </div>
+      <div className="album-info cursor-pointer" onClick={() => go(href)}>
+        <h2 className="album-title" title={playlist.name}>
+          {playlist.name}
+        </h2>
+        <div className="album-artist">Jellyfin 播放列表</div>
+        <div className="album-facts">
+          {playlist.trackCount ? <span className="chip">{playlist.trackCount} 首</span> : null}
         </div>
       </div>
     </article>

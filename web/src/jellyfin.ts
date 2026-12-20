@@ -63,9 +63,19 @@ export type JfTrack = {
     favorite: boolean;
 };
 
+export type JfPlaylist = {
+    id: string;
+    name: string;
+    trackCount: number | null;
+    imageTag: string | null;
+    overview: string;
+    favorite: boolean;
+};
+
 export type JfPage<T> = { items: T[]; total: number; offset: number; limit: number };
 export type JfAlbumDetail = { album: JfAlbum; tracks: JfTrack[] };
 export type JfArtistDetail = { artist: JfArtist; albums: JfAlbum[]; topTracks: JfTrack[] };
+export type JfPlaylistDetail = { playlist: JfPlaylist; tracks: JfTrack[] };
 export type JfSearch = { albums: JfAlbum[]; artists: JfArtist[]; tracks: JfTrack[] };
 export type JfLyrics = { synced: boolean; lines: { text: string; start: number | null }[] };
 
@@ -191,6 +201,17 @@ function mapAlbum(item: JfItem): JfAlbum {
         trackCount: num(item["ChildCount"]) ?? num(item["RecursiveItemCount"]),
         imageTag: imageTag(item),
         genres,
+        favorite: isFavorite(item)
+    };
+}
+
+function mapPlaylist(item: JfItem): JfPlaylist {
+    return {
+        id: str(item["Id"]),
+        name: str(item["Name"]) || "未命名播放列表",
+        trackCount: num(item["ChildCount"]) ?? num(item["RecursiveItemCount"]),
+        imageTag: imageTag(item),
+        overview: str(item["Overview"]).trim(),
         favorite: isFavorite(item)
     };
 }
@@ -442,6 +463,37 @@ export async function jellyfinAlbums(input: AlbumQuery = {}): Promise<JfPage<JfA
     }, input.force);
 }
 
+export async function jellyfinPlaylists(input: ListQuery = {}): Promise<JfPage<JfPlaylist>> {
+    const offset = clamp(input.offset, 0, 100_000, 0);
+    const limit = clamp(input.limit, 1, 100, 36);
+    const q = (input.q || "").trim();
+    const sort = input.sort || "name";
+    const favoriteOnly = input.favoriteOnly === true;
+    if (sort === "random") {
+        return randomPage("Playlist", q, String(input.seed ?? ""), offset, limit, mapPlaylist, favoriteOnly);
+    }
+    const sortBy = sort === "recent" ? "DateCreated,SortName" : "SortName";
+    const sortOrder = sort === "recent" ? "Descending" : "Ascending";
+    const key = `playlists:${offset}:${limit}:${sort}:${q}:${favoriteOnly ? "fav" : "all"}`;
+    return memoize(key, LIST_TTL, async () => {
+        const path = await userPath("/Items");
+        const params = pageParams(offset, limit, {
+            IncludeItemTypes: "Playlist",
+            SortBy: sortBy,
+            SortOrder: sortOrder,
+            ...(favoriteOnly ? { Filters: "IsFavorite" } : {}),
+            ...(q ? { SearchTerm: q } : {})
+        });
+        const data = await getJson<{ Items?: unknown[]; TotalRecordCount?: number }>(`${path}?${params}`);
+        return {
+            items: (data.Items || []).map((it) => mapPlaylist(asRecord(it))),
+            total: num(data.TotalRecordCount) ?? 0,
+            offset,
+            limit
+        };
+    }, input.force);
+}
+
 export async function jellyfinArtists(input: ListQuery = {}): Promise<JfPage<JfArtist>> {
     const offset = clamp(input.offset, 0, 100_000, 0);
     const limit = clamp(input.limit, 1, 100, 60);
@@ -539,6 +591,31 @@ export async function jellyfinAlbum(id: string): Promise<JfAlbumDetail> {
             return track;
         });
         return { album, tracks };
+    });
+}
+
+export async function jellyfinPlaylist(id: string): Promise<JfPlaylistDetail> {
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new Error("无效的播放列表 id");
+    return memoize(`playlist:${id}`, DETAIL_TTL, async () => {
+        const playlistItem = asRecord(await getJson(await userPath(`/Items/${encodeURIComponent(id)}`)));
+        const playlist = mapPlaylist(playlistItem);
+        const uid = await resolveUserId();
+        const qs = new URLSearchParams({
+            UserId: uid,
+            StartIndex: "0",
+            Limit: "500",
+            Fields: ITEM_FIELDS
+        });
+        const data = await getJson<{ Items?: unknown[] }>(`/Playlists/${encodeURIComponent(id)}/Items?${qs}`);
+        const tracks = (data.Items || [])
+            .map(asRecord)
+            .filter((item) => !item["Type"] || str(item["Type"]) === "Audio")
+            .map((item) => {
+                const track = mapTrack(item);
+                if (!track.imageTag) track.imageTag = playlist.imageTag;
+                return track;
+            });
+        return { playlist: { ...playlist, trackCount: playlist.trackCount ?? tracks.length }, tracks };
     });
 }
 

@@ -42,7 +42,7 @@ This repository provides the web UI, job orchestration and Docker builds. FairPl
 
 - Jellyfin is an **external service**, not part of this compose stack; it is enabled only when both `JELLYFIN_URL` and `JELLYFIN_API_KEY` are set.
 - When unconfigured: navigation and the command center omit “Local Music”; visiting `/jellyfin` directly only shows setup guidance; downloads are unaffected.
-- When enabled: albums / artists / tracks browsing, random reroll (unplayed first), mixed search, album and artist details, more albums by the same artist, favourite tracks and albums synced back to Jellyfin, favourite toggle, play all, shuffle all.
+- When enabled: albums / artists / tracks / playlists browsing, random reroll (unplayed first), mixed search, album and artist details, more albums by the same artist, playlist detail with play-all / shuffle, favourite tracks / albums / playlists synced back to Jellyfin, favourite toggle, play all, shuffle all.
 - The API key stays server-side; `JELLYFIN_USER_ID` defaults to Jellyfin's first administrator user.
 
 ### Interface and interaction
@@ -243,14 +243,14 @@ Except `/healthz`, `/favicon.ico`, static assets and login/setup endpoints, page
 | Jobs | `GET/POST /api/jobs`; `GET /api/jobs/:id/events` (SSE); `POST /api/jobs/:id/retry`, `/cancel`; `DELETE /api/jobs/:id`; `POST /api/jobs/clear-finished`; `GET /api/jobs/:id/direct` |
 | Library / playback | `GET /api/play?path=` (FLAC cache + Range); `GET /api/library/track?path=`; `GET /api/library/album?artist=&album=` (streamed zip); `GET /api/cover?path=&w=` |
 | Config | `GET /api/config`, `POST /api/config` (whitelist, in-place write to `config.yaml`) |
-| Local music (optional) | `GET /api/jellyfin/status`; `/api/jellyfin/albums`, `/artists`, `/tracks` (`offset/limit/q/sort/seed/favorite/refresh`); `/album/:id`, `/artist/:id`, `/search`, `/lyrics/:id`, `/image/:id`; `GET /api/jellyfin/stream/:id` (Range or FLAC cache); `POST /api/jellyfin/favorite` |
+| Local music (optional) | `GET /api/jellyfin/status`; `/api/jellyfin/albums`, `/artists`, `/tracks`, `/playlists` (`offset/limit/q/sort/seed/favorite/refresh`); `/album/:id`, `/artist/:id`, `/playlist/:id`, `/search`, `/lyrics/:id`, `/image/:id`; `GET /api/jellyfin/stream/:id` (Range or FLAC cache); `POST /api/jellyfin/favorite` |
 
 ## 🧭 Pages
 
 | Path | Content |
 |---|---|
 | `/` | **Discover**: spotlight, latest releases, For You, more shelves, charts, inline search |
-| `/jellyfin` | **Local Music** (optional): featured album, albums/artists/tracks/favorites tabs, detail, player and lyrics |
+| `/jellyfin` | **Local Music** (optional): featured album, albums/artists/tracks/playlists/favorites tabs, detail, player and lyrics |
 | `/jobs` | **Jobs**: new download card, queue, inspector (mobile bottom drawer) |
 | `/jobs/:id/config` | Generated per-job engine config viewer |
 | `/library` | **Library**: collection header, search/sort, album grouping, playback and local download |

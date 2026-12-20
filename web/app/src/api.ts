@@ -8,6 +8,8 @@ import type {
   JfArtistDetail,
   JfLyrics,
   JfPage,
+  JfPlaylist,
+  JfPlaylistDetail,
   JfSearch,
   JfStatus,
   JfTrack,
@@ -284,6 +286,18 @@ export const api = {
         refresh: params.refresh ? "1" : ""
       })}`
     ),
+  jellyfinPlaylists: (params: { offset?: number; limit?: number; sort?: string; q?: string; seed?: string; favorite?: boolean; refresh?: boolean } = {}) =>
+    getJson<JfPage<JfPlaylist>>(
+      `/api/jellyfin/playlists${query({
+        offset: params.offset !== undefined ? String(params.offset) : "",
+        limit: params.limit !== undefined ? String(params.limit) : "",
+        sort: params.sort,
+        q: params.q,
+        seed: params.seed,
+        favorite: params.favorite ? "1" : "",
+        refresh: params.refresh ? "1" : ""
+      })}`
+    ),
   jellyfinArtists: (params: { offset?: number; limit?: number; q?: string; refresh?: boolean } = {}) =>
     getJson<JfPage<JfArtist>>(
       `/api/jellyfin/artists${query({
@@ -307,6 +321,7 @@ export const api = {
     ),
   jellyfinSetFavorite: (id: string, favorite: boolean) => post<{ id: string; favorite: boolean }>("/api/jellyfin/favorite", { id, favorite }),
   jellyfinAlbum: (id: string) => getJson<JfAlbumDetail>(`/api/jellyfin/album/${encodeURIComponent(id)}`),
+  jellyfinPlaylist: (id: string) => getJson<JfPlaylistDetail>(`/api/jellyfin/playlist/${encodeURIComponent(id)}`),
   jellyfinArtist: (id: string) => getJson<JfArtistDetail>(`/api/jellyfin/artist/${encodeURIComponent(id)}`),
   jellyfinSearch: (q: string) => getJson<JfSearch>(`/api/jellyfin/search?q=${encodeURIComponent(q)}`),
   jellyfinLyrics: (id: string) => getJson<JfLyrics>(`/api/jellyfin/lyrics/${encodeURIComponent(id)}`)

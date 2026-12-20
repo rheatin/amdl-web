@@ -85,11 +85,13 @@ import {
     jellyfinConfigured,
     jellyfinImage,
     jellyfinLyrics,
-  jellyfinSearch,
-  jellyfinSetFavorite,
-  jellyfinStatus,
-  jellyfinStream,
-  jellyfinTracks
+    jellyfinPlaylist,
+    jellyfinPlaylists,
+    jellyfinSearch,
+    jellyfinSetFavorite,
+    jellyfinStatus,
+    jellyfinStream,
+    jellyfinTracks
 } from "./jellyfin.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
 import { cached, clearCache, hydrate as hydrateTtlCache, setPersist as persistTtlCache, type CacheSnapshot } from "./ttlcache.js";
@@ -565,13 +567,15 @@ function bootJobs(base: string, res: Response, req: Request): Boot {
 function bootJellyfin(base: string, res: Response, req: Request): Boot {
     const album = String(req.query["album"] ?? "").trim();
     const artist = String(req.query["artist"] ?? "").trim();
+    const playlist = String(req.query["playlist"] ?? "").trim();
     return {
         path: "jellyfin",
         base,
         user: username(res),
         configured: jellyfinConfigured(),
         ...(album ? { albumId: album } : {}),
-        ...(artist ? { artistId: artist } : {})
+        ...(artist ? { artistId: artist } : {}),
+        ...(playlist ? { playlistId: playlist } : {})
     };
 }
 
@@ -1393,6 +1397,30 @@ app.get("/api/jellyfin/albums", requireAuth, async (req: Request, res: Response)
             favoriteOnly: String(req.query["favorite"] ?? "") === "1",
             force: String(req.query["refresh"] ?? "") === "1"
         }));
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.get("/api/jellyfin/playlists", requireAuth, async (req: Request, res: Response) => {
+    try {
+        res.json(await jellyfinPlaylists({
+            offset: queryInt(req.query["offset"], 0),
+            limit: queryInt(req.query["limit"], 36),
+            sort: String(req.query["sort"] ?? "name"),
+            q: String(req.query["q"] ?? ""),
+            seed: String(req.query["seed"] ?? ""),
+            favoriteOnly: String(req.query["favorite"] ?? "") === "1",
+            force: String(req.query["refresh"] ?? "") === "1"
+        }));
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
+app.get("/api/jellyfin/playlist/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+        res.json(await jellyfinPlaylist(String(req.params["id"] ?? "")));
     } catch (err) {
         res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
     }

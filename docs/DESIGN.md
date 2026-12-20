@@ -122,8 +122,9 @@ GET /… ─ Express 计算 boot 数据 ─► views/next.ejs（<div id="root"> 
 - **启用条件**：`jellyfin.ts` 的 `configured()` 要求 `JELLYFIN_URL` 与 `JELLYFIN_API_KEY` 都存在；`renderNext` 注入 `features.jellyfin`，`Nav` 与 `CommandPalette` 据此隐藏入口。未配置时 `bootJellyfin` 只返回 `configured:false`，页面渲染 SetupCard。
 - **适配层**：把 Jellyfin Items 映射成 `JfAlbum/JfArtist/JfTrack`（含 `favorite`、`overview`、技术元数据）；目录查询有内存 TTL 与在飞合并；用户 id 可由 `JELLYFIN_USER_ID` 指定，否则取第一个管理员。
 - **音频代理**：`/api/jellyfin/stream/:id` 同源代理。浏览器直接支持的编码（flac/mp3/aac/pcm/vorbis/opus）带 Range 透传；ALAC/APE/DSD 等先让 Jellyfin 转 FLAC 落到 `data/web/jellyfin-cache/<id>.flac` 再发送。API key 只在服务端使用。
-- **收藏**：`POST /api/jellyfin/favorite` 调 Jellyfin 的 FavoriteItems 接口，并更新内存缓存中的 `favorite`；列表页支持 `favorite=1` 过滤，界面有独立收藏 Tab（歌曲 / 专辑）。
-- **前端**：`Jellyfin.tsx` 承载首页英雄卡、专辑/艺人/歌曲/收藏 Tab、随机未播放优先、详情页、收藏同步、播放全部 / 随机播放全部、同艺人更多专辑；详情页使用紧凑返回栏而不是重复首页头图；不支持的页面/曲目在加载失败时有回退占位与空状态。
+- **播放列表**：`jellyfinPlaylists()` 查询 Jellyfin `Playlist` 类型，`jellyfinPlaylist(id)` 通过 `/Playlists/{id}/Items` 取曲目并保留列表顺序；前端提供播放列表 Tab、播放列表卡片、详情页（播放全部 / 随机播放 / 收藏）。
+- **收藏**：`POST /api/jellyfin/favorite` 调 Jellyfin 的 FavoriteItems 接口，并更新内存缓存中的 `favorite`；列表页支持 `favorite=1` 过滤，界面有独立收藏 Tab（歌曲 / 专辑 / 播放列表）。
+- **前端**：`Jellyfin.tsx` 承载首页英雄卡、专辑/艺人/歌曲/播放列表/收藏 Tab、随机未播放优先、详情页、收藏同步、播放全部 / 随机播放全部、同艺人更多专辑；详情页使用紧凑返回栏而不是重复首页头图；不支持的页面/曲目在加载失败时有回退占位与空状态。
 - **测试**：`web/test/jellyfin.test.mjs` 在无真实 Jellyfin 时 stub 上游响应；真实连接由环境变量控制，不影响 CI。
 
 ## 6. 构建、发布与部署

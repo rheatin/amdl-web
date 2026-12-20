@@ -34,11 +34,12 @@ export type Boot = Base &
       }
     | { path: "library"; tracks: Track[]; musicDir: string }
     | {
-        path: "jellyfin";
-        configured: boolean;
-        albumId?: string;
-        artistId?: string;
-      }
+      path: "jellyfin";
+      configured: boolean;
+      albumId?: string;
+      artistId?: string;
+      playlistId?: string;
+    }
     | {
         path: "item";
         detail: ItemDetail | null;

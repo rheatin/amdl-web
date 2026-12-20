@@ -37,6 +37,14 @@ const album = {
     ImageTags: { Primary: "tag-a1" },
     Genres: ["Pop"]
 };
+const playlist = {
+    Id: "p1",
+    Type: "Playlist",
+    Name: "Test Playlist",
+    ChildCount: 2,
+    Overview: "A playlist used by tests",
+    ImageTags: { Primary: "tag-p1" }
+};
 const trackFlac = {
     Id: "t1",
     Type: "Audio",
@@ -91,6 +99,10 @@ const jf = http.createServer((req, res) => {
             const items = onlyFav ? [] : [withFav(album)];
             return json(res, { TotalRecordCount: items.length, Items: items });
         }
+        if (type === "Playlist") {
+            const items = [withFav(playlist)].filter((x) => !onlyFav || favoriteIds.has(x.Id));
+            return json(res, { TotalRecordCount: items.length, Items: items });
+        }
         if (type === "MusicArtist") return json(res, { TotalRecordCount: 1, Items: [{ Id: "ar1", Name: "Tester", ChildCount: 1, RecursiveItemCount: 2 }] });
         if (type === "Audio") {
             const items = [trackFlac, trackApe].filter((x) => !onlyFav || favoriteIds.has(x.Id)).map(withFav);
@@ -98,7 +110,9 @@ const jf = http.createServer((req, res) => {
         }
         return json(res, { TotalRecordCount: 3, Items: [withFav(album), { Id: "ar1", Type: "MusicArtist", Name: "Tester" }, withFav(trackFlac)] });
     }
+    if (p === "/Playlists/p1/Items") return json(res, { TotalRecordCount: 2, Items: [withFav(trackFlac), withFav(trackApe)] });
     if (p === "/Users/u1/Items/a1") return json(res, album);
+    if (p === "/Users/u1/Items/p1") return json(res, withFav(playlist));
     if (p === "/Users/u1/Items/ar1") return json(res, { Id: "ar1", Name: "Tester", ChildCount: 1, RecursiveItemCount: 2 });
     if (p === "/Users/u1/Items/t1") return json(res, trackFlac);
     if (p === "/Users/u1/Items/t2") return json(res, trackApe);
@@ -242,6 +256,42 @@ try {
         assert.equal(j.tracks[1].codec, "ape");
     });
 
+    await check("播放列表列表与详情映射", async () => {
+        const list = await (await get("/api/jellyfin/playlists?limit=10")).json();
+        assert.equal(list.total, 1);
+        assert.equal(list.items[0].id, "p1");
+        assert.equal(list.items[0].name, "Test Playlist");
+        assert.equal(list.items[0].trackCount, 2);
+        assert.equal(list.items[0].overview, "A playlist used by tests");
+        assert.equal(list.items[0].favorite, false);
+        const detail = await (await get("/api/jellyfin/playlist/p1")).json();
+        assert.equal(detail.playlist.name, "Test Playlist");
+        assert.equal(detail.tracks.length, 2);
+        assert.equal(detail.tracks[0].id, "t1");
+    });
+
+    await check("播放列表收藏同步到 Jellyfin", async () => {
+        const add = await get("/api/jellyfin/favorite", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ id: "p1", favorite: true })
+        });
+        assert.equal(add.status, 200);
+        const fav = await (await get("/api/jellyfin/playlists?favorite=1&limit=10")).json();
+        assert.equal(fav.total, 1);
+        assert.equal(fav.items[0].id, "p1");
+        assert.equal(fav.items[0].favorite, true);
+        const detail = await (await get("/api/jellyfin/playlist/p1")).json();
+        assert.equal(detail.playlist.favorite, true);
+        await get("/api/jellyfin/favorite", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ id: "p1", favorite: false })
+        });
+        const after = await (await get("/api/jellyfin/playlists?favorite=1&limit=10")).json();
+        assert.equal(after.total, 0);
+    });
+
     await check("搜索返回混合结果", async () => {
         const j = await (await get("/api/jellyfin/search?q=test")).json();
         assert.equal(j.albums[0].id, "a1");
@@ -293,6 +343,8 @@ try {
         assert.match(html, /"path":"jellyfin"/);
         assert.match(html, /"configured":true/);
         assert.match(html, /"features":\{"jellyfin":true\}/);
+        const playlistRoute = await get("/jellyfin?playlist=p1");
+        assert.match(await playlistRoute.text(), /"playlistId":"p1"/);
     });
 } finally {
     server.close();

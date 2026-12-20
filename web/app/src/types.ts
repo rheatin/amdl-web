@@ -235,9 +235,19 @@ export type JfTrack = {
   favorite: boolean;
 };
 
+export type JfPlaylist = {
+  id: string;
+  name: string;
+  trackCount: number | null;
+  imageTag: string | null;
+  overview: string;
+  favorite: boolean;
+};
+
 export type JfPage<T> = { items: T[]; total: number; offset: number; limit: number };
 export type JfAlbumDetail = { album: JfAlbum; tracks: JfTrack[] };
 export type JfArtistDetail = { artist: JfArtist; albums: JfAlbum[]; topTracks: JfTrack[] };
+export type JfPlaylistDetail = { playlist: JfPlaylist; tracks: JfTrack[] };
 export type JfSearch = { albums: JfAlbum[]; artists: JfArtist[]; tracks: JfTrack[] };
 export type JfLyrics = { synced: boolean; lines: { text: string; start: number | null }[] };
 
