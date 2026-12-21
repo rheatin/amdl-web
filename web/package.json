@@ -21,6 +21,6 @@
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.4",
     "@types/yazl": "^3.3.1",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
