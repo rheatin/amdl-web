@@ -48,7 +48,7 @@ This repository provides the web UI, job orchestration and Docker builds. FairPl
 ### Interface and interaction
 
 - **React SPA**: Vite + React 19 + Tailwind v4 + Liquid Glass components (WebGL2 with CSS frosted fallback).
-- **Unified visual language**: warm black + champagne gold, floating sidebar, glass page headers, glass empty/error states, mobile layouts.
+- **Unified visual language**: warm black + champagne gold theme, floating sidebar, Nex-inspired glass material layer (multi-layer inner rim highlights, frosted panes, ambient backdrop), glass hero cards, glass empty/error states, mobile adaptation.
 - **Soft navigation**: in-app links do not reload the page and playback continues; shared-cover View Transitions; errors fall back to a full page load.
 - **Command center**: `Ctrl/Cmd+K` for quick page navigation plus layered action / page / local music / Apple catalog search.
 - **Details**: skeletons, keyboard focus rings, reduced-motion support, auto-hiding scrollbars, cover hover feedback, mobile inspector drawer.
@@ -333,6 +333,7 @@ All paths below live under container `/data` (host directory is set by compose v
 | [glomatico/gamdl](https://github.com/glomatico/gamdl) | Ecosystem inspiration | MIT |
 | [mwader/static-ffmpeg](https://hub.docker.com/r/mwader/static-ffmpeg) | Static ffmpeg / ffprobe | See image notes |
 | [Liquid Glass](https://github.com/bilalgursen/liquid-glass) / `@ui-sdk/react` | SPA glass components | See package notes |
+| [huacnlee/nex](https://github.com/huacnlee/nex) | Glass visual language and material parameter reference | MIT |
 | [node](https://hub.docker.com/_/node) · [golang](https://hub.docker.com/_/golang) | Build and runtime base images | Their respective licenses |
 
 ## 📜 License

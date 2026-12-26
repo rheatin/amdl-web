@@ -5056,3 +5056,309 @@ button.np-lyric-line.is-active:hover { color: #fff; }
   .command-foot { gap: 8px; font-size: 9.5px; }
   .command-dialog[data-glass-host] { width: calc(100vw - 24px) !important; border-radius: 22px !important; }
 }
+
+/* ---------------------------------------------------------------- nex glass
+ * Ported from huacnlee/nex's Glass language: a pane is a frosted wash with a
+ * fine top/bottom rim and a hairline edge; a control is a capsule of light;
+ * shadows stay soft and wide. WebGL glass stays on interactive controls, while
+ * these tokens unify every page surface and custom control around it. */
+:root {
+  --nex-glass-blur: blur(34px) saturate(1.8);
+  --nex-glass-blur-soft: blur(22px) saturate(1.55);
+  --nex-glass-wash: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+  --nex-glass-wash-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.085));
+  --nex-glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 6px 5px -5px rgba(255, 255, 255, 0.13),
+    inset 0 -6px 5px -5px rgba(255, 255, 255, 0.10),
+    0.5px 0 0 rgba(0, 0, 0, 0.45),
+    -0.5px 0 0 rgba(0, 0, 0, 0.45);
+  --nex-pane-edge:
+    inset 0 1px 0 rgba(255, 255, 255, 0.40),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.10),
+    inset 0 12px 14px -12px rgba(255, 255, 255, 0.14),
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 22px 48px -20px rgba(0, 0, 0, 0.72);
+  --nex-thumb-edge:
+    0 0 0 1px rgba(0, 0, 0, 0.42),
+    0 16px 30px -18px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* Ambient ground: a little more colour behind the glass so the rim and frost
+ * have something to catch. */
+body {
+  background:
+    radial-gradient(56% 44% at 10% -4%, rgba(232, 178, 108, 0.26), transparent 68%),
+    radial-gradient(44% 38% at 96% 6%, rgba(116, 148, 202, 0.18), transparent 70%),
+    radial-gradient(50% 44% at 74% 88%, rgba(198, 126, 148, 0.12), transparent 72%),
+    radial-gradient(38% 34% at 18% 76%, rgba(230, 207, 170, 0.10), transparent 74%),
+    linear-gradient(180deg, #1b1712 0%, #110f0c 46%, #090807 100%);
+  background-attachment: fixed;
+}
+.shell::before {
+  background:
+    radial-gradient(44% 40% at 14% 2%, rgba(230, 207, 170, 0.22), transparent 72%),
+    radial-gradient(36% 34% at 88% 12%, rgba(140, 170, 220, 0.15), transparent 72%),
+    radial-gradient(40% 36% at 60% 42%, rgba(230, 207, 170, 0.055), transparent 74%),
+    radial-gradient(34% 30% at 64% 88%, rgba(230, 207, 170, 0.08), transparent 74%);
+}
+.shell::after {
+  background:
+    radial-gradient(28% 26% at 22% 22%, rgba(230, 207, 170, 0.10), transparent 72%),
+    radial-gradient(26% 24% at 80% 26%, rgba(130, 160, 215, 0.09), transparent 74%),
+    radial-gradient(30% 28% at 56% 78%, rgba(205, 135, 150, 0.07), transparent 74%);
+  filter: blur(48px);
+}
+
+/* Glass panes: heroes, composers, sections, lists, sheets and dialogs. */
+.discover-spotlight,
+.library-hero,
+.item-hero,
+.settings-hero,
+.jf-home-hero,
+.jf-detail-bar,
+.jf-detail-hero,
+.jf-spotlight,
+.task-composer,
+.login-form-block,
+.notfound-card,
+.inspector,
+.item-tracks,
+.jf-tracklist,
+.settings-section,
+.empty-state,
+.jf-empty {
+  border-color: transparent;
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.055), transparent 26%, transparent 74%, rgba(255, 255, 255, 0.02)),
+    radial-gradient(78% 120% at 0% 0%, rgba(230, 207, 170, 0.14), transparent 64%),
+    linear-gradient(145deg, rgba(38, 33, 27, 0.46), rgba(15, 13, 11, 0.56));
+  box-shadow: var(--nex-pane-edge);
+  backdrop-filter: var(--nex-glass-blur);
+  -webkit-backdrop-filter: var(--nex-glass-blur);
+}
+.jf-spotlight {
+  background:
+    radial-gradient(78% 120% at 0% 0%, rgba(230, 207, 170, 0.10), transparent 64%),
+    linear-gradient(145deg, rgba(26, 22, 18, 0.40), rgba(12, 11, 10, 0.52));
+}
+.jf-detail-hero {
+  background:
+    radial-gradient(78% 120% at 0% 0%, rgba(230, 207, 170, 0.10), transparent 64%),
+    linear-gradient(145deg, rgba(32, 28, 23, 0.42), rgba(12, 11, 10, 0.56));
+}
+.inspector,
+.settings-section,
+.item-tracks,
+.jf-tracklist {
+  background:
+    radial-gradient(78% 120% at 0% 0%, rgba(230, 207, 170, 0.08), transparent 64%),
+    linear-gradient(145deg, rgba(34, 30, 25, 0.40), rgba(13, 12, 11, 0.52));
+}
+.player-card,
+.np-panel {
+  border-color: transparent;
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.055), transparent 26%, transparent 74%, rgba(255, 255, 255, 0.02)),
+    linear-gradient(180deg, rgba(34, 29, 24, 0.58), rgba(12, 11, 10, 0.70));
+  box-shadow: var(--nex-pane-edge), 0 22px 54px -22px rgba(0, 0, 0, 0.9);
+  backdrop-filter: var(--nex-glass-blur);
+  -webkit-backdrop-filter: var(--nex-glass-blur);
+}
+.command-dialog[data-glass-host],
+.playlist-dialog[data-glass-host] {
+  border: 1px solid transparent !important;
+  background:
+    linear-gradient(120deg, rgba(255, 255, 255, 0.055), transparent 26%, transparent 74%, rgba(255, 255, 255, 0.02)),
+    radial-gradient(80% 120% at 0% 0%, rgba(230, 207, 170, 0.13), transparent 62%),
+    linear-gradient(145deg, rgba(36, 31, 26, 0.62), rgba(12, 11, 10, 0.78)) !important;
+  box-shadow: var(--nex-pane-edge) !important;
+  backdrop-filter: var(--nex-glass-blur);
+  -webkit-backdrop-filter: var(--nex-glass-blur);
+}
+.library-hero-stats {
+  border-color: transparent;
+  background: var(--nex-glass-wash);
+  box-shadow: var(--nex-glass-rim);
+  backdrop-filter: var(--nex-glass-blur-soft);
+  -webkit-backdrop-filter: var(--nex-glass-blur-soft);
+}
+
+/* Sidebar and mobile chrome sit on the same material as the panes. */
+@media (min-width: 900px) {
+  .app-sidebar {
+    border-color: transparent;
+    background:
+      radial-gradient(110% 52% at 0% 0%, rgba(230, 207, 170, 0.12), transparent 62%),
+      linear-gradient(180deg, rgba(32, 27, 22, 0.48), rgba(13, 12, 10, 0.62));
+    box-shadow: var(--nex-pane-edge);
+    backdrop-filter: var(--nex-glass-blur);
+    -webkit-backdrop-filter: var(--nex-glass-blur);
+  }
+}
+@media (max-width: 899px) {
+  .app-sidebar {
+    border-right-color: transparent;
+    background: linear-gradient(180deg, rgba(24, 21, 18, 0.84), rgba(12, 11, 10, 0.92));
+    backdrop-filter: var(--nex-glass-blur);
+    -webkit-backdrop-filter: var(--nex-glass-blur);
+  }
+  .mobile-topbar {
+    border-bottom-color: transparent;
+    background: linear-gradient(180deg, rgba(22, 20, 17, 0.72), rgba(12, 11, 10, 0.8));
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 36px -20px rgba(0, 0, 0, 0.7);
+    backdrop-filter: var(--nex-glass-blur);
+    -webkit-backdrop-filter: var(--nex-glass-blur);
+  }
+  .nav-scrim {
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(10px) saturate(1.2);
+    -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  }
+}
+
+/* Capsule controls: one glass body with a fine rim, hover lifts only the wash. */
+.side-link {
+  border: 1px solid transparent;
+}
+.side-link.is-active {
+  background: var(--nex-glass-wash);
+  box-shadow: var(--nex-glass-rim);
+  color: #fff;
+}
+.side-link.is-active::before { display: none; }
+.side-link.is-active:hover { background: var(--nex-glass-wash); }
+.side-queue,
+.side-runtime,
+.mobile-queue,
+.chip,
+.tag,
+.item-back,
+.jf-detail-back,
+.item-direct,
+.track-action,
+.job-action,
+.job-option-chip,
+.settings-jump a,
+.inspector-state,
+.inspector-stats > div,
+.jobs-head-state,
+.settings-sync,
+.np-pill,
+.np-close,
+.np-fav,
+.player-expand,
+.jf-track-add,
+.jf-track-play,
+.jf-fav-btn,
+.jf-card-fav,
+.jf-spotlight-fav,
+.jf-hero-fav,
+.playlist-pick-row,
+.command-quick-link,
+.command-kbd,
+.spotlight-tags span,
+.media-more {
+  border-color: transparent;
+  background: var(--nex-glass-wash);
+  box-shadow: var(--nex-glass-rim);
+}
+.side-queue:hover,
+.side-runtime:hover,
+.item-back:hover,
+.jf-detail-back:hover,
+.item-direct:hover,
+.track-action:hover,
+.job-action:hover,
+.job-option-chip:hover,
+.settings-jump a:hover,
+.playlist-pick-row:hover,
+.command-quick-link:hover,
+.np-pill:hover,
+.np-close:hover,
+.player-expand:hover,
+.jf-track-add:hover,
+.jf-track-play:hover,
+.jf-fav-btn:hover {
+  background: var(--nex-glass-wash-hover);
+  box-shadow: var(--nex-glass-rim);
+}
+.jf-track-add,
+.jf-track-play,
+.jf-fav-btn {
+  background: rgba(255, 255, 255, 0.045);
+}
+.jf-track-add:hover,
+.jf-track-play:hover,
+.jf-fav-btn:hover {
+  background: rgba(255, 255, 255, 0.10);
+}
+.np-controls {
+  border-color: transparent;
+  background: var(--nex-glass-wash);
+  box-shadow: var(--nex-glass-rim), 0 18px 40px -28px #000;
+  backdrop-filter: var(--nex-glass-blur-soft);
+  -webkit-backdrop-filter: var(--nex-glass-blur-soft);
+}
+
+/* Job rows are cards of glass; selected keeps the accent wash and adds the rim. */
+.job-row {
+  border-color: transparent;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.018));
+  box-shadow: var(--nex-glass-rim);
+  backdrop-filter: var(--nex-glass-blur-soft);
+  -webkit-backdrop-filter: var(--nex-glass-blur-soft);
+}
+.job-row:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.095), rgba(255, 255, 255, 0.035));
+}
+.job-row.is-selected {
+  background: linear-gradient(100deg, rgba(230, 207, 170, 0.16), rgba(230, 207, 170, 0.045) 72%);
+  box-shadow: inset 2px 0 0 var(--accent), var(--nex-glass-rim);
+}
+
+/* Cover and art frames get the same hairline + inner light as a glass pane. */
+.album-art,
+.card-art,
+.shelf-art,
+.jf-artist-art,
+.job-art,
+.inspector-cover,
+.jf-detail-art,
+.item-art,
+.jf-spotlight-art,
+.jf-track-art {
+  border-color: rgba(255, 255, 255, 0.10);
+  box-shadow: var(--nex-thumb-edge);
+}
+.album-panel {
+  background: linear-gradient(180deg, transparent, rgba(10, 9, 8, 0.90) 22%);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+}
+.login-features li {
+  border-color: transparent;
+  background: var(--nex-glass-wash);
+  box-shadow: var(--nex-glass-rim);
+}
+.console {
+  border-color: rgba(255, 255, 255, 0.07);
+  background: rgba(8, 7, 6, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+/* The liquid-glass inputs and selects keep their WebGL body; the rim ties
+ * them to the panes and controls around them. */
+[data-slot="input-group"][data-glass-host][data-glass-ready],
+[data-slot="select-trigger"][data-glass-host][data-glass-ready] {
+  box-shadow: var(--nex-glass-rim) !important;
+  background-color: rgba(255, 255, 255, 0.045) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .job-row,
+  .side-link,
+  .playlist-pick-row,
+  .command-quick-link { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}

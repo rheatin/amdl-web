@@ -158,6 +158,7 @@ GET /… ─ Express 计算 boot 数据 ─► views/next.ejs（<div id="root"> 
 - **主题**：暖黑 + 香槟金；侧栏为悬浮玻璃面板，页面背景为暖黑中性色，标题使用实色暖白；主按钮为香槟金实心胶囊。
 - **组件**：`web/app/src/components/liquid-glass/` 是 Liquid Glass 组件包副本；使用 GlassButton、GlassActionButton、GlassInput、GlassSelect、GlassDialog、GlassPopover、GlassDropdownMenu、GlassSearch、GlassSwitch、GlassSlider、GlassTabs/ButtonGroup 等。WebGL2 不可用时回退 CSS 毛玻璃。
 - **页面层**：悬浮侧栏 + 主内容最大宽 1560px；发现、本地音乐、音乐库、配置、任务、专辑页使用暖黑玻璃页头/英雄卡；空状态与错误状态统一为玻璃卡片。
+- **Nex Glass 材质层**：`index.css` 末尾的 `nex glass` 区块参考 [huacnlee/nex](https://github.com/huacnlee/nex) 的 Glass 语言：`--nex-glass-rim` / `--nex-pane-edge` 提供上/下内高光与左右暗边，`--nex-glass-blur` 统一 `blur(34px) saturate(1.8)`，面板使用半透明暖黑底色与斜向高光；覆盖侧栏、移动顶栏、全部页面 hero / 分区 / 列表、任务行、播放器、正在播放面板、命令中心与弹窗、输入/选择控件、封面边框及胶囊控件。WebGL2 组件继续负责交互折射，CSS 层负责全站材质一致性。
 - **交互**：`Ctrl/Cmd+K` 命令中心（快速前往 + GlassSearch 分层搜索）；共享封面 View Transition；移动端底部详情抽屉；滚动条自动显隐；`prefers-reduced-motion` 关闭动画。
 - **状态与无障碍**：保留 `aria-*` / 键盘焦点环；主要图标按钮有 `aria-label`；Toast 用 Toaster；不依赖外部字体网络（Inter Variable 自托管）。
 
