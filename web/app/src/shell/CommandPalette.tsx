@@ -230,7 +230,7 @@ export function CommandPalette({ base, full = false }: { base: string; full?: bo
         size="sm"
         className={
           full
-            ? "!h-10 !w-full !justify-start !px-3 gap-2 text-[12px]"
+            ? "!h-10 !w-full !justify-start !px-3 gap-2 !text-[12px]"
             : "h-8 w-8 justify-center rounded-full !px-0"
         }
         aria-label="打开命令中心（Ctrl+K）"

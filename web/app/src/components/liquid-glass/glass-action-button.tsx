@@ -111,9 +111,9 @@ export type GlassActionButtonProps = {
 // (droplet + gap); merged, just the icon's slot (below). The difference is a spacer that springs
 // closed (a child, so the glass re-reading the host's colours never cuts its transition).
 const sizes = {
-  sm: { host: 'h-8 pl-4 text-[13px]', drop: 'size-8 [&_svg]:size-3.5', apart: 52, merged: 30, cap: 32 },
-  md: { host: 'h-10 pl-5 text-sm', drop: 'size-10 [&_svg]:size-4', apart: 65, merged: 36, cap: 40 },
-  lg: { host: 'h-12 pl-6 text-[15px]', drop: 'size-12 [&_svg]:size-[18px]', apart: 78, merged: 42, cap: 48 },
+  sm: { host: 'h-8 pl-4 text-[12px]', drop: 'size-8 [&_svg]:size-3.5', apart: 52, merged: 30, cap: 32 },
+  md: { host: 'h-10 pl-5 text-[13px]', drop: 'size-10 [&_svg]:size-4', apart: 65, merged: 36, cap: 40 },
+  lg: { host: 'h-12 pl-6 text-[14px]', drop: 'size-12 [&_svg]:size-[18px]', apart: 78, merged: 42, cap: 48 },
 }
 // Merged, the icon is no longer a droplet of its own: it sits by the label as an icon in a
 // button does. What is drawn of it ends 5/6 of the left padding from the edge (16 → 13,

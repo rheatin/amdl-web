@@ -49,10 +49,10 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
       name={name}
     >
       <div className={`flex w-64 flex-col ${hasLabel ? 'gap-2' : ''} ${className}`}>
-        {hasLabel && <SelectLabel className="text-sm font-medium text-neutral-900 dark:text-white">{label}</SelectLabel>}
+        {hasLabel && <SelectLabel className="text-[12px] font-medium text-neutral-900 dark:text-white">{label}</SelectLabel>}
         <SelectTrigger
           data-glass-host=""
-          className="flex h-12 w-full cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/60 pr-4 pl-5 text-[15px] font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
+          className="flex h-12 w-full cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/60 pr-4 pl-5 text-[13px] font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
         >
           <GlassPopupAnchor popup={popup} />
           <SelectValue />
@@ -65,7 +65,7 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
         data-glass-popup=""
         data-glass-skip=""
         sideOffset={12}
-        className="rounded-3xl p-1.5 text-[15px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
+        className="rounded-3xl p-1.5 text-[13px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
       >
         <GlassPopupSurface popup={popup} />
         <SelectList className="max-h-72 overflow-y-auto rounded-[18px] outline-none">

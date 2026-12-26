@@ -77,9 +77,9 @@ export type GlassInputProps = {
 
 // Text is 16 px on a phone at every size, or iOS zooms the page in on focus.
 const sizes: Record<GlassInputSize, { h: number; pad: number; text: string; icon: string }> = {
-  sm: { h: 32, pad: 12, text: 'text-[16px] sm:text-[13px]', icon: '[&_svg]:size-3.5' },
-  md: { h: 40, pad: 16, text: 'text-[16px] sm:text-sm', icon: '[&_svg]:size-4' },
-  lg: { h: 48, pad: 18, text: 'text-[16px]', icon: '[&_svg]:size-[18px]' },
+  sm: { h: 32, pad: 12, text: 'text-[16px] sm:text-[12px]', icon: '[&_svg]:size-3.5' },
+  md: { h: 40, pad: 16, text: 'text-[16px] sm:text-[13px]', icon: '[&_svg]:size-4' },
+  lg: { h: 48, pad: 18, text: 'text-[16px] sm:text-[14px]', icon: '[&_svg]:size-[18px]' },
 }
 
 // Apart, the body ends this far from the host's end (× its height): the droplet, as tall as the

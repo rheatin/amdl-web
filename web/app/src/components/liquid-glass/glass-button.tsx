@@ -47,10 +47,10 @@ export type GlassButtonProps = {
 } & Omit<ComponentProps<typeof Button>, 'children' | 'className' | 'render'>
 
 const sizes: Record<GlassButtonSize, string> = {
-  sm: 'h-8 gap-1.5 px-4 text-[13px] [&_svg]:size-3.5',
-  md: 'h-10 gap-2 px-5 text-sm [&_svg]:size-4',
-  lg: 'h-12 gap-2 px-6 text-[15px] [&_svg]:size-[18px]',
-  xl: 'h-16 gap-2.5 px-8 text-lg [&_svg]:size-5',
+  sm: 'h-8 gap-1.5 px-4 text-[12px] [&_svg]:size-3.5',
+  md: 'h-10 gap-2 px-5 text-[13px] [&_svg]:size-4',
+  lg: 'h-12 gap-2 px-6 text-[14px] [&_svg]:size-[18px]',
+  xl: 'h-16 gap-2.5 px-8 text-[15px] [&_svg]:size-5',
 }
 
 // The look before the glass draws (first paint, and the permanent look without WebGL2).

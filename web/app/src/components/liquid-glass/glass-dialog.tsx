@@ -97,7 +97,7 @@ const MOTION =
   '[transition:opacity_.2s_ease-out,scale_.6s_linear(0,0.094,0.303,0.54,0.752,0.914,1.02,1.076,1.094,1.089,1.07,1.048,1.027,1.011,1,0.993,0.991,0.991,0.993,0.995,1)] data-[starting-style]:scale-[0.92] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_.15s_cubic-bezier(0.23,1,0.32,1),scale_.15s_cubic-bezier(0.23,1,0.32,1)] motion-reduce:scale-100!'
 /** The buttons inside the pane: Popover's own. */
 const ACTION =
-  'inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold whitespace-nowrap outline-none transition-[background-color,scale] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 data-[pending]:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0'
+  'inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-[13px] font-semibold whitespace-nowrap outline-none transition-[background-color,scale] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 data-[pending]:opacity-60 [&_svg]:size-4 [&_svg]:shrink-0'
 const LOOK = {
   quiet: 'bg-current/10 hover:bg-current/15',
   solid:
@@ -175,7 +175,7 @@ export function GlassDialogContent({ children, className = '', dim = DIM, tint =
             tint={tint}
             blur={blur}
             optics={glass}
-            className={`group/glass ${place} inset-0 m-auto flex h-fit ${within} w-[min(28rem,calc(100%-2rem))] flex-col gap-4 overflow-visible! p-6 text-[15px] outline-none ${MOTION} ${className}`}
+            className={`group/glass ${place} inset-0 m-auto flex h-fit ${within} w-[min(28rem,calc(100%-2rem))] flex-col gap-4 overflow-visible! p-6 text-[13px] outline-none ${MOTION} ${className}`}
           />
         }
         {...rest}
@@ -191,13 +191,13 @@ export function GlassDialogContent({ children, className = '', dim = DIM, tint =
 /** Names the dialog (an `h2`). */
 export function GlassDialogTitle({ className = '', ...rest }: { className?: string } & Omit<ComponentProps<typeof DialogTitle>, 'className' | 'render'>) {
   const { Title: DialogTitle } = useContext(Parts)
-  return <DialogTitle className={`text-lg leading-snug font-semibold tracking-tight ${className}`} {...rest} />
+  return <DialogTitle className={`text-[17px] leading-snug font-semibold tracking-tight ${className}`} {...rest} />
 }
 
 /** Says what the dialog is for (a `p`). */
 export function GlassDialogDescription({ className = '', ...rest }: { className?: string } & Omit<ComponentProps<typeof DialogDescription>, 'className' | 'render'>) {
   const { Description: DialogDescription } = useContext(Parts)
-  return <DialogDescription className={`-mt-2.5 text-sm leading-relaxed opacity-70 ${className}`} {...rest} />
+  return <DialogDescription className={`-mt-2.5 text-[12.5px] leading-relaxed opacity-70 ${className}`} {...rest} />
 }
 
 /** The row of actions at the end of the pane: side by side from the right, stacked on a phone. */

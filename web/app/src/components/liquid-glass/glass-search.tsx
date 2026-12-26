@@ -501,7 +501,7 @@ export function GlassSearch({
         {row.item.icon ?? row.layer.icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] leading-5 font-medium">{row.item.label}</span>
+        <span className="block truncate text-[14px] leading-5 font-medium">{row.item.label}</span>
         {row.item.description && <span className="block truncate text-xs leading-4 opacity-60">{row.item.description}</span>}
       </span>
       {rootList && <span className="shrink-0 pr-1 text-xs opacity-50">{row.layer.label}</span>}
@@ -547,7 +547,7 @@ export function GlassSearch({
         data-glass-host=""
         data-state={open ? 'open' : 'closed'}
         onPointerDown={onPointerDown}
-        className={`group/glass absolute inset-x-0 top-0 h-12 cursor-text rounded-[24px] text-[16px] ${fallback[material]}`}
+        className={`group/glass absolute inset-x-0 top-0 h-12 cursor-text rounded-[24px] text-[14px] ${fallback[material]}`}
       >
         {/* The glass layer must be the host's first child. It is shaded for the field's height, however far it has opened. */}
         <GlassLayer material={material} tint={tint} blur={blur} swell={false} droplet={apart ? 'apart' : 'merged'} restHeight={HEIGHT} optics={glass} />
@@ -560,7 +560,7 @@ export function GlassSearch({
                 aria-label={chosen.label}
                 aria-pressed="true"
                 onClick={() => pick(null)}
-                className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-current/10 pr-2.5 pl-2 text-[13px] font-medium outline-none select-none hover:bg-current/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] [&_svg]:size-3.5 [&_svg]:shrink-0"
+                className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-current/10 pr-2.5 pl-2 text-[12px] font-medium outline-none select-none hover:bg-current/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] [&_svg]:size-3.5 [&_svg]:shrink-0"
               >
                 {chosen.icon}
                 {chosen.label}
@@ -625,7 +625,7 @@ export function GlassSearch({
                     aria-pressed="false"
                     tabIndex={open ? 0 : -1}
                     onClick={() => pick(l.value)}
-                    className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-current/10 pr-2.5 pl-2 text-[13px] font-medium whitespace-nowrap outline-none select-none hover:bg-current/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] [&_svg]:size-3.5 [&_svg]:shrink-0"
+                    className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-current/10 pr-2.5 pl-2 text-[12px] font-medium whitespace-nowrap outline-none select-none hover:bg-current/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3291FF] [&_svg]:size-3.5 [&_svg]:shrink-0"
                   >
                     {l.icon}
                     {l.label}
@@ -652,7 +652,7 @@ export function GlassSearch({
               </div>
             )}
             {open && !loading && rows.length === 0 && (
-              <CommandEmpty className="px-4 py-6 text-center text-sm opacity-60">{empty}</CommandEmpty>
+              <CommandEmpty className="px-4 py-6 text-center text-[12.5px] opacity-60">{empty}</CommandEmpty>
             )}
           </div>
         </div>
