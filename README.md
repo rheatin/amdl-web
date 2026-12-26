@@ -48,7 +48,7 @@ Jellyfin 本地音乐库是**可选接入**，不配置时就是一个纯粹的�
 ### 界面与交互
 
 - **React SPA**：Vite + React 19 + Tailwind v4 + Liquid Glass 组件（WebGL2，失败时 CSS 毛玻璃回退）。
-- **统一视觉**：暖黑 + 香槟金主题、悬浮侧栏、Nex 风格玻璃材质层（多层内高光边、毛玻璃面板、环境光背景）、玻璃页头卡片、玻璃空状态与错误状态、移动端适配。
+- **统一视觉**：暖黑 + 香槟金主题、悬浮侧栏、玻璃页头卡片、玻璃空状态与错误状态、移动端适配。
 - **软导航**：站内跳转不整页刷新，播放继续；支持共享封面 View Transition，异常回退整页跳转。
 - **命令中心**：`Ctrl/Cmd+K`，快速前往页面，并支持动作 / 页面 / 本地音乐 / Apple 目录分层搜索。
 - **细节**：骨架屏、键盘焦点环、减少动效支持、滚动条自动显隐、封面悬停反馈、移动端底部详情抽屉。
@@ -337,7 +337,6 @@ npm run dev
 | [glomatico/gamdl](https://github.com/glomatico/gamdl) | 生态灵感来源 | MIT |
 | [mwader/static-ffmpeg](https://hub.docker.com/r/mwader/static-ffmpeg) | 静态 ffmpeg / ffprobe | 见镜像说明 |
 | [Liquid Glass](https://github.com/bilalgursen/liquid-glass) / `@ui-sdk/react` | SPA 玻璃组件 | 见组件包说明 |
-| [huacnlee/nex](https://github.com/huacnlee/nex) | Glass 视觉语言与玻璃材质参数参考 | MIT |
 | [node](https://hub.docker.com/_/node) · [golang](https://hub.docker.com/_/golang) | 构建与运行时基础镜像 | 各自许可证 |
 
 ## 📜 许可证
