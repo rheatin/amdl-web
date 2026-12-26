@@ -159,7 +159,7 @@ GET /… ─ Express 计算 boot 数据 ─► views/next.ejs（<div id="root"> 
 - **组件**：`web/app/src/components/liquid-glass/` 是 Liquid Glass 组件包副本；使用 GlassButton、GlassActionButton、GlassInput、GlassSelect、GlassDialog、GlassPopover、GlassDropdownMenu、GlassSearch、GlassSwitch、GlassSlider、GlassTabs/ButtonGroup 等。WebGL2 不可用时回退 CSS 毛玻璃。
 - **页面层**：悬浮侧栏 + 主内容最大宽 1560px；发现、本地音乐、音乐库、配置、任务、专辑页使用暖黑玻璃页头/英雄卡；空状态与错误状态统一为玻璃卡片。
 - **交互**：`Ctrl/Cmd+K` 命令中心（快速前往 + GlassSearch 分层搜索）；共享封面 View Transition；移动端底部详情抽屉；滚动条自动显隐；`prefers-reduced-motion` 关闭动画。
-- **状态与无障碍**：保留 `aria-*` / 键盘焦点环；主要图标按钮有 `aria-label`；Toast 用 Toaster；不依赖外部字体网络（Inter Variable 自托管）。
+- **状态与无障碍**：保留 `aria-*` / 键盘焦点环；主要图标按钮有 `aria-label`；Toast 用 Toaster；不依赖外部字体网络（Inter Variable + Noto Sans SC Variable 自托管，中文不再回退到 Windows 微软雅黑）。
 
 ## 9. 运行期坑与约定
 

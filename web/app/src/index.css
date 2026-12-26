@@ -1,4 +1,5 @@
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/noto-sans-sc";
 @import "tailwindcss";
 
 /* 整站固定深色：让组件包里的 dark: 变体走 class，而不是系统偏好。 */
@@ -39,9 +40,8 @@ body {
     linear-gradient(180deg, #12110f 0%, #0c0b0a 44%, #090807 100%);
   background-attachment: fixed;
   color: var(--fg);
-  font-family: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
-  -webkit-font-smoothing: antialiased;
+  font-family: "Inter Variable", "Noto Sans SC Variable", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
 }
 
 button,
