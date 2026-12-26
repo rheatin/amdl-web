@@ -154,7 +154,8 @@ a {
 .app-sidebar {
   display: flex;
   flex-direction: column;
-  padding: 20px 14px;
+  /* 留出足够横向内边距，避免 GlassButton 的折射/高光画布被侧栏 overflow 裁切。 */
+  padding: 20px 24px;
   background: rgba(14, 13, 12, 0.76);
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(24px) saturate(150%);
@@ -377,7 +378,8 @@ a {
     width: 220px;
     margin: 14px 0 0 14px;
     height: calc(100vh - 28px);
-    padding: 20px 13px 16px;
+    padding: 20px;
+    overflow: visible;
     z-index: 30;
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 26px;
@@ -393,6 +395,14 @@ a {
   .page {
     grid-column: 2;
     grid-row: 1;
+  }
+}
+
+/* 桌面侧栏通常无需滚动；只有极矮窗口才退回内部滚动，避免裁切常态下的玻璃外溢。 */
+@media (min-width: 900px) and (max-height: 620px) {
+  .app-sidebar {
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 }
 
