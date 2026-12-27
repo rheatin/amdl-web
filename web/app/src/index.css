@@ -26,9 +26,14 @@
   --surface-soft: rgba(255, 248, 236, 0.04);
   --surface-hover: rgba(255, 248, 236, 0.07);
   --card-border: rgba(255, 248, 236, 0.15);
-  --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.055), inset 0 0 0 1px rgba(0, 0, 0, 0.14);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 14px 30px -26px rgba(0, 0, 0, 0.55);
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.16), 0 8px 18px -18px rgba(0, 0, 0, 0.42);
+  --card-edge:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.045),
+    inset 1px 0 0 rgba(255, 255, 255, 0.02),
+    inset -1px 0 0 rgba(255, 255, 255, 0.012),
+    inset 0 0 2px 1px rgba(0, 0, 0, 0.28);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.38), 0 14px 30px -24px rgba(0, 0, 0, 0.72);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 18px -18px rgba(0, 0, 0, 0.55);
   --sidebar-bg: linear-gradient(180deg, rgba(27, 24, 20, 0.9), rgba(18, 16, 13, 0.94));
   --chrome-bg: rgba(22, 20, 17, 0.86);
   --paper-grain: url("/app/paper-grain.svg");
@@ -65,9 +70,14 @@ html:not(.dark) {
   --surface-soft: rgba(255, 252, 245, 0.5);
   --surface-hover: rgba(255, 253, 248, 0.92);
   --card-border: rgba(73, 56, 37, 0.22);
-  --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.68), inset 0 0 0 1px rgba(73, 56, 37, 0.035);
-  --shadow-card: 0 1px 2px rgba(70, 50, 25, 0.07), 0 12px 26px -26px rgba(70, 50, 25, 0.26);
-  --shadow-soft: 0 1px 2px rgba(70, 50, 25, 0.06), 0 6px 16px -18px rgba(70, 50, 25, 0.2);
+  --card-edge:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.38),
+    inset 1px 0 0 rgba(255, 255, 255, 0.32),
+    inset -1px 0 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 2px 1px rgba(70, 50, 25, 0.1);
+  --shadow-card: 0 1px 2px rgba(70, 50, 25, 0.12), 0 12px 26px -24px rgba(70, 50, 25, 0.32);
+  --shadow-soft: 0 1px 2px rgba(70, 50, 25, 0.1), 0 6px 16px -18px rgba(70, 50, 25, 0.24);
   --sidebar-bg: linear-gradient(180deg, rgba(255, 251, 243, 0.9), rgba(243, 235, 221, 0.94));
   --chrome-bg: rgba(248, 242, 232, 0.9);
   --paper-top: #f4ebdc;
