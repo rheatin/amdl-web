@@ -6158,6 +6158,14 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   .np-panel.is-full .np-lyric-line.is-active { font-size: calc(var(--np-lyric-size) * 2); }
 }
 
+/* Inline lyrics transition: let the moving cover/info pass over the column edge instead of clipping. */
+.np.is-lyrics .np-main.is-flipping { overflow: visible !important; }
+.np-main.is-flipping .np-left {
+  position: relative;
+  z-index: 2;
+  overflow: visible !important;
+}
+
 /* ===== Immersive Now Playing chrome ===== */
 .np-top,
 .np-lyrics-inline-head,

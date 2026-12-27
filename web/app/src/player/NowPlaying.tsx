@@ -200,9 +200,10 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     runLayoutChange(() => setPanel(resolved), () => {
       if (resolved === "lyrics" && !lyricsFullRef.current) {
         const inline = document.querySelector<HTMLElement>(".np-lyrics-inline");
+        /* 等左侧封面/信息先完成大半段 FLIP,再让歌词面板淡入,避免面板抢位把过程裁断。 */
         inline?.animate(
           [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "translateY(0)" }],
-          { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+          { duration: 360, delay: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
         );
       }
       if (resolved === "none" && window.matchMedia("(max-width: 860px)").matches) {
