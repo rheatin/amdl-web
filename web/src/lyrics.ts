@@ -889,7 +889,7 @@ function fillTemplate(template: string, meta: TrackLyricsMeta): string {
     });
 }
 
-function parseFlexibleLyrics(text: string, format: CustomLyricSource["format"]): LyricsResult | null {
+export function parseFlexibleLyrics(text: string, format: CustomLyricSource["format"]): LyricsResult | null {
     const trimmed = text.trim();
     if (!trimmed) return null;
     if (format === "ttml" || (format === "auto" && /^<tt[\s>]/i.test(trimmed))) {
@@ -1048,4 +1048,66 @@ export function enabledThirdPartyProviders(): string[] {
         if (c.enabled) list.push(`custom:${c.id}`);
     }
     return list;
+}
+
+/**
+ * 统一歌词解析：Jellyfin 原生与音乐库本地歌词共用同一套回退顺序。
+ *
+ * 自动模式：逐字 > 本地/Jellyfin 原生 > 其它逐行 > 纯文本。
+ * 指定来源：只返回该来源；该来源没有歌词时返回空结果让界面提示换源。
+ */
+export async function resolveLyricsWithProviders(opts: {
+    native: LyricsResult;
+    meta: TrackLyricsMeta;
+    allowThirdParty: boolean;
+    source?: string;
+}): Promise<LyricsResult> {
+    const wanted = (opts.source || "auto").trim() || "auto";
+    const useThirdParty = opts.allowThirdParty && config.lyricsThirdParty;
+    if (!useThirdParty) return opts.native;
+    if (wanted === "jellyfin" || wanted === "local") return opts.native;
+
+    if (wanted !== "auto") {
+        const provider = getLyricProvider(wanted);
+        if (!provider || !provider.enabled) return opts.native;
+        const res = await fetchProviderLyrics(wanted, opts.meta).catch(() => null);
+        if (res?.lines.length) return res;
+        return {
+            synced: false,
+            wordSynced: false,
+            source: wanted,
+            sourceLabel: provider.label,
+            lines: []
+        };
+    }
+
+    const enabled = enabledThirdPartyProviders();
+    const primaryIds = enabled.filter((pid) => pid !== "lrclib");
+    const primary = await Promise.all(
+        primaryIds.map(async (pid) => ({
+            id: pid,
+            res: await fetchProviderLyrics(pid, opts.meta).catch(() => null)
+        }))
+    );
+    const candidates: { id: string; res: LyricsResult }[] = [];
+    if (opts.native.lines.length > 0) candidates.push({ id: "jellyfin", res: opts.native });
+    for (const item of primary) {
+        if (item.res?.lines?.length) candidates.push({ id: item.id, res: item.res });
+    }
+
+    const hasTimed = candidates.some((c) => c.res.synced || c.res.wordSynced);
+    if (!hasTimed && enabled.includes("lrclib")) {
+        const lrc = await fetchProviderLyrics("lrclib", opts.meta).catch(() => null);
+        if (lrc?.lines.length) candidates.push({ id: "lrclib", res: lrc });
+    }
+    if (candidates.length === 0) return opts.native;
+
+    const rank = (c: { id: string; res: LyricsResult }) => {
+        if (c.res.wordSynced) return 300 + providerPriority(c.id);
+        if (c.id === "jellyfin") return 250;
+        if (c.res.synced) return 200 + providerPriority(c.id);
+        return 100 + providerPriority(c.id);
+    };
+    candidates.sort((a, b) => rank(b) - rank(a));
+    return candidates[0].res;
 }

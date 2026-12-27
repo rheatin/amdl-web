@@ -226,7 +226,9 @@ function LocalAlbumDetail({ boot, group }: { boot: LibraryBoot; group: Group }) 
       song: t.song,
       artist: t.artist,
       album: t.album,
-      artwork: coverUrl(t.artwork || group.artwork, 300)
+      artwork: coverUrl(t.artwork || group.artwork, 300),
+      source: "library" as const,
+      durationMs: t.durationMs ?? null
     }));
     if (shuffle) {
       for (let i = list.length - 1; i > 0; i--) {

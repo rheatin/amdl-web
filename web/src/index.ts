@@ -96,7 +96,8 @@ import {
   jellyfinStream,
   jellyfinTracks
 } from "./jellyfin.js";
-import { clearLyricProviderCache, getLyricSourcesPayload, updateLyricSources } from "./lyrics.js";
+import { clearLyricProviderCache, getLyricSourcesPayload, resolveLyricsWithProviders, updateLyricSources } from "./lyrics.js";
+import { readLocalTrackLyrics } from "./locallyrics.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
 import { cached, clearCache, hydrate as hydrateTtlCache, setPersist as persistTtlCache, type CacheSnapshot } from "./ttlcache.js";
 
@@ -668,6 +669,42 @@ function fileIsPresent(file: string): boolean {
         return false;
     }
 }
+
+app.get("/api/library/lyrics", requireAuth, async (req: Request, res: Response) => {
+    const wantedPath = String(req.query["path"] ?? "");
+    if (!wantedPath) {
+        res.status(400).json({ error: "缺少 path" });
+        return;
+    }
+    const track = store.allTracks().find((t) => t.path === wantedPath);
+    if (!track) {
+        res.status(404).json({ error: "不在音乐库中" });
+        return;
+    }
+    const allowThirdParty = String(req.query["third_party"] ?? "") !== "0";
+    const source = String(req.query["source"] ?? "auto").trim() || "auto";
+    try {
+        const local = await readLocalTrackLyrics(track.path).catch(() => null);
+        const native = local
+            ? { ...local, source: "jellyfin", sourceLabel: "本地歌词" }
+            : { synced: false, wordSynced: false, source: "jellyfin", sourceLabel: "本地歌词", lines: [] };
+        res.json(
+            await resolveLyricsWithProviders({
+                native,
+                meta: {
+                    name: track.song || path.basename(track.path),
+                    artist: track.artist || "",
+                    album: track.album || "",
+                    durationMs: track.durationMs ?? null
+                },
+                allowThirdParty,
+                source
+            })
+        );
+    } catch (err) {
+        res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
 
 app.get("/api/library/track", requireAuth, (req: Request, res: Response) => {
     const wanted = String(req.query["path"] ?? "");

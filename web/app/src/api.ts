@@ -335,6 +335,12 @@ export const api = {
     const qs = params.toString();
     return getJson<JfLyrics>(`/api/jellyfin/lyrics/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`);
   },
+  libraryLyrics: (path: string, thirdParty = true, source = "auto") => {
+    const params = new URLSearchParams({ path });
+    if (!thirdParty) params.set("third_party", "0");
+    if (source && source !== "auto") params.set("source", source);
+    return getJson<JfLyrics>(`/api/library/lyrics?${params.toString()}`);
+  },
   lyricSources: () => getJson<LyricSourcesPayload>("/api/lyrics/sources"),
   saveLyricSources: (body: {
     builtin?: Record<string, boolean>;

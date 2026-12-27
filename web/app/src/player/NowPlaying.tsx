@@ -116,6 +116,7 @@ function ListeningRoomStage({ playing }: { playing: boolean }) {
 export function NowPlaying({ player }: { player: PlayerApi }) {
   const p = player;
   const cur = p.current;
+  const isLibraryTrack = cur?.source === "library" && Boolean(cur.path);
   const [prefs] = usePlayerPrefs();
   const [panel, setPanel] = useState<Panel>("none");
   const [lyrics, setLyrics] = useState<JfLyrics | null>(null);
@@ -363,7 +364,17 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   }, [panel]);
 
   useEffect(() => {
-    if (!p.expanded || !cur?.jellyfinId) {
+    if (!p.expanded) {
+      setLyrics(null);
+      setLyricsLoading(false);
+      return;
+    }
+    const request = cur?.jellyfinId
+      ? api.jellyfinLyrics(cur.jellyfinId, prefs.thirdPartyLyrics, lyricSource)
+      : isLibraryTrack && cur?.path
+        ? api.libraryLyrics(cur.path, prefs.thirdPartyLyrics, lyricSource)
+        : null;
+    if (!request) {
       setLyrics(null);
       setLyricsLoading(false);
       return;
@@ -371,12 +382,12 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     let alive = true;
     setLyrics(null);
     setLyricsLoading(true);
-    api.jellyfinLyrics(cur.jellyfinId, prefs.thirdPartyLyrics, lyricSource)
+    request
       .then((data) => { if (alive) setLyrics(data); })
       .catch(() => { if (alive) setLyrics({ synced: false, lines: [] }); })
       .finally(() => { if (alive) setLyricsLoading(false); });
     return () => { alive = false; };
-  }, [p.expanded, cur?.jellyfinId, prefs.thirdPartyLyrics, lyricSource]);
+  }, [p.expanded, cur?.jellyfinId, cur?.path, isLibraryTrack, prefs.thirdPartyLyrics, lyricSource]);
 
   const syncLyricsAt = useCallback((t: number) => {
     const lyr = lyricsRef.current;
@@ -474,16 +485,18 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const fullLyrics = panel === "lyrics" && lyricsFull;
   const inlineLyrics = panel === "lyrics" && !lyricsFull;
   const showPanel = panel === "queue" || fullLyrics;
+  const localLyricLabel = isLibraryTrack ? "本地歌词" : "Jellyfin 原生";
+  const localLyricHint = isLibraryTrack ? "内嵌 / .lrc" : "逐行 / 原生";
   const sourceOptions: { id: string; label: string; hint: string; enabled: boolean }[] = [
-    { id: "auto", label: "自动（逐字优先）", hint: "逐字 → Jellyfin → 其他", enabled: true }
+    { id: "auto", label: "自动（逐字优先）", hint: isLibraryTrack ? "逐字 → 本地 → 其他" : "逐字 → Jellyfin → 其他", enabled: true }
   ];
   if (providers) {
     const tp = prefs.thirdPartyLyrics && providers.serverEnabled;
     for (const b of providers.builtin) {
       sourceOptions.push({
         id: b.id,
-        label: b.label,
-        hint: b.id === "jellyfin" ? "逐行 / 原生" : b.wordCapable ? "逐字优先" : "逐行 / 纯文本",
+        label: b.id === "jellyfin" ? localLyricLabel : b.label,
+        hint: b.id === "jellyfin" ? localLyricHint : b.wordCapable ? "逐字优先" : "逐行 / 纯文本",
         enabled: b.id === "jellyfin" ? true : tp && b.enabled
       });
     }
@@ -498,7 +511,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   } else {
     const tp = prefs.thirdPartyLyrics;
     sourceOptions.push(
-      { id: "jellyfin", label: "Jellyfin 原生", hint: "逐行 / 原生", enabled: true },
+      { id: "jellyfin", label: localLyricLabel, hint: localLyricHint, enabled: true },
       { id: "apple", label: "Apple Music", hint: "逐字优先", enabled: tp },
       { id: "netease", label: "网易云音乐", hint: "逐字优先", enabled: tp },
       { id: "lrclib", label: "LRCLIB", hint: "逐行 / 纯文本", enabled: tp }
@@ -594,8 +607,8 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
             <span key={i} style={{ width: `${58 + ((i * 17) % 34)}%` }} />
           ))}
         </div>
-      ) : !cur.jellyfinId ? (
-        <div className="np-empty">歌词面板目前支持本地音乐（Jellyfin）曲目。</div>
+      ) : !cur.jellyfinId && !isLibraryTrack ? (
+        <div className="np-empty">歌词面板目前支持音乐库与本地音乐（Jellyfin）曲目。</div>
       ) : !lyrics || lyrics.lines.length === 0 ? (
         <div className="np-empty">
           {lyricSource !== "auto"

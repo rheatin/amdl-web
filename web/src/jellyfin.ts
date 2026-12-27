@@ -6,12 +6,8 @@ import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import type { Request, Response as ExpressResponse } from "express";
 import { config } from "./config.js";
 import {
-    enabledThirdPartyProviders,
-    fetchProviderLyrics,
-    getLyricProvider,
-    providerPriority,
-    type LyricLine,
-    type LyricsResult
+    resolveLyricsWithProviders,
+    type LyricLine
 } from "./lyrics.js";
 
 /**
@@ -776,8 +772,7 @@ export async function jellyfinLyrics(id: string, allowThirdParty = true, source 
     return memoize(`lyrics:${id}:${useThirdParty ? "tp" : "native"}:${wanted}`, LYRICS_TTL, async () => {
         const native = await jellyfinNativeLyrics(id);
         const nativeResult: JfLyrics = { ...native, source: "jellyfin", sourceLabel: "Jellyfin" };
-        if (!useThirdParty) return nativeResult;
-        if (wanted === "jellyfin") return nativeResult;
+        if (!useThirdParty || wanted === "jellyfin") return nativeResult;
 
         let meta: ItemInfo | null = null;
         try {
@@ -785,56 +780,18 @@ export async function jellyfinLyrics(id: string, allowThirdParty = true, source 
         } catch {
             return nativeResult;
         }
-        const trackMeta = {
-            id,
-            name: meta.name,
-            artist: meta.artist,
-            album: meta.album,
-            durationMs: meta.durationMs
-        };
-
-        /* 手动指定来源：只取这个来源，不命中时返回空结果让界面提示换源。 */
-        if (wanted !== "auto") {
-            const provider = getLyricProvider(wanted);
-            if (!provider || !provider.enabled) return nativeResult;
-            const res = await fetchProviderLyrics(wanted, trackMeta).catch(() => null);
-            if (res?.lines.length) return res;
-            return {
-                synced: false,
-                wordSynced: false,
-                source: wanted,
-                sourceLabel: provider.label,
-                lines: []
-            };
-        }
-
-        /* 自动模式：逐字优先，其次回退到 Jellyfin 原生，再轮到其它逐行 / 纯文本来源。 */
-        const enabled = enabledThirdPartyProviders();
-        const primaryIds = enabled.filter((pid) => pid !== "lrclib");
-        const primary = await Promise.all(
-            primaryIds.map(async (pid) => ({ id: pid, res: await fetchProviderLyrics(pid, trackMeta).catch(() => null) }))
-        );
-        const candidates: { id: string; res: LyricsResult }[] = [];
-        if (native.lines.length > 0) candidates.push({ id: "jellyfin", res: nativeResult });
-        for (const item of primary) {
-            if (item.res?.lines?.length) candidates.push({ id: item.id, res: item.res });
-        }
-
-        const hasTimed = candidates.some((c) => c.res.synced || c.res.wordSynced);
-        if (!hasTimed && enabled.includes("lrclib")) {
-            const lrc = await fetchProviderLyrics("lrclib", trackMeta).catch(() => null);
-            if (lrc?.lines.length) candidates.push({ id: "lrclib", res: lrc });
-        }
-        if (candidates.length === 0) return nativeResult;
-
-        const rank = (c: { id: string; res: LyricsResult }) => {
-            if (c.res.wordSynced) return 300 + providerPriority(c.id);
-            if (c.id === "jellyfin") return 250;
-            if (c.res.synced) return 200 + providerPriority(c.id);
-            return 100 + providerPriority(c.id);
-        };
-        candidates.sort((a, b) => rank(b) - rank(a));
-        return candidates[0].res;
+        return resolveLyricsWithProviders({
+            native: nativeResult,
+            meta: {
+                id,
+                name: meta.name,
+                artist: meta.artist,
+                album: meta.album,
+                durationMs: meta.durationMs
+            },
+            allowThirdParty,
+            source: wanted
+        });
     });
 }
 
