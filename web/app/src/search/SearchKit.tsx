@@ -201,6 +201,8 @@ export function useCatalogSearch(
 
 export type CatalogSearch = ReturnType<typeof useCatalogSearch>;
 
+const SEARCH_OPTICS = { refraction: 0 };
+
 /** 关键词 + 商店 + 提交。`compact` 去掉标签，用于发现页的横向内联条。 */
 export function SearchForm({
   search,
@@ -231,6 +233,7 @@ export function SearchForm({
         autoComplete="off"
         placeholder="歌名 / 艺人 / 专辑…"
         aria-label="搜索关键词"
+        optics={SEARCH_OPTICS}
         onKeyDown={(e) => {
           if (e.key !== "Enter") return;
           e.preventDefault();

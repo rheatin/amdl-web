@@ -6125,7 +6125,7 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 
 /* ===== Global UX polish ===== */
 /* Keep search field glass from refracting the wrapped row below it on mobile. */
-.search-reveal [data-slot="input-group"] { overflow: hidden; }
+.search-reveal [data-slot="input-group"] { overflow: visible; }
 
 /* Library cards: clear focus + hover affordances for direct album links. */
 .album-art { display: block; color: inherit; text-decoration: none; }
@@ -6165,3 +6165,16 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 
 /* Selection uses the warm accent instead of browser blue. */
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--title); }
+
+/* Now Playing polish: centered mobile player view, readable hint, larger fullscreen lyrics. */
+.np-hint { color: rgba(255, 255, 255, 0.52); }
+@media (max-width: 860px) {
+  .np:not(.is-lyrics):not(.is-queue) .np-main {
+    align-content: center;
+    align-content: safe center;
+  }
+}
+@media (min-width: 861px) {
+  .np-panel.is-full .np-lyric-line { font-size: calc(var(--np-lyric-size) * 1.6); }
+  .np-panel.is-full .np-lyric-line.is-active { font-size: calc(var(--np-lyric-size) * 2); }
+}
