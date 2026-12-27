@@ -556,7 +556,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               disabled={!canSeek}
               aria-current={i === activeLine ? "true" : undefined}
               onClick={() => { if (canSeek) p.seek(line.start as number); }}
-              className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (activeLine >= 0 && i > activeLine && i - activeLine <= 2 ? " is-near" : "") + (!lyrics.synced ? " is-static" : "")}
+              className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (words ? " has-words-line" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (activeLine >= 0 && i > activeLine && i - activeLine <= 2 ? " is-near" : "") + (!lyrics.synced ? " is-static" : "")}
               style={{ "--np-focus": focus.toFixed(3), "--np-dim": dim.toFixed(3) } as CSSProperties}
             >
               <span className={"np-lyric-text" + (words ? " has-words" : "")}>
