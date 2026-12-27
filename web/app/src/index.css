@@ -6672,9 +6672,16 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   color: rgba(255, 255, 255, 0.45);
 }
 @media (max-width: 860px) {
-  .np-source-btn { max-width: 190px; font-size: 10.5px; padding: 3px 7px !important; }
+  .np-source-btn { max-width: 168px; font-size: 10.5px; padding: 3px 7px !important; }
   .np-lyrics-inline-head { gap: 6px; }
-  .np-lyrics-inline-head .np-panel-title { gap: 5px; min-width: 0; }
+  .np-lyrics-inline-head .np-panel-title {
+    display: flex;
+    flex: 0 1 auto;
+    justify-content: center;
+    gap: 0;
+    min-width: 0;
+  }
+  .np-lyrics-inline-head .np-panel-title > span:first-child { display: none; }
   .np-lyrics-inline-head .np-source-menu { left: 50%; transform: translateX(-50%); }
 }
 @media (prefers-reduced-motion: reduce) {
