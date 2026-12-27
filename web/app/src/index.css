@@ -903,17 +903,16 @@ html.is-scrolling::-webkit-scrollbar-thumb:hover {
   height: 30px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(14, 13, 12, 0.66);
+  background: rgba(14, 13, 12, 0.78);
   color: #fff;
   font-size: 11px;
-  backdrop-filter: blur(8px);
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.16s, background-color 0.15s, transform 0.15s;
 }
 .group:hover .shelf-play,
 .group:focus-within .shelf-play { opacity: 1; }
-.shelf-play:hover { background: rgba(14, 13, 12, 0.86); transform: scale(1.06); }
+.shelf-play:hover { background: rgba(14, 13, 12, 0.92); transform: scale(1.06); }
 
 .shelf-art img,
 .card-art img,
@@ -3696,15 +3695,15 @@ body:has(.player.is-on) { padding-bottom: 88px; }
 .jf-card-fav {
   position: absolute;
   top: 8px;
-  right: 8px;
+  left: 8px;
+  right: auto;
   z-index: 2;
   width: 32px;
   height: 32px;
   border-color: rgba(255, 255, 255, 0.14);
-  background: rgba(10, 9, 8, 0.56);
+  background: rgba(10, 9, 8, 0.72);
   color: rgba(255, 255, 255, 0.82);
   opacity: 0.82;
-  backdrop-filter: blur(10px);
 }
 .jf-card-fav svg { width: 16px; height: 16px; }
 .album-card:hover .jf-card-fav,
@@ -3995,7 +3994,9 @@ img.jf-detail-art { object-fit: cover; }
 /* ------------------------------------------------------------ player base */
 .np { overflow: clip; }
 .np-source { flex: 1; min-width: 0; }
-.np-source-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-source { overflow: visible; }
+.np-source-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np .np-source-dot { box-shadow: none !important; }
 button.np-lyric-line {
   display: block;
   width: 100%;
@@ -5482,3 +5483,188 @@ html:not(.dark) .album-count { color: #fff; }
 .np-scrim { background: linear-gradient(180deg, rgba(8, 7, 6, 0.22), rgba(8, 7, 6, 0.72) 62%, #0a0908 100%) !important; }
 .np-panel.is-full { background: linear-gradient(90deg, rgba(10, 9, 8, 0.22) 0%, rgba(10, 9, 8, 0.1) 36%, rgba(10, 9, 8, 0.48) 68%, rgba(10, 9, 8, 0.58) 100%) !important; }
 html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
+
+/* =====================================================================
+   NOW PLAYING — inline lyrics layout
+   Clicking 歌词 reflows the player into one left column:
+   smaller cover on top → title / artist / progress / controls / volume →
+   lyrics. View Transitions animate the cover and info block into place.
+   ===================================================================== */
+.np:not(.is-lyrics-full) .np-art { view-transition-name: np-art; }
+.np:not(.is-lyrics-full) .np-info { view-transition-name: np-info; }
+.np-lyrics-inline { view-transition-name: np-lyrics; }
+
+::view-transition-group(np-art),
+::view-transition-group(np-info) {
+  animation-duration: 0.46s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-group(np-lyrics) {
+  animation-duration: 0.4s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(np-lyrics) { animation: np-vt-lyrics-out 0.2s ease both; }
+::view-transition-new(np-lyrics) { animation: np-vt-lyrics-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes np-vt-lyrics-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes np-vt-lyrics-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.np.is-lyrics .np-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 16px;
+  width: min(600px, calc(100vw - 48px));
+  max-width: 600px;
+  margin: 0 auto 0 clamp(24px, 8vw, 140px);
+  padding: 0 0 52px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+.np.is-lyrics .np-art-wrap {
+  justify-content: flex-start;
+  width: 100%;
+}
+.np.is-lyrics .np-art {
+  width: clamp(210px, 28vh, 300px);
+  border-radius: 20px;
+  box-shadow: 0 26px 64px -30px rgba(0, 0, 0, 0.92);
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.42s ease;
+}
+.np.is-lyrics .np-art-reflection { display: none; }
+.np.is-lyrics .np-info {
+  width: 100%;
+  max-width: 600px;
+}
+.np.is-lyrics .np-title-row {
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 4px;
+}
+.np.is-lyrics .np-title {
+  font-size: clamp(24px, 2.6vw, 34px);
+  line-height: 1.15;
+  -webkit-line-clamp: 2;
+}
+.np.is-lyrics .np-fav {
+  width: 36px;
+  height: 36px;
+  margin-top: 0;
+}
+.np.is-lyrics .np-fav svg { width: 17px; height: 17px; }
+.np.is-lyrics .np-sub { font-size: 14px; }
+.np.is-lyrics .np-progress { margin-top: 16px; }
+.np.is-lyrics .np-controls {
+  justify-content: flex-start;
+  gap: 12px;
+  margin-top: 10px;
+}
+.np.is-lyrics .np-ctl { width: 38px; height: 38px; }
+.np.is-lyrics .np-ctl svg { width: 20px; height: 20px; }
+.np.is-lyrics .np-play { width: 52px; height: 52px; }
+.np.is-lyrics .np-play svg { width: 21px; height: 21px; }
+.np.is-lyrics .np-footer { margin-top: 10px; }
+.np.is-lyrics .np-footer .np-volume .np-range { max-width: 220px; }
+.np.is-lyrics .np-hint { display: none; }
+
+.np-lyrics-inline {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 600px;
+  min-width: 0;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+.np-lyrics-inline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0 8px;
+}
+.np-lyrics-inline-head .np-panel-title {
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13px;
+  font-weight: 600;
+}
+.np-lyrics-inline-head .np-panel-actions { flex: none; }
+.np-lyrics-inline .np-lyrics {
+  gap: 2px;
+  padding: 2px 4px 28px 8px;
+  overflow: visible;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 24px, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 24px, #000 calc(100% - 36px), transparent 100%);
+}
+.np-lyrics-inline .np-lyrics::-webkit-scrollbar { display: none; }
+.np-lyrics-inline .np-lyric-line { font-size: calc(var(--np-lyric-size) + 1px); }
+
+@media (max-width: 860px) {
+  .np.is-lyrics .np-main {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0 20px calc(28px + env(safe-area-inset-bottom));
+    gap: 14px;
+  }
+  .np.is-lyrics .np-art { width: min(48vw, 210px); }
+  .np.is-lyrics .np-title { font-size: 26px; }
+  .np.is-lyrics .np-controls { justify-content: flex-start; }
+  .np.is-lyrics .np-footer .np-volume .np-range { max-width: 220px; }
+  .np-lyrics-inline-head { padding: 10px 0 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np.is-lyrics .np-art,
+  .np.is-lyrics .np-info,
+  .np-lyrics-inline { transition: none !important; }
+}
+
+/* Now Playing is a glass sheet over the page beneath it, not a new opaque scene. */
+.np {
+  background: rgba(8, 7, 6, 0.46) !important;
+  -webkit-backdrop-filter: blur(36px) saturate(1.15) brightness(0.62);
+  backdrop-filter: blur(36px) saturate(1.15) brightness(0.62);
+}
+.np-panel {
+  background: linear-gradient(158deg, rgba(22, 20, 17, 0.42), rgba(10, 9, 8, 0.54)) !important;
+  -webkit-backdrop-filter: blur(30px) saturate(1.3);
+  backdrop-filter: blur(30px) saturate(1.3);
+}
+
+/* Jellyfin track list: keep the header rule inset and the active row indicator unclipped. */
+.item-tracks > .item-section-head {
+  margin: 0 6px;
+  padding: 0 4px 12px;
+}
+.jf-tracklist {
+  gap: 2px;
+  padding: 4px;
+}
+.jf-track {
+  position: relative;
+  border-bottom: 0 !important;
+  border-radius: 12px;
+}
+.jf-track.is-active {
+  border-radius: 12px;
+  box-shadow: none !important;
+}
+.jf-track.is-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+}

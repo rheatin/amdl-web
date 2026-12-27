@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { flushSync } from "react-dom";
 import { api, artUrl, fmtClock } from "../api";
 import type { JfLyrics } from "../types";
 import type { PlayerApi } from "./Player";
@@ -130,6 +131,18 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const pRef = useRef(p);
   pRef.current = p;
   const lastVolumeRef = useRef(0.8);
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
+  const changePanel = (next: Panel | ((prev: Panel) => Panel)) => {
+    const resolved = typeof next === "function" ? next(panelRef.current) : next;
+    const apply = () => setPanel(resolved);
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      doc.startViewTransition(() => { flushSync(apply); });
+    } else {
+      apply();
+    }
+  };
 
   const art = cur?.artwork ? artUrl(cur.artwork, 900) : "";
   const duration = p.duration || (cur?.durationMs ? cur.durationMs / 1000 : 0);
@@ -158,6 +171,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
       const tag = target?.tagName;
       if (e.key === "Escape") {
         if (lyricsFull) setLyricsFull(false);
+        else if (panelRef.current === "lyrics") changePanel("none");
         else pRef.current.setExpanded(false);
         return;
       }
@@ -175,9 +189,9 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
         e.preventDefault();
         curPlayer.seek(curPlayer.time + 5);
       } else if (e.key.toLowerCase() === "l") {
-        setPanel((v) => (v === "lyrics" ? "none" : "lyrics"));
+        changePanel((v) => (v === "lyrics" ? "none" : "lyrics"));
       } else if (e.key.toLowerCase() === "q") {
-        setPanel((v) => (v === "queue" ? "none" : "queue"));
+        changePanel((v) => (v === "queue" ? "none" : "queue"));
       }
     };
     window.addEventListener("keydown", onKey);
@@ -227,6 +241,47 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   if (!p.expanded || !cur) return null;
 
   const fullLyrics = panel === "lyrics" && lyricsFull;
+  const inlineLyrics = panel === "lyrics" && !lyricsFull;
+  const showPanel = panel === "queue" || fullLyrics;
+  const lyricsView = (
+    <div
+      className="np-lyrics"
+      onWheel={() => { manualScrollUntilRef.current = Date.now() + 4000; }}
+      onTouchMove={() => { manualScrollUntilRef.current = Date.now() + 4000; }}
+    >
+      {lyricsLoading ? (
+        <div className="np-lyrics-skeleton" aria-label="正在读取歌词">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <span key={i} style={{ width: `${58 + ((i * 17) % 34)}%` }} />
+          ))}
+        </div>
+      ) : !cur.jellyfinId ? (
+        <div className="np-empty">歌词面板目前支持本地音乐（Jellyfin）曲目。</div>
+      ) : !lyrics || lyrics.lines.length === 0 ? (
+        <div className="np-empty">这首歌暂时没有歌词。</div>
+      ) : (
+        lyrics.lines.map((line, i) => {
+          const canSeek = lyrics.synced && line.start !== null && line.start !== undefined;
+          const distance = activeLine >= 0 ? Math.abs(i - activeLine) : 99;
+          const focus = activeLine < 0 ? 0.62 : Math.pow(Math.max(0, 1 - distance / 7), 1.4);
+          return (
+            <button
+              type="button"
+              key={`${i}-${line.start ?? "x"}`}
+              ref={i === activeLine ? activeRef : undefined}
+              disabled={!canSeek}
+              aria-current={i === activeLine ? "true" : undefined}
+              onClick={() => { if (canSeek) p.seek(line.start as number); }}
+              className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (activeLine >= 0 && i > activeLine && i - activeLine <= 2 ? " is-near" : "") + (!lyrics.synced ? " is-static" : "")}
+              style={{ "--np-focus": focus.toFixed(3) } as CSSProperties}
+            >
+              <span className="np-lyric-text">{line.text}</span>
+            </button>
+          );
+        })
+      )}
+    </div>
+  );
   const tiltArt = (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === "touch" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const el = e.currentTarget;
@@ -246,22 +301,18 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     el.style.removeProperty("--sheen-y");
   };
   return (
-    <div className={"np" + (p.playing ? " is-playing" : "") + (fullLyrics ? " is-lyrics-full" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
-      <div className="np-bg" style={art ? { backgroundImage: `url("${art}")` } : undefined} />
-      <div className="np-aura" aria-hidden />
-      <div className="np-scrim" />
-
+    <div className={"np" + (p.playing ? " is-playing" : "") + (inlineLyrics ? " is-lyrics" : "") + (fullLyrics ? " is-lyrics-full" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
       <header className="np-top">
         <div className="np-source">
           <span className={"np-source-dot" + (p.playing ? " is-playing" : "")} />
           <span className="np-source-label">{sourceLabel}</span>
         </div>
         <div className="np-top-actions">
-          <button type="button" className={"np-pill" + (panel === "queue" ? " is-active" : "")} title="播放队列 (Q)" aria-keyshortcuts="Q" onClick={() => setPanel(panel === "queue" ? "none" : "queue")}>
+          <button type="button" className={"np-pill" + (panel === "queue" ? " is-active" : "")} title="播放队列 (Q)" aria-keyshortcuts="Q" onClick={() => changePanel(panel === "queue" ? "none" : "queue")}>
             <Icon path="M4 6h16M4 12h16M4 18h10" className="h-4 w-4" />
             队列 {p.queue.length > 1 ? `· ${p.queue.length}` : ""}
           </button>
-          <button type="button" className={"np-pill" + (panel === "lyrics" ? " is-active" : "")} title="歌词 (L)" aria-keyshortcuts="L" onClick={() => setPanel(panel === "lyrics" ? "none" : "lyrics")}>
+          <button type="button" className={"np-pill" + (panel === "lyrics" ? " is-active" : "")} title="歌词 (L)" aria-keyshortcuts="L" onClick={() => changePanel(panel === "lyrics" ? "none" : "lyrics")}>
             <Icon path="M4 6h16M4 12h10M4 18h7" className="h-4 w-4" />
             歌词
           </button>
@@ -271,7 +322,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
         </div>
       </header>
 
-      <div className="np-main">
+      <div className={"np-main" + (inlineLyrics ? " has-lyrics" : "")}>
         <div className="np-art-wrap">
           <button
             type="button"
@@ -379,9 +430,53 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
             <div className="np-hint">Esc 收起 · 空格播放 · ←/→ 快进 5 秒 · L 歌词 · Q 队列</div>
           </div>
         </div>
+
+        {inlineLyrics ? (
+          <section className="np-lyrics-inline" aria-label="歌词">
+            <div className="np-lyrics-inline-head">
+              <div className="np-panel-title">
+                <span>歌词</span>
+                {!lyricsLoading && lyrics && lyrics.lines.length > 0 ? (
+                  <span className="np-panel-badge">{lyrics.synced ? "逐行同步" : "纯文本"}</span>
+                ) : null}
+              </div>
+              <div className="np-panel-actions">
+                <button
+                  type="button"
+                  className="np-size-btn"
+                  aria-label="缩小歌词"
+                  onClick={() => setLyricSize((v) => (v === "lg" ? "md" : "sm"))}
+                >
+                  A-
+                </button>
+                <button
+                  type="button"
+                  className="np-size-btn"
+                  aria-label="放大歌词"
+                  onClick={() => setLyricSize((v) => (v === "sm" ? "md" : "lg"))}
+                >
+                  A+
+                </button>
+                <button
+                  type="button"
+                  className="np-icon-btn"
+                  aria-label="全屏歌词"
+                  title="全屏歌词"
+                  onClick={() => setLyricsFull(true)}
+                >
+                  <Icon path="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" className="h-4 w-4" />
+                </button>
+                <button type="button" className="np-panel-close" aria-label="关闭歌词" onClick={() => changePanel("none")}>
+                  <Icon path="M6 6l12 12M18 6 6 18" className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            {lyricsView}
+          </section>
+        ) : null}
       </div>
 
-      {panel !== "none" ? (
+      {showPanel ? (
         <aside className={"np-panel" + (panel === "lyrics" ? " np-panel-lyrics" : "") + (fullLyrics ? " is-full" : "")} aria-label={panel === "queue" ? "播放队列" : "歌词"}>
           {fullLyrics ? <ListeningRoomStage playing={p.playing} /> : null}
           <div className="np-panel-head">
@@ -464,43 +559,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               })}
             </div>
           ) : (
-            <div
-              className="np-lyrics"
-              onWheel={() => { manualScrollUntilRef.current = Date.now() + 4000; }}
-              onTouchMove={() => { manualScrollUntilRef.current = Date.now() + 4000; }}
-            >
-              {lyricsLoading ? (
-                <div className="np-lyrics-skeleton" aria-label="正在读取歌词">
-                  {Array.from({ length: 7 }).map((_, i) => (
-                    <span key={i} style={{ width: `${58 + ((i * 17) % 34)}%` }} />
-                  ))}
-                </div>
-              ) : !cur.jellyfinId ? (
-                <div className="np-empty">歌词面板目前支持本地音乐（Jellyfin）曲目。</div>
-              ) : !lyrics || lyrics.lines.length === 0 ? (
-                <div className="np-empty">这首歌暂时没有歌词。</div>
-              ) : (
-                lyrics.lines.map((line, i) => {
-                  const canSeek = lyrics.synced && line.start !== null && line.start !== undefined;
-                  const distance = activeLine >= 0 ? Math.abs(i - activeLine) : 99;
-                  const focus = activeLine < 0 ? 0.62 : Math.pow(Math.max(0, 1 - distance / 7), 1.4);
-                  return (
-                    <button
-                      type="button"
-                      key={`${i}-${line.start ?? "x"}`}
-                      ref={i === activeLine ? activeRef : undefined}
-                      disabled={!canSeek}
-                      aria-current={i === activeLine ? "true" : undefined}
-                      onClick={() => { if (canSeek) p.seek(line.start as number); }}
-                      className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (activeLine >= 0 && i > activeLine && i - activeLine <= 2 ? " is-near" : "") + (!lyrics.synced ? " is-static" : "")}
-                      style={{ "--np-focus": focus.toFixed(3) } as CSSProperties}
-                    >
-                      <span className="np-lyric-text">{line.text}</span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
+            lyricsView
           )}
           {fullLyrics ? (
             <div className="np-fullbar">
