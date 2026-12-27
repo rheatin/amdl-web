@@ -972,7 +972,8 @@ export function GlassLayer({
           outline: clear && outline ? { ...outline, width: Math.max(0, o?.outlineWidth ?? 1) } : undefined,
           surface,
           edgeClear: 0.2,
-          cursorLight: o?.cursorLight ?? true,
+          /* 关闭随鼠标移动的边缘聚光灯，避免玻璃控件出现跟随光斑。 */
+          cursorLight: false,
           pointerLight: true,
           // What the rim of clear glass mirrors: the page around it. Tinted glass mirrors nothing.
           reflection: !clear ? undefined : {

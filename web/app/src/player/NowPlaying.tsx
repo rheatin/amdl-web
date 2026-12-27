@@ -121,6 +121,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsFull, setLyricsFull] = useState(false);
   const [chromeHidden, setChromeHidden] = useState(false);
+  const [volOpen, setVolOpen] = useState(false);
   const [mounted, setMounted] = useState(p.expanded);
   const [shown, setShown] = useState(false);
   const [lyricSize, setLyricSize] = useState<LyricSize>(() => {
@@ -136,6 +137,9 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const pRef = useRef(p);
   pRef.current = p;
   const lastVolumeRef = useRef(0.8);
+  const volOpenRef = useRef(volOpen);
+  volOpenRef.current = volOpen;
+  const volRef = useRef<HTMLDivElement>(null);
   const chromeTimerRef = useRef<number | null>(null);
   const panelRef = useRef(panel);
   panelRef.current = panel;
@@ -240,6 +244,19 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   }, [p.volume]);
 
   useEffect(() => {
+    if (!volOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (volRef.current && !volRef.current.contains(e.target as Node)) setVolOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [volOpen]);
+
+  useEffect(() => {
+    setVolOpen(false);
+  }, [panel, p.expanded]);
+
+  useEffect(() => {
     if (!p.expanded) return;
     showChrome();
     return () => {
@@ -259,6 +276,10 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
       const tag = target?.tagName;
       showChrome();
       if (e.key === "Escape") {
+        if (volOpenRef.current) {
+          setVolOpen(false);
+          return;
+        }
         if (lyricsFull) changeLyricsFull(false);
         else if (panelRef.current === "lyrics") changePanel("none");
         else pRef.current.setExpanded(false);
@@ -517,7 +538,49 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               aria-label="播放进度"
               style={{ "--np-fill": `${progressPct}%` } as CSSProperties}
             />
-            <span className="np-time">{fmtClock(duration)}</span>
+            <span className="np-time np-time-duration">{fmtClock(duration)}</span>
+            <div className={"np-volume" + (volOpen ? " is-open" : "") + (p.volume <= 0.001 ? " is-muted" : "")} ref={volRef}>
+              <button
+                type="button"
+                className="np-vol-btn"
+                aria-label={p.volume <= 0.001 ? "音量（已静音）" : `音量 ${Math.round(volumePct)}%`}
+                aria-haspopup="dialog"
+                aria-expanded={volOpen}
+                title="音量"
+                onClick={() => setVolOpen((v) => !v)}
+              >
+                <Icon path={p.volume <= 0.001 ? "M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6" : "M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14"} className="h-4 w-4" />
+              </button>
+              {volOpen && (
+                <div className="np-vol-pop" role="dialog" aria-label="音量">
+                  <button
+                    type="button"
+                    className="np-vol-value"
+                    title={p.volume <= 0.001 ? "取消静音" : "静音"}
+                    aria-label={p.volume <= 0.001 ? "取消静音" : "静音"}
+                    onClick={() => {
+                      if (p.volume <= 0.001) p.setVolume(lastVolumeRef.current || 0.8);
+                      else p.setVolume(0);
+                    }}
+                  >
+                    {Math.round(volumePct)}%
+                  </button>
+                  <div className="np-vol-slider">
+                    <input
+                      type="range"
+                      className="np-range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={p.volume}
+                      onChange={(e) => p.setVolume(Number(e.target.value))}
+                      aria-label="音量"
+                      style={{ "--np-fill": `${volumePct}%` } as CSSProperties}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="np-controls">
@@ -552,32 +615,6 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
           </div>
 
           <div className="np-footer">
-            <div className={"np-volume" + (p.volume <= 0.001 ? " is-muted" : "")}>
-              <button
-                type="button"
-                className="np-vol-btn"
-                aria-label={p.volume <= 0.001 ? "取消静音" : "静音"}
-                onClick={() => {
-                  if (p.volume <= 0.001) p.setVolume(lastVolumeRef.current || 0.8);
-                  else p.setVolume(0);
-                }}
-              >
-                <Icon path={p.volume <= 0.001 ? "M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6" : "M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14"} className="h-4 w-4" />
-              </button>
-              <input
-                type="range"
-                className="np-range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={p.volume}
-                onChange={(e) => p.setVolume(Number(e.target.value))}
-                aria-label="音量"
-                style={{ "--np-fill": `${volumePct}%` } as CSSProperties}
-              />
-              <span className="np-vol-value" aria-hidden="true">{Math.round(volumePct)}%</span>
-            </div>
-
             <div className="np-hint">Esc 收起 · 空格播放 · ←/→ 快进 5 秒 · L 歌词 · Q 队列</div>
           </div>
         </div>

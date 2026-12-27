@@ -805,7 +805,7 @@ export function GlassSlideToConfirm({
             // what lies around it: only that part is uploaded.
             part: true,
           },
-          cursorLight: true,
+          cursorLight: false,
           pointerLight: true,
           // With `mirror`, what the thumb's rim mirrors while it is held (clear): the page around the track.
           reflection: live.current.mirror

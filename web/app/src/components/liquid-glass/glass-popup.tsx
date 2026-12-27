@@ -860,7 +860,7 @@ function createMorph(matchWidth: boolean, opening: GlassPopupOpening, from: Glas
       borderWidth: card > 0 ? LINE.width : undefined,
       surface,
       edgeClear: 0.2,
-      cursorLight: card < 0.5,
+      cursorLight: false,
       // The light may spill past the surface's edge, never past the control's.
       glow: s.lit && (s.blob && !s.parted && s.lit.blob ? { ...s.lit, halo: { around: 'blob' as const, amount: s.out * s.lit.spill } } : s.lit),
       refraction: {

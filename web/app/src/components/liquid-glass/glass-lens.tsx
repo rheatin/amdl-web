@@ -380,7 +380,7 @@ export function GlassLens({ value, disabled = false }: GlassLensProps) {
             blurEdge: lerp(2.2, 4, frost),
             frost,
           },
-          cursorLight: true,
+          cursorLight: false,
           pointerLight: true,
           // What the lens's rim mirrors while it travels (clear): the page around the options.
           reflection: {
