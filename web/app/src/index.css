@@ -3397,7 +3397,17 @@ body:has(.player.is-on) { padding-bottom: 88px; }
 }
 .np-lyric-line.is-active { color: #fff; font-weight: 600; transform: translateX(4px); }
 .np-lyric-line.is-static { color: rgba(255, 255, 255, 0.74); }
-.np-empty { padding: 20px 4px; color: rgba(255, 255, 255, 0.5); font-size: 13px; line-height: 1.6; }
+.np-empty {
+  align-self: center;
+  width: 100%;
+  max-width: 42ch;
+  margin: auto 0;
+  padding: 32px 12px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: center;
+}
 
 @media (max-width: 860px) {
   .np-top { padding: 14px 16px; }

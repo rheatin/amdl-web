@@ -415,7 +415,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const inlineLyrics = panel === "lyrics" && !lyricsFull;
   const showPanel = panel === "queue" || fullLyrics;
   const sourceOptions: { id: string; label: string; hint: string; enabled: boolean }[] = [
-    { id: "auto", label: "自动（逐字优先）", hint: "智能", enabled: true }
+    { id: "auto", label: "自动（逐字优先）", hint: "逐字 → Jellyfin → 其他", enabled: true }
   ];
   if (providers) {
     const tp = prefs.thirdPartyLyrics && providers.serverEnabled;

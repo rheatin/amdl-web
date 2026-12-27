@@ -808,7 +808,7 @@ export async function jellyfinLyrics(id: string, allowThirdParty = true, source 
             };
         }
 
-        /* 自动模式：所有启用的第三方来源并行探测，逐字优先，其次逐行，再纯文本。 */
+        /* 自动模式：逐字优先，其次回退到 Jellyfin 原生，再轮到其它逐行 / 纯文本来源。 */
         const enabled = enabledThirdPartyProviders();
         const primaryIds = enabled.filter((pid) => pid !== "lrclib");
         const primary = await Promise.all(
@@ -827,8 +827,12 @@ export async function jellyfinLyrics(id: string, allowThirdParty = true, source 
         }
         if (candidates.length === 0) return nativeResult;
 
-        const rank = (c: { id: string; res: LyricsResult }) =>
-            (c.res.wordSynced ? 300 : c.res.synced ? 200 : 100) + providerPriority(c.id);
+        const rank = (c: { id: string; res: LyricsResult }) => {
+            if (c.res.wordSynced) return 300 + providerPriority(c.id);
+            if (c.id === "jellyfin") return 250;
+            if (c.res.synced) return 200 + providerPriority(c.id);
+            return 100 + providerPriority(c.id);
+        };
         candidates.sort((a, b) => rank(b) - rank(a));
         return candidates[0].res;
     });
