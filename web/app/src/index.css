@@ -5515,34 +5515,40 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 }
 
 .np.is-lyrics .np-main {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 16px;
-  width: min(600px, calc(100vw - 48px));
-  max-width: 600px;
-  margin: 0 auto 0 clamp(24px, 8vw, 140px);
-  padding: 0 0 52px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "art lyrics"
+    "info lyrics";
+  align-items: start;
+  justify-content: center;
+  column-gap: clamp(24px, 4vw, 64px);
+  row-gap: 16px;
+  width: 100%;
+  max-width: 1180px;
+  padding: 6px clamp(24px, 5vw, 72px) 36px;
+  overflow: hidden;
 }
 .np.is-lyrics .np-art-wrap {
+  grid-area: art;
+  align-self: start;
   justify-content: flex-start;
   width: 100%;
+  max-width: 420px;
 }
 .np.is-lyrics .np-art {
-  width: clamp(210px, 28vh, 300px);
+  width: min(100%, clamp(230px, 32vh, 330px));
   border-radius: 20px;
   box-shadow: 0 26px 64px -30px rgba(0, 0, 0, 0.92);
   transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.42s ease;
 }
 .np.is-lyrics .np-art-reflection { display: none; }
 .np.is-lyrics .np-info {
+  grid-area: info;
+  align-self: start;
   width: 100%;
-  max-width: 600px;
+  max-width: 420px;
 }
 .np.is-lyrics .np-title-row {
   align-items: center;
@@ -5576,20 +5582,27 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 .np.is-lyrics .np-hint { display: none; }
 
 .np-lyrics-inline {
+  grid-area: lyrics;
+  align-self: stretch;
+  justify-self: end;
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 600px;
+  max-width: 520px;
   min-width: 0;
-  padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  min-height: 0;
+  padding-left: clamp(16px, 2.4vw, 28px);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
 }
 .np-lyrics-inline-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0 8px;
+  margin-bottom: 6px;
+  padding: 2px 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .np-lyrics-inline-head .np-panel-title {
   color: rgba(255, 255, 255, 0.86);
@@ -5598,29 +5611,56 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 }
 .np-lyrics-inline-head .np-panel-actions { flex: none; }
 .np-lyrics-inline .np-lyrics {
+  flex: 1 1 auto;
+  min-height: 0;
   gap: 2px;
-  padding: 2px 4px 28px 8px;
-  overflow: visible;
-  scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 24px, #000 calc(100% - 36px), transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0, #000 24px, #000 calc(100% - 36px), transparent 100%);
+  padding: 4px 6px 28px 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 40px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 40px), transparent 100%);
 }
 .np-lyrics-inline .np-lyrics::-webkit-scrollbar { display: none; }
 .np-lyrics-inline .np-lyric-line { font-size: calc(var(--np-lyric-size) + 1px); }
 
 @media (max-width: 860px) {
   .np.is-lyrics .np-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 14px;
     width: 100%;
     max-width: none;
     margin: 0;
     padding: 0 20px calc(28px + env(safe-area-inset-bottom));
-    gap: 14px;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
+  .np.is-lyrics .np-art-wrap { width: 100%; max-width: none; }
   .np.is-lyrics .np-art { width: min(48vw, 210px); }
+  .np.is-lyrics .np-info { max-width: none; }
   .np.is-lyrics .np-title { font-size: 26px; }
   .np.is-lyrics .np-controls { justify-content: flex-start; }
   .np.is-lyrics .np-footer .np-volume .np-range { max-width: 220px; }
+  .np-lyrics-inline {
+    max-width: none;
+    align-self: stretch;
+    padding: 4px 0 0;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    overflow: visible;
+  }
   .np-lyrics-inline-head { padding: 10px 0 8px; }
+  .np-lyrics-inline .np-lyrics {
+    flex: none;
+    overflow: visible;
+    padding: 2px 4px 28px 8px;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 20px, #000 calc(100% - 24px), transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 20px, #000 calc(100% - 24px), transparent 100%);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .np.is-lyrics .np-art,
@@ -5628,32 +5668,70 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   .np-lyrics-inline { transition: none !important; }
 }
 
-/* Now Playing is a glass sheet over the page beneath it, not a new opaque scene. */
+/* Now Playing slides up from the bottom and slides back down when dismissed. */
 .np {
   background: rgba(8, 7, 6, 0.46) !important;
   -webkit-backdrop-filter: blur(36px) saturate(1.15) brightness(0.62);
   backdrop-filter: blur(36px) saturate(1.15) brightness(0.62);
+  transform: translate3d(0, 104%, 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  will-change: transform, opacity;
 }
-.np-panel {
-  background: linear-gradient(158deg, rgba(22, 20, 17, 0.42), rgba(10, 9, 8, 0.54)) !important;
-  -webkit-backdrop-filter: blur(30px) saturate(1.3);
-  backdrop-filter: blur(30px) saturate(1.3);
+.np.is-open {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  pointer-events: auto;
 }
 
-/* Jellyfin track list: keep the header rule inset and the active row indicator unclipped. */
+/* Queue panel keeps a readable dark glass surface and shifts the page content away. */
+.np-panel:not(.is-full) {
+  background: linear-gradient(158deg, rgba(24, 21, 17, 0.9), rgba(11, 10, 9, 0.95)) !important;
+  border: 1px solid rgba(255, 248, 236, 0.15) !important;
+  box-shadow: 0 28px 80px -30px rgba(0, 0, 0, 0.86), var(--card-edge) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.2);
+  backdrop-filter: blur(28px) saturate(1.2);
+}
+.np.is-queue .np-panel { animation: np-queue-panel-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes np-queue-panel-in {
+  from { opacity: 0; transform: translate3d(16px, 0, 0) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (min-width: 1101px) {
+  .np.is-queue .np-main { padding-right: calc(min(390px, 34vw) + 48px); }
+}
+@media (max-width: 1100px) {
+  .np.is-queue .np-main { opacity: 0.2; pointer-events: none; }
+}
+
+/* Jellyfin track list: flat rows inside item cards; standalone lists keep their own card. */
 .item-tracks > .item-section-head {
-  margin: 0 6px;
-  padding: 0 4px 12px;
+  margin: 0 12px 10px;
+  padding: 0 0 10px;
+}
+.jf-more > .item-section-head {
+  margin: 0 0 18px;
+  padding-bottom: 12px;
 }
 .jf-tracklist {
   gap: 2px;
   padding: 4px;
+}
+.item-tracks > .jf-tracklist {
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible;
 }
 .jf-track {
   position: relative;
   border-bottom: 0 !important;
   border-radius: 12px;
 }
+.item-tracks > .jf-tracklist .jf-track { padding: 10px 12px; }
 .jf-track.is-active {
   border-radius: 12px;
   box-shadow: none !important;
@@ -5667,4 +5745,38 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   width: 3px;
   border-radius: 999px;
   background: var(--accent);
+}
+@media (max-width: 640px) {
+  .item-tracks > .item-section-head { margin: 0 10px 8px; padding: 0 0 8px; }
+}
+
+/* Subtle enter motion for freshly mounted lists and cards. */
+@keyframes ui-rise-in {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: none; }
+}
+.cover-wall,
+.job-list,
+.jf-grid,
+.jf-artist-grid,
+.album-grid,
+.jf-tracklist,
+.empty-state,
+.jf-empty,
+.discover-spotlight,
+.settings-section { animation: ui-rise-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .np { transition: none; transform: none; opacity: 1; pointer-events: auto; }
+  .np.is-queue .np-panel,
+  .cover-wall,
+  .job-list,
+  .jf-grid,
+  .jf-artist-grid,
+  .album-grid,
+  .jf-tracklist,
+  .empty-state,
+  .jf-empty,
+  .discover-spotlight,
+  .settings-section { animation: none !important; }
 }

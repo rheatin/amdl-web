@@ -118,6 +118,8 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const [lyrics, setLyrics] = useState<JfLyrics | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsFull, setLyricsFull] = useState(false);
+  const [mounted, setMounted] = useState(p.expanded);
+  const [shown, setShown] = useState(false);
   const [lyricSize, setLyricSize] = useState<LyricSize>(() => {
     try {
       const saved = window.localStorage.getItem(LYRIC_SIZE_KEY);
@@ -133,15 +135,27 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const lastVolumeRef = useRef(0.8);
   const panelRef = useRef(panel);
   panelRef.current = panel;
-  const changePanel = (next: Panel | ((prev: Panel) => Panel)) => {
-    const resolved = typeof next === "function" ? next(panelRef.current) : next;
-    const apply = () => setPanel(resolved);
+  const lyricsFullRef = useRef(lyricsFull);
+  lyricsFullRef.current = lyricsFull;
+  const runViewTransition = (apply: () => void) => {
     const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
     if (doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      doc.startViewTransition(() => { flushSync(apply); });
+      try {
+        doc.startViewTransition(() => { flushSync(apply); });
+      } catch {
+        apply();
+      }
     } else {
       apply();
     }
+  };
+  const changePanel = (next: Panel | ((prev: Panel) => Panel)) => {
+    const resolved = typeof next === "function" ? next(panelRef.current) : next;
+    runViewTransition(() => setPanel(resolved));
+  };
+  const changeLyricsFull = (next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved = typeof next === "function" ? next(lyricsFullRef.current) : next;
+    runViewTransition(() => setLyricsFull(resolved));
   };
 
   const art = cur?.artwork ? artUrl(cur.artwork, 900) : "";
@@ -170,7 +184,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (e.key === "Escape") {
-        if (lyricsFull) setLyricsFull(false);
+        if (lyricsFull) changeLyricsFull(false);
         else if (panelRef.current === "lyrics") changePanel("none");
         else pRef.current.setExpanded(false);
         return;
@@ -238,7 +252,26 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     activeRef.current.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [activeLine, panel, lyricsFull]);
 
-  if (!p.expanded || !cur) return null;
+  const hasTrack = Boolean(cur);
+  useEffect(() => {
+    if (p.expanded && hasTrack) {
+      setMounted(true);
+      let raf2 = 0;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setShown(true));
+      });
+      return () => {
+        cancelAnimationFrame(raf1);
+        cancelAnimationFrame(raf2);
+      };
+    }
+    setShown(false);
+    const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => setMounted(false), reduce ? 0 : 480);
+    return () => window.clearTimeout(timer);
+  }, [p.expanded, hasTrack]);
+
+  if (!mounted || !cur) return null;
 
   const fullLyrics = panel === "lyrics" && lyricsFull;
   const inlineLyrics = panel === "lyrics" && !lyricsFull;
@@ -301,7 +334,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     el.style.removeProperty("--sheen-y");
   };
   return (
-    <div className={"np" + (p.playing ? " is-playing" : "") + (inlineLyrics ? " is-lyrics" : "") + (fullLyrics ? " is-lyrics-full" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
+    <div className={"np" + (p.playing ? " is-playing" : "") + (shown ? " is-open" : "") + (inlineLyrics ? " is-lyrics" : "") + (fullLyrics ? " is-lyrics-full" : "") + (panel === "queue" ? " is-queue" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
       <header className="np-top">
         <div className="np-source">
           <span className={"np-source-dot" + (p.playing ? " is-playing" : "")} />
@@ -462,7 +495,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
                   className="np-icon-btn"
                   aria-label="全屏歌词"
                   title="全屏歌词"
-                  onClick={() => setLyricsFull(true)}
+                  onClick={() => changeLyricsFull(true)}
                 >
                   <Icon path="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" className="h-4 w-4" />
                 </button>
@@ -511,7 +544,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
                     aria-label={lyricsFull ? "退出全屏歌词" : "全屏歌词"}
                     aria-pressed={lyricsFull}
                     title={lyricsFull ? "退出全屏歌词 (Esc)" : "全屏歌词"}
-                    onClick={() => setLyricsFull((v) => !v)}
+                    onClick={() => changeLyricsFull((v) => !v)}
                   >
                     <Icon path={lyricsFull ? "M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6" : "M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"} className="h-4 w-4" />
                   </button>
