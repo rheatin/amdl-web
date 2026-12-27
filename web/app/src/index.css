@@ -5929,20 +5929,7 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 .album-card:nth-child(4n + 2) .album-art.no-art::before { filter: blur(30px) hue-rotate(38deg) saturate(1.2); }
 .album-card:nth-child(4n + 3) .album-art.no-art::before { filter: blur(30px) hue-rotate(-28deg) saturate(1.15); }
 .album-card:nth-child(4n + 4) .album-art.no-art::before { filter: blur(30px) hue-rotate(72deg) saturate(1.1); }
-/* Artist placeholders: plain monochrome Gaussian blur, never tinted. */
-.jf-artist-art.no-art,
-.jf-artist-fallback {
-  background: #262524 !important;
-}
-.jf-artist-art.no-art::before,
-.jf-artist-fallback::before {
-  background:
-    radial-gradient(48% 48% at 32% 28%, rgba(255, 255, 255, 0.16), transparent 72%),
-    radial-gradient(52% 52% at 70% 74%, rgba(255, 255, 255, 0.08), transparent 74%),
-    linear-gradient(145deg, #353433, #252423 58%, #1c1b1a) !important;
-  filter: blur(30px) !important;
-  transform: scale(1.12);
-}
+/* Artist placeholders intentionally reuse the shared ambient-cover fallback above. */
 :is(.album-art-fallback, .jf-artist-initial, .card-art.no-art > span, .jf-track-art > span) {
   position: relative;
   z-index: 1;
