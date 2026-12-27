@@ -135,7 +135,6 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   pRef.current = p;
   const lastVolumeRef = useRef(0.8);
   const chromeTimerRef = useRef<number | null>(null);
-  const chromeHeldRef = useRef(false);
   const panelRef = useRef(panel);
   panelRef.current = panel;
   const lyricsFullRef = useRef(lyricsFull);
@@ -146,27 +145,19 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     if (chromeTimerRef.current !== null) window.clearTimeout(chromeTimerRef.current);
     chromeTimerRef.current = window.setTimeout(() => {
       chromeTimerRef.current = null;
-      if (!chromeHeldRef.current) setChromeHidden(true);
+      setChromeHidden(true);
     }, delay);
   }, []);
   const showChrome = useCallback((delay = 2800) => {
     setChromeHidden(false);
-    if (chromeHeldRef.current) {
-      if (chromeTimerRef.current !== null) {
-        window.clearTimeout(chromeTimerRef.current);
-        chromeTimerRef.current = null;
-      }
-      return;
-    }
     scheduleChromeHide(delay);
   }, [scheduleChromeHide]);
   const holdChrome = (held: boolean) => {
-    chromeHeldRef.current = held;
     if (held) showChrome();
     else scheduleChromeHide();
   };
   const chromeActivity = () => {
-    if (!chromeHeldRef.current) showChrome();
+    showChrome();
   };
   const runLayoutChange = (apply: () => void, after?: () => void) => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

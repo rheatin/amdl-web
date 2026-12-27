@@ -765,12 +765,15 @@ export async function jellyfinLyrics(id: string): Promise<JfLyrics> {
         } catch {
             return nativeResult;
         }
-        const { apple, lrclib } = await fetchThirdPartyLyrics({
-            name: meta.name,
-            artist: meta.artist,
-            album: meta.album,
-            durationMs: meta.durationMs
-        });
+        const { apple, lrclib } = await fetchThirdPartyLyrics(
+            {
+                name: meta.name,
+                artist: meta.artist,
+                album: meta.album,
+                durationMs: meta.durationMs
+            },
+            { skipLrclib: native.lines.length > 0 && native.synced }
+        );
 
         /* 逐字 Apple Music 质量最高；否则保留原生同步歌词；再退到 Apple 逐行 / LRCLIB。 */
         if (apple?.lines.length && apple.wordSynced) return apple;

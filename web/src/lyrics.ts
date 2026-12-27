@@ -456,10 +456,11 @@ async function fetchLrclibLyrics(meta: TrackLyricsMeta): Promise<LyricsResult | 
  * Apple 逐字命中时不再请求 LRCLIB；Apple 只有逐行时也优先 Apple。
  */
 export async function fetchThirdPartyLyrics(
-    meta: TrackLyricsMeta
+    meta: TrackLyricsMeta,
+    options: { skipLrclib?: boolean } = {}
 ): Promise<{ apple: LyricsResult | null; lrclib: LyricsResult | null }> {
     const apple = await fetchAppleLyrics(meta).catch(() => null);
-    if (apple?.synced) return { apple, lrclib: null };
+    if (apple?.synced || options.skipLrclib) return { apple, lrclib: null };
     const lrclib = await fetchLrclibLyrics(meta).catch(() => null);
     return { apple, lrclib };
 }
