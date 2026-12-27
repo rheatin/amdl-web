@@ -2131,7 +2131,7 @@ function PlaylistDialog({
                 type="submit"
                 size="sm"
                 material="tinted"
-                className="h-10 shrink-0 accent-solid px-4 text-white"
+                className="h-9 shrink-0 accent-solid px-4 text-white"
                 disabled={!name.trim() || creating || Boolean(busyId)}
               >
                 {creating ? "创建中…" : hasTracks ? "新建并加入" : "新建"}

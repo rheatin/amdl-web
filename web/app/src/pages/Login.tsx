@@ -115,7 +115,7 @@ export function Login({ boot }: { boot: LoginBoot }) {
           <GlassButton
             material="tinted"
             size="lg"
-            className="mt-2 h-12 w-full justify-center accent-solid text-white"
+            className="mt-2 h-10 w-full justify-center accent-solid text-white"
             onClick={() => submit()}
           >
             {pending ? "请稍候…" : firstRun ? "创建并登录" : "登录"}

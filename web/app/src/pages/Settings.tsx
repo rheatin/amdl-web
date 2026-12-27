@@ -194,21 +194,21 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                     : null;
                 return (
                   <div key={g.title} className="settings-group">
-                    <h3 className="mb-3 text-[12px] font-semibold tracking-[0.08em] text-[var(--muted)]">{g.title}</h3>
+                    <h3 className="text-[12px] font-semibold tracking-[0.06em] text-[var(--muted)]">{g.title}</h3>
                     {g.title === "歌词" ? (
                       <>
-                        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
                           {bools.map(renderField)}
                           <p className="hidden self-end pb-3 text-[11px] leading-5 text-[var(--dim)] lg:block">
                             歌词写入音频标签；需要独立文件时再开「另存 .lrc」。
                           </p>
                         </div>
-                        <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
                           {rest.map(renderField)}
                         </div>
                       </>
                     ) : (
-                      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-3">
                         {list.map(renderField)}
                         {note && <p className="hidden self-end pb-3 text-[11px] leading-5 text-[var(--dim)] lg:block">{note}</p>}
                       </div>
@@ -255,15 +255,15 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
 
             <section className="settings-section" id="tfa">
               <div className="settings-section-head"><h2>提交 Apple 2FA 验证码</h2></div>
-              <p className="mb-4 text-[12px] leading-6 text-[var(--muted)]">
+              <p className="mb-3 text-[12px] leading-5 text-[var(--muted)]">
                 wrapper-lite 需要重新验证 Apple 账号时，在这里填入手机上收到的验证码即可，无需登录 NAS 改文件。
               </p>
-              <form onSubmit={submit2fa} className="flex flex-wrap items-end gap-3">
+              <form onSubmit={submit2fa} className="flex flex-wrap items-end gap-2.5">
                 <label className="w-full sm:w-52">
-                  <span className="mb-2 block text-[12px] text-[var(--muted)]">验证码</span>
-                  <GlassInput size="lg" className="w-full" value={code} onValueChange={setCode} inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码" />
+                  <span className="mb-1.5 block text-[12px] font-medium text-[var(--muted)]">验证码</span>
+                  <GlassInput size="md" className="w-full" value={code} onValueChange={setCode} inputMode="numeric" autoComplete="one-time-code" placeholder="6 位验证码" />
                 </label>
-                <GlassButton type="submit" material="tinted" className="h-11 accent-solid px-5 text-white">提交</GlassButton>
+                <GlassButton type="submit" size="lg" material="tinted" className="h-9 accent-solid px-4 text-white">提交</GlassButton>
                 {tfa && <span className="text-[12px] text-[var(--muted)]">{tfa}</span>}
               </form>
             </section>
@@ -308,9 +308,9 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
         {dirty.length > 0 && (
           <div className="settings-savebar">
             <span className="settings-savebar-note" aria-live="polite">{message || `${dirty.length} 项未保存`}</span>
-            <GlassButton size="sm" onClick={revert}>放弃</GlassButton>
+            <GlassButton size="md" onClick={revert}>放弃</GlassButton>
             <GlassButton
-              size="sm"
+              size="md"
               material="tinted"
               className="accent-solid text-white"
               onClick={() => void save()}
@@ -368,9 +368,10 @@ function FieldControl({ field, value, onChange, dirty, className = "" }: { field
     const shown = hasEmpty && value === "" ? "__none" : value;
     return (
       <div className={rootClass}>
-        <span className="mb-2 block text-[12px] text-[var(--muted)]">{meta.label}</span>
+        <span className="mb-1.5 block text-[12px] font-medium text-[var(--muted)]">{meta.label}</span>
         <GlassSelect
           label=""
+          size="md"
           value={shown || undefined}
           placeholder="未设置 · 默认"
           onValueChange={(v) => onChange(!v || v === "__none" ? "" : v)}
@@ -383,9 +384,9 @@ function FieldControl({ field, value, onChange, dirty, className = "" }: { field
   }
   return (
     <label className={rootClass}>
-      <span className="mb-2 block text-[12px] text-[var(--muted)]">{meta.label}{meta.unit ? `（${meta.unit}）` : ""}</span>
+      <span className="mb-1.5 block text-[12px] font-medium text-[var(--muted)]">{meta.label}{meta.unit ? `（${meta.unit}）` : ""}</span>
       <GlassInput
-        size="lg"
+        size="md"
         className="w-full"
         value={value}
         onValueChange={onChange}

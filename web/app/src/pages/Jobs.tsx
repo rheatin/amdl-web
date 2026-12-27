@@ -355,12 +355,13 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
               </div>
               <GlassSelect
                 label=""
+                size="lg"
                 value={region || "__default"}
                 onValueChange={(v) => setRegion(!v || v === "__default" ? "" : v)}
                 options={boot.regions.map((o) => ({ value: o.value || "__default", label: o.value ? o.label : "跟随链接" }))}
                 className="w-full sm:w-48"
               />
-              <GlassButton type="submit" material="tinted" className="h-12 accent-solid px-6 text-white" disabled={busy}>
+              <GlassButton type="submit" material="tinted" className="h-10 accent-solid px-6 text-white" disabled={busy}>
                 {busy ? "解析中…" : /^https?:\/\/(music|classical)\.apple\.com\//i.test(url.trim()) ? "加入队列" : "搜索"}
               </GlassButton>
             </div>
@@ -368,7 +369,7 @@ export function Jobs({ boot }: { boot: JobsBoot }) {
               <div className="job-option-line">
                 <JobOptionChip label="目标区没有时自动找等价记录（有下错风险）" checked={autoMatch} onChange={setAutoMatch} />
                 <GlassPopover from="top">
-                  <GlassPopoverTrigger className="h-6 w-6 shrink-0 px-0 text-[11px]" aria-label="自动匹配说明" title="自动匹配说明">?</GlassPopoverTrigger>
+                  <GlassPopoverTrigger className="!h-7 !w-7 shrink-0 !px-0 text-[11px]" aria-label="自动匹配说明" title="自动匹配说明">?</GlassPopoverTrigger>
                   <GlassPopoverContent>
                     <div className="w-64 p-4">
                       <GlassPopoverTitle className="text-sm font-semibold">自动匹配</GlassPopoverTitle>

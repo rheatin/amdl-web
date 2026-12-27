@@ -17,9 +17,17 @@ import type { GlassTempo } from './engine'
 import { GlassPopupAnchor, GlassPopupSurface, useGlassPopup } from './glass-popup'
 
 export type GlassSelectOption = { value: string; label: ReactNode; disabled?: boolean }
+export type GlassSelectSize = 'sm' | 'md' | 'lg'
+
+const sizes: Record<GlassSelectSize, { box: string; trigger: string; icon: string }> = {
+  sm: { box: 'h-8', trigger: 'pr-2.5 pl-3 text-[12px]', icon: 'size-3.5' },
+  md: { box: 'h-9', trigger: 'pr-3 pl-4 text-[13px]', icon: 'size-4' },
+  lg: { box: 'h-10', trigger: 'pr-3.5 pl-4 text-[13px]', icon: 'size-4' },
+}
 
 export type GlassSelectProps = {
   label: ReactNode
+  size?: GlassSelectSize
   options: GlassSelectOption[]
   value?: string | null
   defaultValue?: string | null
@@ -32,8 +40,9 @@ export type GlassSelectProps = {
   className?: string
 }
 
-export function GlassSelect({ label, options, value, defaultValue, onValueChange, placeholder, disabled, name, tempo, className = '' }: GlassSelectProps) {
+export function GlassSelect({ label, size = 'md', options, value, defaultValue, onValueChange, placeholder, disabled, name, tempo, className = '' }: GlassSelectProps) {
   const popup = useGlassPopup({ matchWidth: true, tempo })
+  const s = sizes[size]
   const controlled = value !== undefined ? { value } : {}
   const initial = defaultValue !== undefined ? { defaultValue } : {}
   /* 空 label 不再占一行：任务/搜索的横向条里，select 要和 48px 输入框同高同底。 */
@@ -48,15 +57,15 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
       disabled={disabled}
       name={name}
     >
-      <div className={`flex w-64 flex-col ${hasLabel ? 'gap-2' : ''} ${className}`}>
+      <div className={`flex w-64 flex-col ${hasLabel ? 'gap-1.5' : ''} ${className}`}>
         {hasLabel && <SelectLabel className="text-[12px] font-medium text-neutral-900 dark:text-white">{label}</SelectLabel>}
         <SelectTrigger
           data-glass-host=""
-          className="flex h-12 w-full cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/60 pr-4 pl-5 text-[13px] font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
+          className={`flex ${s.box} w-full cursor-pointer items-center justify-between rounded-full border border-black/10 bg-white/60 font-medium text-neutral-900 outline-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:bg-white/10 dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900 ${s.trigger}`}
         >
           <GlassPopupAnchor popup={popup} />
           <SelectValue />
-          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 opacity-60">
+          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`${s.icon} shrink-0 opacity-60`}>
             <path d="m6 9 6 6 6-6" />
           </svg>
         </SelectTrigger>
@@ -64,18 +73,18 @@ export function GlassSelect({ label, options, value, defaultValue, onValueChange
       <SelectContent
         data-glass-popup=""
         data-glass-skip=""
-        sideOffset={12}
-        className="rounded-3xl p-1.5 text-[13px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
+        sideOffset={8}
+        className="rounded-2xl p-1 text-[13px] text-neutral-900 outline-none data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900"
       >
         <GlassPopupSurface popup={popup} />
-        <SelectList className="max-h-72 overflow-y-auto rounded-[18px] outline-none">
+        <SelectList className="max-h-64 overflow-y-auto rounded-xl outline-none">
           {options.map((o, i) => (
             <SelectItem
               key={o.value}
               value={o.value}
               disabled={o.disabled}
               style={{ '--glass-i': i } as CSSProperties}
-              className="relative flex h-10 cursor-pointer items-center rounded-2xl px-3.5 font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-black/8 data-[selected]:font-semibold dark:data-[highlighted]:bg-white/12"
+              className="relative flex h-8 cursor-pointer items-center rounded-xl px-3 text-[13px] font-medium outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-black/8 data-[selected]:font-semibold dark:data-[highlighted]:bg-white/12"
             >
               {o.label}
             </SelectItem>

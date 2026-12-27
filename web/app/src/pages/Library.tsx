@@ -124,7 +124,7 @@ export function Library({ boot }: { boot: LibraryBoot }) {
               <GlassInput size="lg" className="w-full" value={filter} onValueChange={setFilter} placeholder="筛选歌名 / 艺人 / 专辑…" />
             </div>
             <GlassMenu>
-              <GlassMenuTrigger className="library-sort-trigger h-11 shrink-0 px-4 text-[12px]">
+              <GlassMenuTrigger className="library-sort-trigger h-10 shrink-0 px-4 text-[12px]">
                 排序<span className="hidden sm:inline"> · {sort === "recent" ? "最近" : sort === "album" ? "专辑" : "艺人"}</span>
               </GlassMenuTrigger>
               <GlassMenuContent align="end">
