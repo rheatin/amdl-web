@@ -143,7 +143,10 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const beforeArt = artRef.current?.getBoundingClientRect();
     const beforeInfo = infoRef.current?.getBoundingClientRect();
+    const mainEl = document.querySelector<HTMLElement>(".np-main");
+    mainEl?.classList.add("is-flipping");
     flushSync(apply);
+    window.setTimeout(() => mainEl?.classList.remove("is-flipping"), reduce ? 0 : 520);
     if (reduce) return;
     const flip = (el: HTMLElement | null, before: DOMRect | undefined, scale: boolean) => {
       if (!el || !before) return;
