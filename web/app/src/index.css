@@ -5923,8 +5923,8 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 }
 
 /* ---- Now Playing: final typography, centering and motion polish ---- */
-.np-main.is-flipping .np-art,
-.np-main.is-flipping .np-info {
+.np-main[data-flipping] .np-art,
+.np-main[data-flipping] .np-info {
   transition: none !important;
 }
 
@@ -6159,8 +6159,8 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 }
 
 /* Inline lyrics transition: let the moving cover/info pass over the column edge instead of clipping. */
-.np.is-lyrics .np-main.is-flipping { overflow: visible !important; }
-.np-main.is-flipping .np-left {
+.np.is-lyrics .np-main[data-flipping] { overflow: visible !important; }
+.np-main[data-flipping] .np-left {
   position: relative;
   z-index: 2;
   overflow: visible !important;

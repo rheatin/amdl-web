@@ -171,9 +171,10 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     const beforeArt = artRef.current?.getBoundingClientRect();
     const beforeInfo = infoRef.current?.getBoundingClientRect();
     const mainEl = document.querySelector<HTMLElement>(".np-main");
-    mainEl?.classList.add("is-flipping");
+    /* React controls className on .np-main; a data attribute survives re-renders during the FLIP. */
+    mainEl?.setAttribute("data-flipping", "1");
     flushSync(apply);
-    window.setTimeout(() => mainEl?.classList.remove("is-flipping"), reduce ? 0 : 520);
+    window.setTimeout(() => mainEl?.removeAttribute("data-flipping"), reduce ? 0 : 520);
     if (reduce) return;
     const flip = (el: HTMLElement | null, before: DOMRect | undefined, scale: boolean) => {
       if (!el || !before || before.width < 1 || before.height < 1) return;
@@ -203,7 +204,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
         /* 等左侧封面/信息先完成大半段 FLIP,再让歌词面板淡入,避免面板抢位把过程裁断。 */
         inline?.animate(
           [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "translateY(0)" }],
-          { duration: 360, delay: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
+          { duration: 340, delay: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
         );
       }
       if (resolved === "none" && window.matchMedia("(max-width: 860px)").matches) {
