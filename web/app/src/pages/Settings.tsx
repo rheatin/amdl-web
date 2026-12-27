@@ -301,7 +301,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               <Row k="信任反向代理" v={rt.trustProxy ? "是" : "否"} note="TRUST_PROXY" />
               <Row k="出网代理" v={rt.proxy || "直连（未设置）"} note="HTTP_PROXY / HTTPS_PROXY" />
               <Row k="时区" v={rt.tz || "（未设置 TZ，容器默认 UTC）"} note="TZ" />
-              <Row k="第三方歌词" v={rt.lyricsThirdParty ? "服务端允许（Apple Music + LRCLIB）" : "服务端已关闭（仅 Jellyfin 原生）"} note="LYRICS_THIRD_PARTY" />
+              <Row k="第三方歌词" v={rt.lyricsThirdParty ? "服务端允许（Apple / 网易云 / LRCLIB / 自定义）" : "服务端已关闭（仅 Jellyfin 原生）"} note="LYRICS_THIRD_PARTY" />
               <Row k="队列" v={`进行中 ${boot.queue.running} · 等待 ${boot.queue.pending}`} />
             </dl>
           </section>
@@ -316,7 +316,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
                 <div className="pref-row">
                   <div className="pref-copy">
                     <div className="pref-title">第三方歌词</div>
-                    <p className="pref-desc">Apple Music 逐字歌词优先，LRCLIB 兜底；关闭后只用 Jellyfin 原生歌词。</p>
+                    <p className="pref-desc">Apple Music / 网易云逐字优先，LRCLIB 兜底；关闭后只用 Jellyfin 原生歌词。</p>
                     {!rt.lyricsThirdParty && (
                       <p className="pref-warn">服务端 LYRICS_THIRD_PARTY=false，当前仅使用 Jellyfin 原生歌词。</p>
                     )}

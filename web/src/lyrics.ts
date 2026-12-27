@@ -293,7 +293,7 @@ function scoreCandidate(meta: TrackLyricsMeta, candidate: ItunesSong): number {
     if (artist && candArtist) {
         if (artist === candArtist || candArtist.includes(artist) || artist.includes(candArtist)) score += 4;
         else if (artistParts(meta.artist).some((p) => candArtist.includes(p) || p.includes(candArtist))) score += 2;
-        else score -= 2;
+        else return -1;
     }
 
     const duration = meta.durationMs || 0;
@@ -726,7 +726,7 @@ function neteaseScore(meta: TrackLyricsMeta, song: NeteaseSong): number {
     if (artist && candArtist) {
         if (artist === candArtist || candArtist.includes(artist) || artist.includes(candArtist)) score += 4;
         else if (artistParts(meta.artist).some((p) => candArtist.includes(p) || p.includes(candArtist))) score += 2;
-        else score -= 2;
+        else return -1;
     }
     const dur = meta.durationMs || 0;
     const candDur = song.duration || 0;
