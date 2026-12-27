@@ -5850,7 +5850,7 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   .np-panel.is-full .np-lyric-line.is-active { font-size: calc(var(--np-lyric-size) * 1.32); }
 }
 
-/* ---- Missing artwork: soft Gaussian-blurred ambient covers ---- */
+/* ---- Missing artwork: plain no-cover card surface (no colored ambient layers) ---- */
 :is(
   .shelf-art-fallback,
   .spotlight-fallback,
@@ -5869,8 +5869,11 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  color: rgba(255, 255, 255, 0.86) !important;
-  background: #2b2520 !important;
+  background: var(--surface-soft) !important;
+  border: 1px solid var(--card-border) !important;
+  box-shadow: var(--card-edge), var(--shadow-soft) !important;
+  color: var(--muted) !important;
+  text-shadow: none !important;
 }
 :is(
   .shelf-art-fallback,
@@ -5886,21 +5889,7 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   .np-room-cover-fallback,
   .chart-song-art,
   .job-art
-)::before {
-  content: "";
-  position: absolute;
-  inset: -32%;
-  z-index: -2;
-  pointer-events: none;
-  background:
-    radial-gradient(42% 46% at 20% 24%, color-mix(in srgb, var(--accent, #e6cfaa) 82%, transparent), transparent 70%),
-    radial-gradient(40% 44% at 82% 18%, rgba(214, 126, 92, 0.64), transparent 72%),
-    radial-gradient(56% 52% at 68% 84%, rgba(94, 122, 190, 0.56), transparent 74%),
-    radial-gradient(46% 44% at 16% 80%, rgba(188, 112, 154, 0.5), transparent 74%),
-    linear-gradient(145deg, #3b3025, #27231e 58%, #201c18);
-  filter: blur(28px) saturate(1.25);
-  transform: scale(1.12);
-}
+)::before,
 :is(
   .shelf-art-fallback,
   .spotlight-fallback,
@@ -5916,29 +5905,21 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   .chart-song-art,
   .job-art
 )::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.13), transparent 42%, rgba(0, 0, 0, 0.28));
+  content: none !important;
+  display: none !important;
 }
 :is(.jf-artist-art.no-art, .jf-artist-fallback) {
   border-radius: 50%;
 }
-.album-card:nth-child(4n + 2) .album-art.no-art::before { filter: blur(30px) hue-rotate(38deg) saturate(1.2); }
-.album-card:nth-child(4n + 3) .album-art.no-art::before { filter: blur(30px) hue-rotate(-28deg) saturate(1.15); }
-.album-card:nth-child(4n + 4) .album-art.no-art::before { filter: blur(30px) hue-rotate(72deg) saturate(1.1); }
-/* Artist placeholders intentionally reuse the shared ambient-cover fallback above. */
 :is(.album-art-fallback, .jf-artist-initial, .card-art.no-art > span, .jf-track-art > span) {
   position: relative;
   z-index: 1;
-  color: rgba(255, 255, 255, 0.88) !important;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.36);
+  color: var(--muted) !important;
+  text-shadow: none !important;
 }
 :is(.spotlight-fallback, .shelf-art-fallback, .jf-cover-fallback, .jf-artist-fallback, .jf-detail-art.no-art, .item-art.no-art) {
-  color: rgba(255, 255, 255, 0.88) !important;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.36);
+  color: var(--muted) !important;
+  text-shadow: none !important;
 }
 
 /* ---- Now Playing: final typography, centering and motion polish ---- */
