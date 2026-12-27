@@ -196,7 +196,7 @@ export function Nav({ base, user, current, queue }: NavProps) {
           </a>
 
           <div className="sidebar-footer-tools">
-            <CommandPalette base={base} full />
+            <CommandPalette base={base} full onOpen={() => setOpen(false)} />
             <ThemeToggle className="sidebar-theme-toggle" />
           </div>
 

@@ -6122,3 +6122,19 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 @media (max-width: 640px) {
   .local-track { grid-template-columns: 26px 36px minmax(0, 1fr) 28px 28px; }
 }
+
+/* ===== Global UX polish ===== */
+/* Keep search field glass from refracting the wrapped row below it on mobile. */
+.search-reveal [data-slot="input-group"] { overflow: hidden; }
+
+/* Library cards: clear focus + hover affordances for direct album links. */
+.album-art { display: block; color: inherit; text-decoration: none; }
+.album-art:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.album-title a, .album-artist a { color: inherit; text-decoration: none; transition: color .18s ease; }
+.album-card:hover .album-title a, .album-title a:hover, .album-artist a:hover { color: var(--accent-text); }
+
+/* Mobile Jellyfin detail: keep favorite next to the hero instead of orphaning a row. */
+@media (max-width: 640px) {
+  .jf-detail-hero { position: relative; }
+  .jf-detail-hero .jf-hero-fav { position: absolute; top: 14px; right: 14px; z-index: 4; }
+}

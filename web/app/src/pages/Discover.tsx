@@ -268,7 +268,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
           <div className="min-w-0 shrink-0">
             <h1 className="text-[34px] font-semibold tracking-[-0.03em]">发现</h1>
             <div className="mt-1 text-[13px] text-[var(--muted)]">
-              每日更新{updated ? ` · ${updated} 更新` : ""}
+              每日更新{updated ? ` · 更新于 ${updated}` : ""}
             </div>
           </div>
 

@@ -44,7 +44,7 @@ const CATALOG_KIND: Record<string, string> = {
 };
 
 /** 全站命令中心：Ctrl/Cmd+K 打开，支持页面、播放动作、本地音乐与 Apple 目录搜索。 */
-export function CommandPalette({ base, full = false }: { base: string; full?: boolean }) {
+export function CommandPalette({ base, full = false, onOpen }: { base: string; full?: boolean; onOpen?: () => void }) {
   const { boot } = useNav();
   const player = usePlayer();
   const [open, setOpen] = useState(false);
@@ -235,7 +235,10 @@ export function CommandPalette({ base, full = false }: { base: string; full?: bo
         }
         aria-label="打开命令中心（Ctrl+K）"
         title="命令中心 · Ctrl+K"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          onOpen?.();
+          setOpen(true);
+        }}
       >
         <svg viewBox="0 0 24 24" className={full ? "h-3.5 w-3.5" : "h-4 w-4"} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <circle cx="11" cy="11" r="6.5" />
