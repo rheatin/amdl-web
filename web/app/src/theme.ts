@@ -80,6 +80,28 @@ const ROOT_KEYS = [
   "--np-accent-text"
 ] as const;
 
+function rgbParts(value: string): [number, number, number] | null {
+  const m = value.match(/\d+(?:\.\d+)?/g);
+  if (!m || m.length < 3) return null;
+  return [Number(m[0]), Number(m[1]), Number(m[2])];
+}
+
+/** 浅色纸面上的封面色需要压暗，否则浅色强调色在白纸上对比不足。 */
+function paperAccent(accent: ArtAccent): ArtAccent {
+  const parts = rgbParts(accent.base);
+  if (!parts) return accent;
+  const max = Math.max(parts[0], parts[1], parts[2]) || 1;
+  const ink = parts.map((v) => Math.round((v / max) * 132 + 18));
+  const text = ink.map((v) => Math.round(v * 0.7 + 28));
+  return {
+    base: `rgb(${ink[0]} ${ink[1]} ${ink[2]})`,
+    soft: `rgba(${ink[0]}, ${ink[1]}, ${ink[2]}, 0.12)`,
+    line: `rgba(${ink[0]}, ${ink[1]}, ${ink[2]}, 0.38)`,
+    glow: `rgba(${ink[0]}, ${ink[1]}, ${ink[2]}, 0.10)`,
+    text: `rgb(${text[0]} ${text[1]} ${text[2]})`
+  };
+}
+
 /** 把封面色写入根节点，导航、玻璃卡片与播放器共享同一组材质 token。 */
 export function applyRootAccent(accent: ArtAccent | null): void {
   if (typeof document === "undefined") return;
@@ -88,14 +110,15 @@ export function applyRootAccent(accent: ArtAccent | null): void {
     for (const key of ROOT_KEYS) root.style.removeProperty(key);
     return;
   }
-  root.style.setProperty("--accent", accent.base);
-  root.style.setProperty("--accent-soft", accent.soft);
-  root.style.setProperty("--accent-line", accent.line);
-  root.style.setProperty("--accent-glow", accent.glow);
-  root.style.setProperty("--accent-text", accent.text);
-  root.style.setProperty("--np-accent", accent.base);
-  root.style.setProperty("--np-accent-soft", accent.soft);
-  root.style.setProperty("--np-accent-line", accent.line);
-  root.style.setProperty("--np-accent-glow", accent.glow);
-  root.style.setProperty("--np-accent-text", accent.text);
+  const tuned = root.classList.contains("dark") ? accent : paperAccent(accent);
+  root.style.setProperty("--accent", tuned.base);
+  root.style.setProperty("--accent-soft", tuned.soft);
+  root.style.setProperty("--accent-line", tuned.line);
+  root.style.setProperty("--accent-glow", tuned.glow);
+  root.style.setProperty("--accent-text", tuned.text);
+  root.style.setProperty("--np-accent", tuned.base);
+  root.style.setProperty("--np-accent-soft", tuned.soft);
+  root.style.setProperty("--np-accent-line", tuned.line);
+  root.style.setProperty("--np-accent-glow", tuned.glow);
+  root.style.setProperty("--np-accent-text", tuned.text);
 }

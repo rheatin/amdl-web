@@ -9,6 +9,7 @@ import {
 } from "../components/liquid-glass/glass-dropdown-menu";
 import { CommandPalette } from "./CommandPalette";
 import { Brand } from "./Brand";
+import { ThemeToggle, useTheme } from "./ThemeToggle";
 import { useNav } from "../nav";
 
 type NavProps = {
@@ -66,6 +67,7 @@ export function Nav({ base, user, current, queue }: NavProps) {
   const items = boot.features?.jellyfin === false ? ITEMS.filter((it) => it.key !== "jellyfin") : ITEMS;
   const [open, setOpen] = useState(false);
   const [health, setHealth] = useState<RuntimeStatus | null>(null);
+  const { theme, toggle: toggleTheme } = useTheme();
   const q = queue || { pending: 0, running: 0 };
   const initial = (user || "账").slice(0, 1).toUpperCase();
 
@@ -130,6 +132,7 @@ export function Nav({ base, user, current, queue }: NavProps) {
           <span className={"mobile-queue-dot" + (q.running ? " is-live" : "")} />
           <span className="font-mono">{q.running}/{q.pending}</span>
         </a>
+        <ThemeToggle className="mobile-theme-toggle" />
       </header>
 
       {open && <button type="button" className="nav-scrim" aria-label="关闭导航" onClick={close} />}
@@ -137,11 +140,14 @@ export function Nav({ base, user, current, queue }: NavProps) {
       <aside id="app-sidebar" className={"app-sidebar" + (open ? " is-open" : "")} aria-label="主导航">
         <div className="sidebar-head">
           <Brand href={base || "/"} />
-          <button type="button" className="sidebar-close" aria-label="关闭导航" onClick={close}>
-            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
-              <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
-            </svg>
-          </button>
+          <div className="sidebar-head-actions">
+            <ThemeToggle />
+            <button type="button" className="sidebar-close" aria-label="关闭导航" onClick={close}>
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+                <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         <nav className="side-nav">
@@ -204,6 +210,9 @@ export function Nav({ base, user, current, queue }: NavProps) {
               </svg>
             </GlassDropdownMenuTrigger>
             <GlassDropdownMenuContent align="start">
+              <GlassDropdownMenuItem onSelect={toggleTheme}>
+                {theme === "dark" ? "切换到浅色模式" : "切换到深色模式"}
+              </GlassDropdownMenuItem>
               <GlassDropdownMenuItem
                 destructive
                 onSelect={async () => {

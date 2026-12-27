@@ -5,6 +5,7 @@ import type { Boot } from "../boot";
 type LoginBoot = Extract<Boot, { path: "login" }>;
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassInput } from "../components/liquid-glass/glass-input";
+import { ThemeToggle } from "../shell/ThemeToggle";
 
 export function Login({ boot }: { boot: LoginBoot }) {
   const [username, setUsername] = useState("");
@@ -29,6 +30,7 @@ export function Login({ boot }: { boot: LoginBoot }) {
 
   return (
     <div className="login-page">
+      <ThemeToggle className="login-theme-toggle" />
       <div className="login-inner">
         <div className="login-brand">
           <span

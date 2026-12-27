@@ -2051,11 +2051,7 @@ function PlaylistDialog({
       <GlassDialogContent
         tint={0.78}
         blur={14}
-        dim={0.5}
-        optics={{
-          tintColor: "#0a0908",
-          dark: { tint: 0.78, tintColor: "#0a0908", borderColor: "#ffffff", borderAlpha: 0.16 }
-        }}
+        dim={0.42}
         className="playlist-dialog !w-[min(92vw,440px)] !p-0"
       >
         <div className="playlist-dialog-body">
@@ -2115,10 +2111,6 @@ function PlaylistDialog({
               <GlassInput
                 className="!w-full min-w-0 flex-1 text-[var(--fg)]"
                 blur={8}
-                optics={{
-                  tintColor: "#0a0908",
-                  dark: { tint: 0.6, tintColor: "#0a0908", borderColor: "#ffffff", borderAlpha: 0.16 }
-                }}
                 value={name}
                 onValueChange={setName}
                 placeholder="例如：夜跑歌单"

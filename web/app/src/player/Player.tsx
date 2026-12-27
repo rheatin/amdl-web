@@ -73,10 +73,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const current = index >= 0 ? queue[index] || null : null;
   const accentSrc = current?.artwork ? artUrl(current.artwork, 96) : "";
   const accent = useArtworkAccent(accentSrc);
+  const [themeTick, setThemeTick] = useState(0);
+
+  useEffect(() => {
+    const onTheme = () => setThemeTick((v) => v + 1);
+    window.addEventListener("amdl-theme", onTheme);
+    return () => window.removeEventListener("amdl-theme", onTheme);
+  }, []);
 
   useEffect(() => {
     applyRootAccent(accent);
-  }, [accent]);
+  }, [accent, themeTick]);
 
   useEffect(() => {
     queueRef.current = queue;

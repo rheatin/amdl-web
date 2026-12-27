@@ -48,7 +48,7 @@ This repository provides the web UI, job orchestration and Docker builds. FairPl
 ### Interface and interaction
 
 - **React SPA**: Vite + React 19 + Tailwind v4 + Liquid Glass components (WebGL2 with CSS frosted fallback).
-- **Unified visual language**: warm black + champagne gold, floating sidebar, glass page headers, glass empty/error states, mobile layouts.
+- **Unified visual language**: dark and light paper themes with a paper-grain background, flat paper cards (no spherical glow blobs) and Liquid Glass controls, floating sidebar, mobile layouts; the theme toggle lives in the sidebar, mobile top bar, login page and account menu, persisted locally.
 - **Soft navigation**: in-app links do not reload the page and playback continues; shared-cover View Transitions; errors fall back to a full page load.
 - **Command center**: `Ctrl/Cmd+K` for quick page navigation plus layered action / page / local music / Apple catalog search.
 - **Details**: skeletons, keyboard focus rings, reduced-motion support, auto-hiding scrollbars, cover hover feedback, mobile inspector drawer.
