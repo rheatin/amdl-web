@@ -132,7 +132,6 @@ export function Nav({ base, user, current, queue }: NavProps) {
           <span className={"mobile-queue-dot" + (q.running ? " is-live" : "")} />
           <span className="font-mono">{q.running}/{q.pending}</span>
         </a>
-        <ThemeToggle className="mobile-theme-toggle" />
       </header>
 
       {open && <button type="button" className="nav-scrim" aria-label="关闭导航" onClick={close} />}
@@ -140,14 +139,11 @@ export function Nav({ base, user, current, queue }: NavProps) {
       <aside id="app-sidebar" className={"app-sidebar" + (open ? " is-open" : "")} aria-label="主导航">
         <div className="sidebar-head">
           <Brand href={base || "/"} />
-          <div className="sidebar-head-actions">
-            <ThemeToggle />
-            <button type="button" className="sidebar-close" aria-label="关闭导航" onClick={close}>
-              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
-                <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
-              </svg>
-            </button>
-          </div>
+          <button type="button" className="sidebar-close" aria-label="关闭导航" onClick={close}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+              <path d="m6 6 12 12M18 6 6 18" strokeLinecap="round" />
+            </svg>
+          </button>
         </div>
 
         <nav className="side-nav">
@@ -199,7 +195,10 @@ export function Nav({ base, user, current, queue }: NavProps) {
             <span className="side-runtime-text">{healthLine(health)}</span>
           </a>
 
-          <CommandPalette base={base} full />
+          <div className="sidebar-footer-tools">
+            <CommandPalette base={base} full />
+            <ThemeToggle className="sidebar-theme-toggle" />
+          </div>
 
           <GlassDropdownMenu>
             <GlassDropdownMenuTrigger className="side-user-trigger">
