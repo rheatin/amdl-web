@@ -7,6 +7,7 @@ import { GlassInput } from "../components/liquid-glass/glass-input";
 import { GlassTabs } from "../components/liquid-glass/glass-tabs";
 import { toast } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
+import { openMvPreview } from "../player/MvPreview";
 import { go } from "../nav";
 import { bestByCodec } from "../quality";
 
@@ -436,6 +437,16 @@ function ResultCard({
 
   function preview() {
     if (!item.previewUrl) return;
+    if (isMV) {
+      openMvPreview({
+        id: item.id,
+        title: item.name,
+        artist: item.artistName,
+        artwork: item.artwork,
+        url: item.previewUrl
+      });
+      return;
+    }
     if (currentThis) {
       player.toggle();
       return;
@@ -496,8 +507,13 @@ function ResultCard({
           </button>
         )}
         {item.previewUrl && (
-          <button className="pv" onClick={(e) => { e.stopPropagation(); preview(); }} title="试听 30 秒" aria-label={`试听 ${item.name}`}>
-            {playingThis ? "⏸" : "▶"}
+          <button
+            className="pv"
+            onClick={(e) => { e.stopPropagation(); preview(); }}
+            title={isMV ? "试看 30 秒 MV 预告" : "试听 30 秒"}
+            aria-label={`${isMV ? "试看" : "试听"} ${item.name}`}
+          >
+            {!isMV && playingThis ? "⏸" : "▶"}
           </button>
         )}
         {canDownload && (

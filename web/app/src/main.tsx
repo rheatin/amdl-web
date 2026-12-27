@@ -12,6 +12,7 @@ import { Settings } from "./pages/Settings";
 import { JobConfig } from "./pages/JobConfig";
 import { NotFound } from "./pages/NotFound";
 import { PlayerProvider } from "./player/Player";
+import { MvPreviewHost } from "./player/MvPreview";
 
 const boot = readBoot();
 document.title = pageTitle(boot);
@@ -75,6 +76,7 @@ createRoot(document.getElementById("root")!).render(
   ) : (
     <PlayerProvider>
       <NavProvider initial={boot} render={renderPage} />
+      <MvPreviewHost />
     </PlayerProvider>
   )
 );

@@ -8,6 +8,7 @@ import { go } from "../nav";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { usePlayer } from "../player/Player";
+import { openMvPreview } from "../player/MvPreview";
 import { bestByCodec } from "../quality";
 
 type ItemBoot = Extract<Boot, { path: "item" }>;
@@ -200,6 +201,26 @@ export function Item({ boot }: { boot: ItemBoot }) {
                   {d.description && <p className="item-description">{d.description}</p>}
                   {(d.kind === "album" || d.kind === "playlist" || d.kind === "song" || d.kind === "music-video") && d.url && (
                     <div className="item-actions">
+                      {d.kind === "music-video" && d.previewUrl && (
+                        <GlassButton
+                          size="lg"
+                          className="h-12 gap-2 px-5 text-[var(--fg)]"
+                          onClick={() =>
+                            openMvPreview({
+                              id: d.id,
+                              title: d.name,
+                              artist: d.artistName,
+                              artwork: d.artwork,
+                              url: d.previewUrl as string
+                            })
+                          }
+                        >
+                          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden>
+                            <path d="M8 5.5v13a1 1 0 0 0 1.5.87l10-6.5a1 1 0 0 0 0-1.74l-10-6.5A1 1 0 0 0 8 5.5Z" />
+                          </svg>
+                          <span>试看 30 秒 MV</span>
+                        </GlassButton>
+                      )}
                       {choices.map((q, i) => (
                         <GlassButton
                           key={q.codec}

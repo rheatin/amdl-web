@@ -359,15 +359,15 @@ export function stepSpring(s: Spring, target: number, { omega, zeta }: { omega: 
  * the values for wider controls; GLOW_SMALL, below, holds the same set for small ones.
  */
 export const GLOW = {
-  /** One press, at the centre of the light. Presses that land before the last has faded add up, to `stack` presses at most. */
-  amount: 3.55,
+  /** 关闭按压时的白色聚光光斑；保留玻璃形变与边缘跟随鼠标的 rim light。 */
+  amount: 0,
   stack: 3,
   /**
    * A choice made inside an open surface: this much of a press, and a light of its own size. It
    * is a wide, soft light around the choice (`selectReach` at first, `selectSpread` more as it
    * fades, both × the control's height) and it leaves as the surface starts back in.
    */
-  select: 0.45,
+  select: 0,
   selectReach: 1.6,
   selectSpread: 1.2,
   /** A choice's light is gone once the surface is this far back in (0–1 of the way open; higher = it leaves sooner). */
@@ -465,7 +465,8 @@ export const MORPH_GLOW_SMALL: typeof GLOW = { ...GLOW_SMALL, stack: MORPH_GLOW.
  * https://github.com/Glass-HQ/liquid-glass). Read on every frame: do not tune them casually.
  */
 export const LIGHT = {
-  on: true,
+  /** 关闭指针下的白色聚光光斑；cursorLight 的边缘光仍由各组件单独开启。 */
+  on: false,
   /** How white the glass is under the pointer at full light (0–1): on a light page, and on a dark one. */
   strength: 0.3,
   strengthDark: 0.16,

@@ -62,7 +62,7 @@ export function useGlassCap({
   const { canvasRef } = useGlassCanvas({
     ...size,
     unit,
-    cursorLight: false,
+    cursorLight: true,
     step(dt, reduced) {
       const s = sim.current
       if (reduced) {

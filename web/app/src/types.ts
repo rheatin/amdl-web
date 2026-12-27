@@ -133,6 +133,7 @@ export type ItemDetail = {
   trackCount?: number;
   genreNames?: string[];
   description?: string;
+  previewUrl?: string;
   tracks: ItemTrack[];
 };
 

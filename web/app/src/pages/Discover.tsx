@@ -14,6 +14,7 @@ import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
 import { SearchForm, SearchResults, useCatalogSearch } from "../search/SearchKit";
 import { usePlayer } from "../player/Player";
+import { openMvPreview } from "../player/MvPreview";
 import { go } from "../nav";
 
 type DiscoverBoot = Extract<Boot, { path: "discover" }>;
@@ -243,6 +244,16 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
 
   function toggleSpotlight() {
     if (!spotlight?.previewUrl) return;
+    if (spotlight.type === "music-video") {
+      openMvPreview({
+        id: spotlight.id,
+        title: spotlight.name,
+        artist: spotlight.artistName,
+        artwork: spotlight.artwork,
+        url: spotlight.previewUrl
+      });
+      return;
+    }
     if (spotlightCurrent) {
       player.toggle();
       return;
@@ -360,7 +371,7 @@ export function Discover({ boot }: { boot: DiscoverBoot }) {
                 </GlassButton>
                 {spotlight.previewUrl && (
                   <GlassButton size="md" className="spotlight-preview h-12 px-5" onClick={toggleSpotlight}>
-                    {spotlightPlaying ? "暂停试听" : "试听 30 秒"}
+                    {spotlight.type === "music-video" ? "试看 30 秒 MV" : spotlightPlaying ? "暂停试听" : "试听 30 秒"}
                   </GlassButton>
                 )}
               </div>
@@ -759,6 +770,16 @@ function Card({ item, base, region, rank, showDate = false }: { item: ShelfItem;
       return;
     }
     if (!item.previewUrl) return;
+    if (item.type === "music-video") {
+      openMvPreview({
+        id: item.id,
+        title: item.name,
+        artist: item.artistName,
+        artwork: item.artwork,
+        url: item.previewUrl
+      });
+      return;
+    }
     if (currentTrack) {
       player.toggle();
       return;
@@ -787,10 +808,17 @@ function Card({ item, base, region, rank, showDate = false }: { item: ShelfItem;
           <button
             type="button"
             className="shelf-play"
-            aria-label={isStation ? (playing ? "暂停电台" : "连续播放这个电台") : playing ? "暂停试听" : "试听 30 秒"}
+            aria-label={
+              isStation
+                ? playing ? "暂停电台" : "连续播放这个电台"
+                : item.type === "music-video"
+                  ? "播放 30 秒 MV 预告"
+                  : playing ? "暂停试听" : "试听 30 秒"
+            }
+            title={item.type === "music-video" ? "播放 30 秒 MV 预告" : undefined}
             onClick={togglePreview}
           >
-            {playing ? "⏸" : "▶"}
+            {item.type !== "music-video" && playing ? "⏸" : "▶"}
           </button>
         )}
       </div>

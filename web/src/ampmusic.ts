@@ -514,6 +514,8 @@ export type ItemDetail = {
     tracks: ItemTrack[];
     /** 描述（编辑文案，可能没有） */
     description?: string;
+    /** MV / 单曲的 30 秒预览地址（MV 为 progressive H.264 .m4v） */
+    previewUrl?: string;
 };
 
 /**
@@ -579,7 +581,8 @@ export async function itemDetail(
         trackCount: typeof a.trackCount === "number" ? a.trackCount : tracks.length || undefined,
         genreNames: Array.isArray(a.genreNames) ? a.genreNames.map(String) : undefined,
         tracks,
-        description: a.description?.standard
+        description: a.description?.standard,
+        previewUrl: previewUrlOf(a)
     };
 }
 
