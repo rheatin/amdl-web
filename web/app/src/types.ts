@@ -261,9 +261,32 @@ export type LyricLine = {
 export type JfLyrics = {
   synced: boolean;
   wordSynced?: boolean;
-  source?: "jellyfin" | "apple" | "lrclib";
+  source?: string;
   sourceLabel?: string;
   lines: LyricLine[];
+};
+
+export type LyricProviderInfo = {
+  id: string;
+  label: string;
+  builtin: boolean;
+  wordCapable: boolean;
+  enabled: boolean;
+  locked?: boolean;
+};
+
+export type CustomLyricSource = {
+  id: string;
+  name: string;
+  urlTemplate: string;
+  format: "auto" | "lrc" | "ttml" | "text";
+  enabled: boolean;
+};
+
+export type LyricSourcesPayload = {
+  serverEnabled: boolean;
+  builtin: LyricProviderInfo[];
+  custom: CustomLyricSource[];
 };
 
 export type QueueState = { pending: number; running: number };

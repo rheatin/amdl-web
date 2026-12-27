@@ -6561,3 +6561,210 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 @media (prefers-reduced-motion: reduce) {
   .mv-modal, .mv-sheet { animation: none; }
 }
+
+/* ===== Lyrics source picker (inline + fullscreen lyrics header) ===== */
+.np-source-picker {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+.np-source-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: min(360px, 55vw);
+  padding: 4px 8px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: rgba(255, 255, 255, 0.82) !important;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.np-source-btn:hover,
+.np-source-picker.is-open .np-source-btn {
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #fff !important;
+}
+.np-source-btn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.np-source-btn > svg { flex: none; opacity: 0.65; }
+.np-source-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  width: min(260px, calc(100vw - 24px));
+  max-height: min(350px, 58vh);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  background: rgba(18, 16, 14, 0.95);
+  color: #f7f2e9;
+  text-align: left;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 24px 60px -24px rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(26px) saturate(1.3);
+  animation: np-source-in 0.16s ease both;
+  scrollbar-width: thin;
+}
+.np-panel-head .np-source-menu { left: 0; transform: none; }
+@keyframes np-source-in {
+  from { opacity: 0; translate: 0 -4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+.np-source-menu-head {
+  padding: 5px 8px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.38);
+}
+.np-source-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 9px;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12px;
+  text-align: left;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.np-source-item:hover:not(:disabled),
+.np-source-item.is-active { background: rgba(255, 255, 255, 0.09); color: #fff; }
+.np-source-item.is-disabled,
+.np-source-item:disabled { opacity: 0.4; cursor: not-allowed; }
+.np-source-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.np-source-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+}
+.np-source-item-hint {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.42);
+}
+.np-source-item.is-active .np-source-item-hint { color: rgba(255, 255, 255, 0.58); }
+.np-source-note {
+  margin: 4px 4px 2px;
+  padding: 6px 8px 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.45);
+}
+@media (max-width: 860px) {
+  .np-source-btn { max-width: 190px; font-size: 10.5px; padding: 3px 7px !important; }
+  .np-lyrics-inline-head { gap: 6px; }
+  .np-lyrics-inline-head .np-panel-title { gap: 5px; min-width: 0; }
+  .np-lyrics-inline-head .np-source-menu { left: 50%; transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-source-menu { animation: none; }
+}
+
+/* Settings: lyric source management */
+.lyric-source-builtins { margin-bottom: 2px; }
+.lyric-source-custom-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+.lyric-source-custom-head h3 {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--title);
+}
+.lyric-source-custom-head span {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--dim);
+}
+.lyric-source-hint {
+  margin: 6px 0 10px;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.lyric-source-hint code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-soft);
+  color: var(--title);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+.lyric-source-list { display: grid; gap: 8px; margin-bottom: 12px; }
+.lyric-source-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.lyric-source-meta { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.lyric-source-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lyric-source-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--title);
+}
+.lyric-source-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.lyric-source-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.lyric-source-add {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.7fr) minmax(0, 2fr) 132px auto;
+  align-items: end;
+  gap: 10px;
+  margin-top: 8px;
+}
+.lyric-source-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.lyric-source-field > span:first-child {
+  padding-left: 2px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.lyric-source-note { margin-top: 8px; font-size: 11.5px; color: var(--muted); }
+@media (max-width: 860px) {
+  .lyric-source-add { grid-template-columns: 1fr 1fr; }
+  .lyric-source-field-url { grid-column: 1 / -1; }
+  .lyric-source-field-format { grid-column: 1 / 2; }
+  .lyric-source-row { align-items: flex-start; }
+}

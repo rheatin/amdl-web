@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Boot } from "../boot";
 import { api } from "../api";
 import { clearCache } from "../cache";
-import type { Field } from "../types";
+import type { Field, LyricSourcesPayload } from "../types";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { GlassDialog, GlassDialogContent, GlassDialogDescription, GlassDialogTitle } from "../components/liquid-glass/glass-dialog";
 import { GlassSelect } from "../components/liquid-glass/glass-select";
@@ -39,6 +39,19 @@ const META: Record<string, { label: string; unit?: string; hint?: string }> = {
   language: { label: "元数据语言", hint: "如 zh-Hans-CN / en-US" }
 };
 
+const LYRIC_SOURCE_DESC: Record<string, string> = {
+  jellyfin: "Jellyfin 自带歌词，不访问外网；通常是逐行或纯文本。",
+  apple: "通过 wrapper-lite 获取 Apple Music TTML，支持逐字歌词。",
+  netease: "网易云音乐公开接口，支持 YRC 逐字与 LRC 逐行歌词。",
+  lrclib: "开源歌词库，逐行 LRC 与纯文本兜底。"
+};
+const LYRIC_FORMAT_LABEL: Record<string, string> = {
+  auto: "自动识别",
+  lrc: "LRC",
+  ttml: "TTML",
+  text: "纯文本"
+};
+
 const OPTION: Record<string, Record<string, string>> = {
   aacType: { "aac-lc": "AAC-LC", aac: "AAC", "aac-binaural": "AAC 双声道", "aac-downmix": "AAC 下混" },
   mvAudioType: { atmos: "Atmos", ac3: "AC3", aac: "AAC" },
@@ -63,8 +76,55 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
   const [tfa, setTfa] = useState("");
   const [fileOpen, setFileOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [lyricSources, setLyricSources] = useState<LyricSourcesPayload | null>(null);
+  const [lyricBusy, setLyricBusy] = useState(false);
+  const [srcName, setSrcName] = useState("");
+  const [srcUrl, setSrcUrl] = useState("");
+  const [srcFormat, setSrcFormat] = useState("auto");
+  const [srcNote, setSrcNote] = useState("");
   const dirty = useMemo(() => fields.filter((f) => values[f.name] !== f.value), [fields, values]);
   const byName = useMemo(() => new Map(fields.map((f) => [f.name, f])), [fields]);
+
+  useEffect(() => {
+    let alive = true;
+    api.lyricSources()
+      .then((data) => { if (alive) setLyricSources(data); })
+      .catch((err) => { if (alive) setSrcNote((err as Error).message || "读取歌词来源失败"); });
+    return () => { alive = false; };
+  }, []);
+
+  async function updateLyricSources(body: Parameters<typeof api.saveLyricSources>[0]): Promise<boolean> {
+    setLyricBusy(true);
+    setSrcNote("");
+    try {
+      const next = await api.saveLyricSources(body);
+      setLyricSources(next);
+      toast.success("歌词来源已更新");
+      return true;
+    } catch (err) {
+      setSrcNote((err as Error).message || "更新歌词来源失败");
+      toast.error("更新歌词来源失败", { description: (err as Error).message });
+      return false;
+    } finally {
+      setLyricBusy(false);
+    }
+  }
+
+  async function addLyricSource(e: React.FormEvent) {
+    e.preventDefault();
+    if (!srcName.trim() || !srcUrl.trim()) {
+      setSrcNote("请填写来源名称和 URL 模板");
+      return;
+    }
+    const ok = await updateLyricSources({
+      add: { name: srcName.trim(), urlTemplate: srcUrl.trim(), format: srcFormat }
+    });
+    if (ok) {
+      setSrcName("");
+      setSrcUrl("");
+      setSrcFormat("auto");
+    }
+  }
 
   async function save(): Promise<void> {
     if (dirty.length === 0) {
@@ -167,6 +227,7 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
             <a href="#settings-download">下载设置</a>
             <a href="#settings-runtime">运行信息</a>
             <a href="#settings-play">播放</a>
+            <a href="#settings-lyrics">歌词来源</a>
             <a href="#tfa">Apple 2FA</a>
             <a href="#settings-engine">引擎配置</a>
           </nav>
@@ -323,6 +384,123 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
             </section>
           </div>
         </div>
+
+        <section className="settings-section" id="settings-lyrics">
+          <div className="settings-section-head">
+            <div>
+              <h2>歌词来源</h2>
+              <p>自动模式优先选择逐字歌词，其次逐行歌词。内置来源可开关，也可以手动添加自定义 HTTP 歌词源；保存后立即生效。</p>
+            </div>
+            <span className="font-mono text-[11px] text-[var(--dim)]">lyric-sources.json</span>
+          </div>
+          {!lyricSources ? (
+            <p className="mt-3 text-[12px] text-[var(--muted)]">{srcNote || "正在读取歌词来源…"}</p>
+          ) : (
+            <>
+              {!lyricSources.serverEnabled && (
+                <p className="pref-warn mb-2">服务端 LYRICS_THIRD_PARTY=false：当前只会使用 Jellyfin 原生歌词。</p>
+              )}
+              <div className="pref-list lyric-source-builtins">
+                {lyricSources.builtin.map((p) => (
+                  <div className="pref-row" key={p.id}>
+                    <div className="pref-copy">
+                      <div className="pref-title">{p.label}</div>
+                      <p className="pref-desc">{LYRIC_SOURCE_DESC[p.id] || (p.wordCapable ? "支持逐字歌词" : "逐行 / 纯文本")}</p>
+                    </div>
+                    <Switch
+                      label=""
+                      checked={p.id === "jellyfin" ? true : p.enabled}
+                      onChange={(v) => void updateLyricSources({ builtin: { [p.id]: v } })}
+                      size="sm"
+                      color="#e6cfaa"
+                      disabled={Boolean(p.locked) || lyricBusy}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="lyric-source-custom-head">
+                <h3>自定义来源</h3>
+                <span>{lyricSources.custom.length} / 12</span>
+              </div>
+              <p className="lyric-source-hint">
+                URL 模板支持 <code>{"{title}"}</code> <code>{"{artist}"}</code> <code>{"{album}"}</code> <code>{"{duration}"}</code> <code>{"{id}"}</code>，值会自动 URL 编码；响应可以是 LRC、TTML、纯文本，或包含 lyrics / lrc / syncedLyrics / ttml / lines 的 JSON。
+              </p>
+              {lyricSources.custom.length === 0 ? (
+                <p className="empty-copy">还没有自定义来源。</p>
+              ) : (
+                <div className="lyric-source-list">
+                  {lyricSources.custom.map((c) => (
+                    <div className="lyric-source-row" key={c.id}>
+                      <div className="lyric-source-meta">
+                        <div className="lyric-source-top">
+                          <span className="lyric-source-name">{c.name}</span>
+                          <span className="chip">{LYRIC_FORMAT_LABEL[c.format] || c.format}</span>
+                        </div>
+                        <span className="lyric-source-url" title={c.urlTemplate}>{c.urlTemplate}</span>
+                      </div>
+                      <div className="lyric-source-actions">
+                        <Switch
+                          label=""
+                          checked={c.enabled}
+                          onChange={(v) => void updateLyricSources({ update: { id: c.id, enabled: v } })}
+                          size="sm"
+                          color="#e6cfaa"
+                          disabled={lyricBusy}
+                        />
+                        <GlassButton
+                          size="sm"
+                          onClick={() => void updateLyricSources({ remove: c.id })}
+                          disabled={lyricBusy}
+                          aria-label={`删除歌词来源 ${c.name}`}
+                        >
+                          删除
+                        </GlassButton>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <form className="lyric-source-add" onSubmit={(e) => void addLyricSource(e)}>
+                <label className="lyric-source-field">
+                  <span>名称</span>
+                  <GlassInput size="md" className="w-full" value={srcName} onValueChange={setSrcName} placeholder="例如：我的歌词 API" />
+                </label>
+                <label className="lyric-source-field lyric-source-field-url">
+                  <span>URL 模板</span>
+                  <GlassInput size="md" className="w-full" value={srcUrl} onValueChange={setSrcUrl} placeholder="https://example.com/lyric?title={title}&artist={artist}" />
+                </label>
+                <label className="lyric-source-field lyric-source-field-format">
+                  <span>响应格式</span>
+                  <GlassSelect
+                    label=""
+                    size="md"
+                    value={srcFormat}
+                    onValueChange={(v) => setSrcFormat(v || "auto")}
+                    options={[
+                      { value: "auto", label: "自动识别" },
+                      { value: "lrc", label: "LRC" },
+                      { value: "ttml", label: "TTML" },
+                      { value: "text", label: "纯文本" }
+                    ]}
+                    className="w-full"
+                  />
+                </label>
+                <GlassButton
+                  type="submit"
+                  size="md"
+                  material="tinted"
+                  className="h-9 accent-solid self-end px-4 text-white"
+                  disabled={lyricBusy}
+                >
+                  {lyricBusy ? "保存中…" : "添加来源"}
+                </GlassButton>
+              </form>
+              {srcNote && <p className="lyric-source-note" role="status">{srcNote}</p>}
+            </>
+          )}
+        </section>
 
         <section className="settings-section" id="settings-engine">
           <div className="settings-section-head">

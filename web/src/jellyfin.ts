@@ -5,7 +5,14 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import type { Request, Response as ExpressResponse } from "express";
 import { config } from "./config.js";
-import { fetchThirdPartyLyrics, type LyricLine } from "./lyrics.js";
+import {
+    enabledThirdPartyProviders,
+    fetchProviderLyrics,
+    getLyricProvider,
+    providerPriority,
+    type LyricLine,
+    type LyricsResult
+} from "./lyrics.js";
 
 /**
  * Jellyfin 本地音乐接入。
@@ -81,7 +88,7 @@ export type JfSearch = { albums: JfAlbum[]; artists: JfArtist[]; tracks: JfTrack
 export type JfLyrics = {
     synced: boolean;
     wordSynced?: boolean;
-    source?: "jellyfin" | "apple" | "lrclib";
+    source?: string;
     sourceLabel?: string;
     lines: LyricLine[];
 };
@@ -100,6 +107,16 @@ type Entry = { at: number; value: unknown };
 const memo = new Map<string, Entry>();
 const inflight = new Map<string, Promise<unknown>>();
 let userIdCache: { at: number; id: string } | null = null;
+
+/** 歌词源配置变更后清掉 Jellyfin 歌词结果缓存，让新的来源选择立即生效。 */
+export function clearLyricsCache(): void {
+    for (const key of [...memo.keys()]) {
+        if (key.startsWith("lyrics:")) memo.delete(key);
+    }
+    for (const key of [...inflight.keys()]) {
+        if (key.startsWith("lyrics:")) inflight.delete(key);
+    }
+}
 
 function configured(): boolean {
     return Boolean(config.jellyfinUrl && config.jellyfinApiKey);
@@ -752,13 +769,15 @@ async function jellyfinNativeLyrics(id: string): Promise<JfLyrics> {
     }
 }
 
-export async function jellyfinLyrics(id: string, allowThirdParty = true): Promise<JfLyrics> {
+export async function jellyfinLyrics(id: string, allowThirdParty = true, source = "auto"): Promise<JfLyrics> {
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new Error("无效的曲目 id");
+    const wanted = (source || "auto").trim() || "auto";
     const useThirdParty = allowThirdParty && config.lyricsThirdParty;
-    return memoize(`lyrics:${id}:${useThirdParty ? "tp" : "native"}`, LYRICS_TTL, async () => {
+    return memoize(`lyrics:${id}:${useThirdParty ? "tp" : "native"}:${wanted}`, LYRICS_TTL, async () => {
         const native = await jellyfinNativeLyrics(id);
         const nativeResult: JfLyrics = { ...native, source: "jellyfin", sourceLabel: "Jellyfin" };
         if (!useThirdParty) return nativeResult;
+        if (wanted === "jellyfin") return nativeResult;
 
         let meta: ItemInfo | null = null;
         try {
@@ -766,24 +785,52 @@ export async function jellyfinLyrics(id: string, allowThirdParty = true): Promis
         } catch {
             return nativeResult;
         }
-        const { apple, lrclib } = await fetchThirdPartyLyrics(
-            {
-                name: meta.name,
-                artist: meta.artist,
-                album: meta.album,
-                durationMs: meta.durationMs
-            },
-            { skipLrclib: native.lines.length > 0 && native.synced }
-        );
+        const trackMeta = {
+            id,
+            name: meta.name,
+            artist: meta.artist,
+            album: meta.album,
+            durationMs: meta.durationMs
+        };
 
-        /* 逐字 Apple Music 质量最高；否则保留原生同步歌词；再退到 Apple 逐行 / LRCLIB。 */
-        if (apple?.lines.length && apple.wordSynced) return apple;
-        if (native.lines.length && native.synced) return nativeResult;
-        if (apple?.lines.length) return apple;
-        if (lrclib?.lines.length && lrclib.synced) return lrclib;
-        if (native.lines.length) return nativeResult;
-        if (lrclib?.lines.length) return lrclib;
-        return nativeResult;
+        /* 手动指定来源：只取这个来源，不命中时返回空结果让界面提示换源。 */
+        if (wanted !== "auto") {
+            const provider = getLyricProvider(wanted);
+            if (!provider || !provider.enabled) return nativeResult;
+            const res = await fetchProviderLyrics(wanted, trackMeta).catch(() => null);
+            if (res?.lines.length) return res;
+            return {
+                synced: false,
+                wordSynced: false,
+                source: wanted,
+                sourceLabel: provider.label,
+                lines: []
+            };
+        }
+
+        /* 自动模式：所有启用的第三方来源并行探测，逐字优先，其次逐行，再纯文本。 */
+        const enabled = enabledThirdPartyProviders();
+        const primaryIds = enabled.filter((pid) => pid !== "lrclib");
+        const primary = await Promise.all(
+            primaryIds.map(async (pid) => ({ id: pid, res: await fetchProviderLyrics(pid, trackMeta).catch(() => null) }))
+        );
+        const candidates: { id: string; res: LyricsResult }[] = [];
+        if (native.lines.length > 0) candidates.push({ id: "jellyfin", res: nativeResult });
+        for (const item of primary) {
+            if (item.res?.lines?.length) candidates.push({ id: item.id, res: item.res });
+        }
+
+        const hasTimed = candidates.some((c) => c.res.synced || c.res.wordSynced);
+        if (!hasTimed && enabled.includes("lrclib")) {
+            const lrc = await fetchProviderLyrics("lrclib", trackMeta).catch(() => null);
+            if (lrc?.lines.length) candidates.push({ id: "lrclib", res: lrc });
+        }
+        if (candidates.length === 0) return nativeResult;
+
+        const rank = (c: { id: string; res: LyricsResult }) =>
+            (c.res.wordSynced ? 300 : c.res.synced ? 200 : 100) + providerPriority(c.id);
+        candidates.sort((a, b) => rank(b) - rank(a));
+        return candidates[0].res;
     });
 }
 

@@ -1,12 +1,17 @@
 /**
- * 第三方歌词来源（Jellyfin 原生歌词之外的补充）。
+ * 歌词来源与解析模块。
  *
- * 优先级由调用方决定，本模块只负责「查 + 解析」：
- *   1. Apple Music（wrapper-lite /lyrics）：可返回逐字/逐行 TTML，质量最高；
- *   2. LRCLIB（公开 API）：逐行 LRC 或纯文本，兜底没有 Apple 歌词的曲目。
+ * 内置来源：
+ *   · Apple Music（wrapper-lite /lyrics，逐字/逐行 TTML）
+ *   · 网易云音乐（公开搜索 + /song/lyric，YRC 逐字 / LRC 逐行）
+ *   · LRCLIB（逐行 LRC / 纯文本）
+ * 另支持在设置页手动添加自定义 HTTP 歌词源（模板 URL）。
  *
  * 所有网络请求都带短超时，失败返回 null，不影响 Jellyfin 原生歌词。
  */
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { config, language, storefront } from "./config.js";
 
 export type LyricSyllable = { text: string; start: number; end: number | null };
@@ -16,7 +21,7 @@ export type LyricLine = {
     end?: number | null;
     syllables?: LyricSyllable[];
 };
-export type LyricsSource = "jellyfin" | "apple" | "lrclib";
+export type LyricsSource = string;
 export type LyricsResult = {
     synced: boolean;
     wordSynced?: boolean;
@@ -25,13 +30,50 @@ export type LyricsResult = {
     lines: LyricLine[];
 };
 export type TrackLyricsMeta = {
+    id?: string;
     name: string;
     artist: string;
     album?: string;
     durationMs?: number | null;
 };
 
+export type CustomLyricSource = {
+    id: string;
+    name: string;
+    urlTemplate: string;
+    format: "auto" | "lrc" | "ttml" | "text";
+    enabled: boolean;
+};
+
+export type LyricProviderInfo = {
+    id: string;
+    label: string;
+    builtin: boolean;
+    wordCapable: boolean;
+    enabled: boolean;
+    locked?: boolean;
+};
+
+export type LyricSourcesPayload = {
+    serverEnabled: boolean;
+    builtin: LyricProviderInfo[];
+    custom: CustomLyricSource[];
+};
+
+export type LyricSourcesConfig = {
+    builtin: { jellyfin: boolean; apple: boolean; netease: boolean; lrclib: boolean };
+    custom: CustomLyricSource[];
+};
+
+export const BUILTIN_PROVIDERS: { id: string; label: string; wordCapable: boolean; locked?: boolean }[] = [
+    { id: "jellyfin", label: "Jellyfin 原生", wordCapable: false, locked: true },
+    { id: "apple", label: "Apple Music", wordCapable: true },
+    { id: "netease", label: "网易云音乐", wordCapable: true },
+    { id: "lrclib", label: "LRCLIB", wordCapable: false }
+];
+
 const UA = "amdl-web/0.1 (self-hosted lyrics fallback)";
+const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 const NETWORK_TIMEOUT = 6000;
 const CACHE_TTL = 6 * 3600_000;
 const NEGATIVE_TTL = 5 * 60_000;
@@ -463,4 +505,547 @@ export async function fetchThirdPartyLyrics(
     if (apple?.synced || options.skipLrclib) return { apple, lrclib: null };
     const lrclib = await fetchLrclibLyrics(meta).catch(() => null);
     return { apple, lrclib };
+}
+
+/* ------------------------------------------------------- source configuration */
+
+const DEFAULT_BUILTIN: LyricSourcesConfig["builtin"] = {
+    jellyfin: true,
+    apple: true,
+    netease: true,
+    lrclib: true
+};
+
+let sourcesCache: LyricSourcesConfig | null = null;
+
+function sourcesFile(): string {
+    return path.join(config.dataDir, "lyric-sources.json");
+}
+
+function sanitizeFormat(value: unknown): CustomLyricSource["format"] {
+    return value === "lrc" || value === "ttml" || value === "text" || value === "auto" ? value : "auto";
+}
+
+function loadSourcesConfig(): LyricSourcesConfig {
+    if (sourcesCache) return sourcesCache;
+    const fallback: LyricSourcesConfig = { builtin: { ...DEFAULT_BUILTIN }, custom: [] };
+    try {
+        const raw = JSON.parse(fs.readFileSync(sourcesFile(), "utf8")) as Record<string, unknown>;
+        const b = (raw["builtin"] && typeof raw["builtin"] === "object" ? raw["builtin"] : {}) as Record<string, unknown>;
+        const builtin = {
+            jellyfin: true,
+            apple: b["apple"] !== false,
+            netease: b["netease"] !== false,
+            lrclib: b["lrclib"] !== false
+        };
+        const custom = (Array.isArray(raw["custom"]) ? raw["custom"] : [])
+            .map((item) => {
+                const o = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+                const id = String(o["id"] ?? "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32);
+                const name = String(o["name"] ?? "").trim().slice(0, 40);
+                const urlTemplate = String(o["urlTemplate"] ?? o["url"] ?? "").trim().slice(0, 600);
+                if (!id || !name || !/^https?:\/\//i.test(urlTemplate)) return null;
+                return {
+                    id,
+                    name,
+                    urlTemplate,
+                    format: sanitizeFormat(o["format"]),
+                    enabled: o["enabled"] !== false
+                } satisfies CustomLyricSource;
+            })
+            .filter((x): x is CustomLyricSource => Boolean(x))
+            .slice(0, 12);
+        sourcesCache = { builtin, custom };
+        return sourcesCache;
+    } catch {
+        sourcesCache = fallback;
+        return sourcesCache;
+    }
+}
+
+function persistSourcesConfig(cfg: LyricSourcesConfig): void {
+    fs.mkdirSync(config.dataDir, { recursive: true });
+    const file = sourcesFile();
+    const tmp = `${file}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+    sourcesCache = cfg;
+}
+
+export function getLyricSourcesPayload(): LyricSourcesPayload {
+    const cfg = loadSourcesConfig();
+    return {
+        serverEnabled: config.lyricsThirdParty,
+        builtin: BUILTIN_PROVIDERS.map((p) => ({
+            id: p.id,
+            label: p.label,
+            builtin: true,
+            wordCapable: p.wordCapable,
+            enabled: p.locked ? true : cfg.builtin[p.id as keyof LyricSourcesConfig["builtin"]] !== false,
+            ...(p.locked ? { locked: true } : {})
+        })),
+        custom: cfg.custom.map((c) => ({ ...c }))
+    };
+}
+
+/**
+ * 设置页保存歌词源。
+ * body: `{ builtin?: {apple?, netease?, lrclib?}, add?: {name,urlTemplate,format?}, remove?: id }`
+ */
+export function updateLyricSources(input: unknown): LyricSourcesPayload {
+    const body = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    const cfg = loadSourcesConfig();
+    const next: LyricSourcesConfig = {
+        builtin: { ...cfg.builtin },
+        custom: cfg.custom.map((c) => ({ ...c }))
+    };
+
+    const builtinInput = body["builtin"];
+    if (builtinInput && typeof builtinInput === "object") {
+        const b = builtinInput as Record<string, unknown>;
+        for (const key of ["apple", "netease", "lrclib"] as const) {
+            if (typeof b[key] === "boolean") next.builtin[key] = b[key];
+        }
+    }
+
+    const removeId = typeof body["remove"] === "string" ? body["remove"].trim() : "";
+    if (removeId) {
+        next.custom = next.custom.filter((c) => c.id !== removeId);
+    }
+
+    const updateInput = body["update"];
+    if (updateInput && typeof updateInput === "object") {
+        const u = updateInput as Record<string, unknown>;
+        const id = String(u["id"] ?? "");
+        const target = next.custom.find((c) => c.id === id);
+        if (!target) throw new Error("找不到要更新的自定义歌词源");
+        if (typeof u["enabled"] === "boolean") target.enabled = u["enabled"];
+        if (typeof u["name"] === "string") {
+            const name = u["name"].trim();
+            if (!name || name.length > 40) throw new Error("来源名称需为 1–40 个字符");
+            target.name = name;
+        }
+        if (typeof u["urlTemplate"] === "string") {
+            const urlTemplate = u["urlTemplate"].trim();
+            if (!/^https?:\/\//i.test(urlTemplate) || urlTemplate.length > 600) throw new Error("URL 模板无效");
+            target.urlTemplate = urlTemplate;
+        }
+        if (u["format"] !== undefined) target.format = sanitizeFormat(u["format"]);
+    }
+
+    const addInput = body["add"];
+    if (addInput && typeof addInput === "object") {
+        const a = addInput as Record<string, unknown>;
+        const name = String(a["name"] ?? "").trim();
+        const urlTemplate = String(a["urlTemplate"] ?? a["url"] ?? "").trim();
+        if (!name || name.length > 40) throw new Error("来源名称需为 1–40 个字符");
+        if (!urlTemplate || urlTemplate.length > 600) throw new Error("URL 模板不能为空且不超过 600 字符");
+        if (!/^https?:\/\//i.test(urlTemplate)) throw new Error("URL 模板需以 http:// 或 https:// 开头");
+        try {
+            new URL(urlTemplate.replace(/\{[a-z]+\}/gi, "test"));
+        } catch {
+            throw new Error("URL 模板格式无效");
+        }
+        if (next.custom.length >= 12) throw new Error("最多添加 12 个自定义歌词源");
+        next.custom.push({
+            id: `c${crypto.randomBytes(5).toString("hex")}`,
+            name,
+            urlTemplate,
+            format: sanitizeFormat(a["format"]),
+            enabled: true
+        });
+    }
+
+    persistSourcesConfig(next);
+    return getLyricSourcesPayload();
+}
+
+export function clearLyricProviderCache(): void {
+    cache.clear();
+}
+
+export function getLyricProvider(providerId: string): LyricProviderInfo | null {
+    const payload = getLyricSourcesPayload();
+    if (providerId === "auto") {
+        return { id: "auto", label: "自动", builtin: false, wordCapable: false, enabled: true };
+    }
+    if (providerId.startsWith("custom:")) {
+        const id = providerId.slice("custom:".length);
+        const c = payload.custom.find((x) => x.id === id);
+        return c
+            ? { id: providerId, label: c.name, builtin: false, wordCapable: false, enabled: c.enabled }
+            : null;
+    }
+    return payload.builtin.find((p) => p.id === providerId) ?? null;
+}
+
+/* ------------------------------------------------------------------- 网易云 */
+
+type NeteaseSong = {
+    id?: number;
+    name?: string;
+    artists?: { name?: string }[];
+    album?: { name?: string };
+    duration?: number;
+};
+
+const CREDIT_RE = /^(联合出品|出品监制|出品人|监制|总策划|策划|制作统筹|音乐制作|营销|宣传|发行|版权|出品|制作人|监制|统筹|企划|作词|作曲|编曲|混音|母带|录音|和声|吉他|贝斯|鼓|弦乐|人声|配唱|录音室|音频编辑|词版权|曲版权|词曲版权|版权管理|版权代理|OP|SP|词|曲|制作|编|后期|键盘|钢琴)\s*[:：]/i;
+const CREDIT_WORDS = /版权管理方|版权代理|版权所有|未经许可|录音制作者|发行方|出品方|录音作品|版权\s*[:：]|著作权/;
+
+function isCreditLine(text: string): boolean {
+    const trimmed = text.trim();
+    return CREDIT_RE.test(trimmed) || CREDIT_WORDS.test(trimmed);
+}
+
+function withoutCredits(result: LyricsResult): LyricsResult {
+    const lines = result.lines.filter((line) => !isCreditLine(line.text));
+    return {
+        ...result,
+        lines,
+        synced: lines.some((line) => line.start !== null),
+        wordSynced: lines.some((line) => line.start !== null && (line.syllables?.length ?? 0) > 1)
+    };
+}
+
+function neteaseScore(meta: TrackLyricsMeta, song: NeteaseSong): number {
+    const title = norm(meta.name);
+    const candTitle = norm(song.name || "");
+    if (!title || !candTitle) return -1;
+    let score = 0;
+    if (title === candTitle) score += 8;
+    else if (candTitle.includes(title) || title.includes(candTitle)) score += 4;
+    else {
+        const a = meta.name.toLowerCase().split(/\s+/).filter(Boolean);
+        const b = (song.name || "").toLowerCase().split(/\s+/).filter(Boolean);
+        const common = a.filter((x) => b.includes(x)).length;
+        if (common === 0) return -1;
+        score += Math.min(3, common);
+    }
+    const artist = norm(meta.artist);
+    const candArtist = norm((song.artists ?? []).map((a) => a.name ?? "").join(" "));
+    if (artist && candArtist) {
+        if (artist === candArtist || candArtist.includes(artist) || artist.includes(candArtist)) score += 4;
+        else if (artistParts(meta.artist).some((p) => candArtist.includes(p) || p.includes(candArtist))) score += 2;
+        else score -= 2;
+    }
+    const dur = meta.durationMs || 0;
+    const candDur = song.duration || 0;
+    if (dur > 0 && candDur > 0) {
+        const diff = Math.abs(dur - candDur) / 1000;
+        if (diff > 15) return -1;
+        if (diff <= 2) score += 4;
+        else if (diff <= 5) score += 2;
+        else score += 1;
+    }
+    if (meta.album && song.album?.name && norm(meta.album) === norm(song.album.name)) score += 1;
+    return score;
+}
+
+export function pickNeteaseCandidate(meta: TrackLyricsMeta, songs: NeteaseSong[]): NeteaseSong | null {
+    let best: NeteaseSong | null = null;
+    let bestScore = 0;
+    for (const song of songs) {
+        const score = neteaseScore(meta, song);
+        if (score > bestScore) {
+            best = song;
+            bestScore = score;
+        }
+    }
+    return bestScore >= 8 ? best : null;
+}
+
+/**
+ * 网易云 YRC 逐字歌词：
+ * `[lineStartMs,lineDurationMs](wordStartMs,wordDurationMs,0)字(wordStartMs,...`
+ */
+export function parseYrc(yrc: string): LyricsResult {
+    const lines: LyricLine[] = [];
+    for (const raw of yrc.split(/\r?\n/)) {
+        const row = raw.trim();
+        if (!row) continue;
+        const lm = /^\[(\d+),(\d+)\](.*)$/.exec(row);
+        if (!lm) continue;
+        const lineStart = Number(lm[1]);
+        const lineDur = Number(lm[2]);
+        if (lineStart === 0 && lineDur === 0) continue;
+        const body = lm[3] ?? "";
+        const syllables: LyricSyllable[] = [];
+        const wordRe = /\((\d+),(\d+),-?\d+\)([^(]*)/g;
+        let wm: RegExpExecArray | null;
+        while ((wm = wordRe.exec(body))) {
+            const ws = Number(wm[1]);
+            const wd = Number(wm[2]);
+            const text = decodeXml(wm[3] || "").replace(/\s+/g, " ");
+            if (!text) continue;
+            const start = ws / 1000;
+            const end = (ws + wd) / 1000;
+            syllables.push({ text, start, end: end > start ? end : null });
+        }
+        let lineText = syllables.map((s) => s.text).join("").replace(/\s+/g, " ").trim();
+        if (!lineText) {
+            lineText = decodeXml(body.replace(/\(\d+,\d+(?:,-?\d+)?\)/g, "")).replace(/\s+/g, " ").trim();
+        }
+        if (!lineText || isCreditLine(lineText)) continue;
+        const line: LyricLine = { text: lineText, start: lineStart / 1000 };
+        if (lineDur > 0) line.end = (lineStart + lineDur) / 1000;
+        if (syllables.length > 1) {
+            const cleaned = syllables
+                .map((s, i) => (i === syllables.length - 1 ? { ...s, text: s.text.replace(/\s+$/, "") } : s))
+                .filter((s) => s.text.length > 0);
+            if (cleaned.length > 1) {
+                line.syllables = cleaned;
+                line.text = cleaned.map((s) => s.text).join("").replace(/\s+/g, " ").trim();
+            }
+        }
+        lines.push(line);
+    }
+    const synced = lines.some((line) => line.start !== null);
+    const wordSynced = lines.some((line) => line.start !== null && (line.syllables?.length ?? 0) > 1);
+    return { synced, wordSynced, lines };
+}
+
+function neteaseHeaders(): Record<string, string> {
+    return {
+        accept: "application/json",
+        "user-agent": BROWSER_UA,
+        referer: "https://music.163.com/"
+    };
+}
+
+async function fetchNeteaseLyrics(meta: TrackLyricsMeta): Promise<LyricsResult | null> {
+    const key = `netease:${norm(meta.name)}:${norm(meta.artist)}:${meta.durationMs || 0}`;
+    const hit = cacheGet(key);
+    if (hit !== undefined) return hit;
+
+    try {
+        const params = new URLSearchParams({ s: `${meta.name} ${meta.artist}`.trim(), type: "1", offset: "0", limit: "10" });
+        const searchRes = await fetch(`https://music.163.com/api/search/get/web?${params.toString()}`, {
+            headers: neteaseHeaders(),
+            signal: AbortSignal.timeout(NETWORK_TIMEOUT)
+        });
+        if (!searchRes.ok) {
+            cacheSet(key, null);
+            return null;
+        }
+        const searchBody = (await searchRes.json().catch(() => null)) as {
+            result?: { songs?: NeteaseSong[] };
+        } | null;
+        const songs = Array.isArray(searchBody?.result?.songs) ? searchBody.result.songs : [];
+        const match = pickNeteaseCandidate(meta, songs);
+        if (!match?.id) {
+            cacheSet(key, null);
+            return null;
+        }
+
+        const lyricRes = await fetch(
+            `https://music.163.com/api/song/lyric?id=${encodeURIComponent(String(match.id))}&lv=1&kv=1&tv=-1&yv=1`,
+            { headers: neteaseHeaders(), signal: AbortSignal.timeout(NETWORK_TIMEOUT) }
+        );
+        if (!lyricRes.ok) {
+            cacheSet(key, null);
+            return null;
+        }
+        const lyricBody = (await lyricRes.json().catch(() => null)) as {
+            yrc?: { lyric?: string };
+            lrc?: { lyric?: string };
+        } | null;
+        let parsed: LyricsResult | null = null;
+        const yrc = lyricBody?.yrc?.lyric?.trim() || "";
+        if (yrc) {
+            const p = parseYrc(yrc);
+            if (p.lines.length) parsed = p;
+        }
+        if (!parsed) {
+            const lrc = lyricBody?.lrc?.lyric?.trim() || "";
+            if (lrc) {
+                const p = withoutCredits(parseLrc(lrc));
+                if (p.lines.length) parsed = p;
+            }
+        }
+        const result: LyricsResult | null = parsed && parsed.lines.length
+            ? { ...parsed, source: "netease", sourceLabel: "网易云音乐" }
+            : null;
+        cacheSet(key, result);
+        return result;
+    } catch {
+        cacheSet(key, null);
+        return null;
+    }
+}
+
+/* ------------------------------------------------------- custom HTTP sources */
+
+function fillTemplate(template: string, meta: TrackLyricsMeta): string {
+    const values: Record<string, string> = {
+        title: meta.name,
+        artist: meta.artist,
+        album: meta.album || "",
+        duration: meta.durationMs ? String(Math.round(meta.durationMs / 1000)) : "",
+        id: meta.id || ""
+    };
+    return template.replace(/\{([a-z]+)\}/gi, (match, key: string) => {
+        const value = values[key.toLowerCase()];
+        return value === undefined ? match : encodeURIComponent(value);
+    });
+}
+
+function parseFlexibleLyrics(text: string, format: CustomLyricSource["format"]): LyricsResult | null {
+    const trimmed = text.trim();
+    if (!trimmed) return null;
+    if (format === "ttml" || (format === "auto" && /^<tt[\s>]/i.test(trimmed))) {
+        const parsed = parseTtml(trimmed);
+        return parsed.lines.length ? parsed : null;
+    }
+    if (format === "auto" && (trimmed.startsWith("{") || /^\[\s*[{"]/.test(trimmed))) {
+        try {
+            const parsed = lyricsFromJson(JSON.parse(trimmed), 0);
+            if (parsed?.lines.length) return parsed;
+        } catch {
+            /* 不是 JSON，继续按 LRC / 纯文本解析 */
+        }
+    }
+    if (format === "lrc" || (format === "auto" && /(^|\n)\s*\[\d{1,3}:\d{2}/.test(trimmed))) {
+        const parsed = parseLrc(trimmed);
+        return parsed.lines.length ? parsed : null;
+    }
+    if (format === "text" || format === "auto") {
+        const parsed = plainLyrics(trimmed);
+        return parsed.lines.length ? parsed : null;
+    }
+    return null;
+}
+
+function lyricsFromJson(value: unknown, depth: number): LyricsResult | null {
+    if (depth > 3 || value === null || value === undefined) return null;
+    if (typeof value === "string") return parseFlexibleLyrics(value, "auto");
+    if (Array.isArray(value)) {
+        const lines: LyricLine[] = [];
+        for (const item of value) {
+            if (typeof item === "string") {
+                if (item.trim()) lines.push({ text: item.trim(), start: null });
+            } else if (item && typeof item === "object") {
+                const o = item as Record<string, unknown>;
+                const text = String(o["text"] ?? o["line"] ?? "").trim();
+                if (!text) continue;
+                const startRaw = Number(o["start"] ?? o["time"] ?? NaN);
+                const start = Number.isFinite(startRaw) ? startRaw : null;
+                const endRaw = Number(o["end"] ?? NaN);
+                const syllables = Array.isArray(o["syllables"])
+                    ? (o["syllables"] as unknown[])
+                        .map((s) => {
+                            const so = (s && typeof s === "object" ? s : {}) as Record<string, unknown>;
+                            const st = String(so["text"] ?? "");
+                            const ss = Number(so["start"] ?? NaN);
+                            if (!st || !Number.isFinite(ss)) return null;
+                            const se = Number(so["end"] ?? NaN);
+                            return { text: st, start: ss, end: Number.isFinite(se) ? se : null };
+                        })
+                        .filter((x): x is LyricSyllable => Boolean(x))
+                    : undefined;
+                lines.push({
+                    text,
+                    start,
+                    ...(Number.isFinite(endRaw) ? { end: endRaw } : {}),
+                    ...(syllables && syllables.length ? { syllables } : {})
+                });
+            }
+        }
+        if (!lines.length) return null;
+        const synced = lines.some((line) => line.start !== null);
+        const wordSynced = lines.some((line) => line.start !== null && (line.syllables?.length ?? 0) > 1);
+        return { synced, wordSynced, lines };
+    }
+    if (typeof value === "object") {
+        const obj = value as Record<string, unknown>;
+        for (const key of ["ttml", "lrc", "syncedLyrics", "lyrics", "plainLyrics", "text", "content"]) {
+            const v = obj[key];
+            if (typeof v === "string" && v.trim()) {
+                const format = key === "ttml" ? "ttml" : key === "lrc" || key === "syncedLyrics" ? "lrc" : key === "plainLyrics" ? "text" : "auto";
+                const parsed = parseFlexibleLyrics(v, format);
+                if (parsed?.lines.length) return parsed;
+            } else if (v && typeof v === "object") {
+                const parsed = lyricsFromJson(v, depth + 1);
+                if (parsed?.lines.length) return parsed;
+            }
+        }
+        for (const key of ["data", "result", "lines"]) {
+            const v = obj[key];
+            if (v && typeof v === "object") {
+                const parsed = lyricsFromJson(v, depth + 1);
+                if (parsed?.lines.length) return parsed;
+            }
+        }
+    }
+    return null;
+}
+
+async function fetchCustomLyrics(source: CustomLyricSource, meta: TrackLyricsMeta): Promise<LyricsResult | null> {
+    const key = `custom:${source.id}:${norm(meta.name)}:${norm(meta.artist)}:${meta.durationMs || 0}`;
+    const hit = cacheGet(key);
+    if (hit !== undefined) return hit;
+
+    try {
+        const url = fillTemplate(source.urlTemplate, meta);
+        if (!/^https?:\/\//i.test(url)) {
+            cacheSet(key, null);
+            return null;
+        }
+        const res = await fetch(url, {
+            headers: { accept: "application/json, text/plain, */*", "user-agent": UA },
+            signal: AbortSignal.timeout(NETWORK_TIMEOUT)
+        });
+        if (!res.ok) {
+            cacheSet(key, null);
+            return null;
+        }
+        const text = await res.text();
+        const parsed = parseFlexibleLyrics(text, source.format);
+        const result: LyricsResult | null = parsed && parsed.lines.length
+            ? { ...parsed, source: `custom:${source.id}`, sourceLabel: source.name }
+            : null;
+        cacheSet(key, result);
+        return result;
+    } catch {
+        cacheSet(key, null);
+        return null;
+    }
+}
+
+/* ------------------------------------------------------- provider dispatch */
+
+export async function fetchProviderLyrics(providerId: string, meta: TrackLyricsMeta): Promise<LyricsResult | null> {
+    if (!config.lyricsThirdParty) return null;
+    const cfg = loadSourcesConfig();
+    if (providerId === "apple") return cfg.builtin.apple ? fetchAppleLyrics(meta) : null;
+    if (providerId === "netease") return cfg.builtin.netease ? fetchNeteaseLyrics(meta) : null;
+    if (providerId === "lrclib") return cfg.builtin.lrclib ? fetchLrclibLyrics(meta) : null;
+    if (providerId.startsWith("custom:")) {
+        const id = providerId.slice("custom:".length);
+        const source = cfg.custom.find((c) => c.id === id);
+        if (!source || !source.enabled) return null;
+        return fetchCustomLyrics(source, meta);
+    }
+    return null;
+}
+
+export function providerPriority(providerId: string): number {
+    if (providerId === "apple") return 6;
+    if (providerId === "netease") return 5;
+    if (providerId === "jellyfin") return 4;
+    if (providerId === "lrclib") return 2;
+    if (providerId.startsWith("custom:")) return 3;
+    return 1;
+}
+
+export function enabledThirdPartyProviders(): string[] {
+    if (!config.lyricsThirdParty) return [];
+    const payload = getLyricSourcesPayload();
+    const list: string[] = [];
+    for (const p of payload.builtin) {
+        if (p.id !== "jellyfin" && p.enabled) list.push(p.id);
+    }
+    for (const c of payload.custom) {
+        if (c.enabled) list.push(`custom:${c.id}`);
+    }
+    return list;
 }

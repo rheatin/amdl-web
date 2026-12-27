@@ -78,6 +78,7 @@ import { cachePath, isCached, keyForPath, transcodeStream, transcodeToCache } fr
 import { sanitizeJobMeta, store } from "./store.js";
 import { getRuntimeStatus } from "./runtime.js";
 import {
+  clearLyricsCache,
   jellyfinAddToPlaylist,
   jellyfinAlbum,
   jellyfinAlbums,
@@ -95,6 +96,7 @@ import {
   jellyfinStream,
   jellyfinTracks
 } from "./jellyfin.js";
+import { clearLyricProviderCache, getLyricSourcesPayload, updateLyricSources } from "./lyrics.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
 import { cached, clearCache, hydrate as hydrateTtlCache, setPersist as persistTtlCache, type CacheSnapshot } from "./ttlcache.js";
 
@@ -1510,10 +1512,26 @@ app.get("/api/jellyfin/search", requireAuth, async (req: Request, res: Response)
     }
 });
 
+app.get("/api/lyrics/sources", requireAuth, (_req: Request, res: Response) => {
+    res.json(getLyricSourcesPayload());
+});
+
+app.post("/api/lyrics/sources", requireAuth, (req: Request, res: Response) => {
+    try {
+        const payload = updateLyricSources(req.body);
+        clearLyricProviderCache();
+        clearLyricsCache();
+        res.json(payload);
+    } catch (err) {
+        res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+});
+
 app.get("/api/jellyfin/lyrics/:id", requireAuth, async (req: Request, res: Response) => {
     try {
         const allowThirdParty = String(req.query["third_party"] ?? "") !== "0";
-        res.json(await jellyfinLyrics(String(req.params["id"] ?? ""), allowThirdParty));
+        const source = String(req.query["source"] ?? "auto").trim() || "auto";
+        res.json(await jellyfinLyrics(String(req.params["id"] ?? ""), allowThirdParty, source));
     } catch (err) {
         res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
     }

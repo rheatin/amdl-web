@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { api, artUrl, fmtClock } from "../api";
-import type { JfLyrics } from "../types";
+import type { JfLyrics, LyricSourcesPayload } from "../types";
 import type { PlayerApi } from "./Player";
 import { usePlayerPrefs } from "./prefs";
 import { FavoriteButton, favoriteOf } from "../shell/FavoriteButton";
@@ -32,6 +32,7 @@ function PlayGlyph({ playing, buffering }: { playing: boolean; buffering: boolea
 type Panel = "none" | "queue" | "lyrics";
 type LyricSize = "sm" | "md" | "lg";
 const LYRIC_SIZE_KEY = "amdl.npLyricSize";
+const LYRIC_SOURCE_KEY = "amdl.lyrics.source";
 const LYRIC_SIZES: LyricSize[] = ["sm", "md", "lg"];
 
 function ListeningRoomStage({ playing }: { playing: boolean }) {
@@ -122,6 +123,15 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const [lyricsFull, setLyricsFull] = useState(false);
   const [chromeHidden, setChromeHidden] = useState(false);
   const [volOpen, setVolOpen] = useState(false);
+  const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
+  const [providers, setProviders] = useState<LyricSourcesPayload | null>(null);
+  const [lyricSource, setLyricSource] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem(LYRIC_SOURCE_KEY) || "auto";
+    } catch {
+      return "auto";
+    }
+  });
   const [mounted, setMounted] = useState(p.expanded);
   const [shown, setShown] = useState(false);
   const [lyricSize, setLyricSize] = useState<LyricSize>(() => {
@@ -140,6 +150,9 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const volOpenRef = useRef(volOpen);
   volOpenRef.current = volOpen;
   const volRef = useRef<HTMLDivElement>(null);
+  const sourceMenuOpenRef = useRef(sourceMenuOpen);
+  sourceMenuOpenRef.current = sourceMenuOpen;
+  const sourceRef = useRef<HTMLDivElement>(null);
   const chromeTimerRef = useRef<number | null>(null);
   const panelRef = useRef(panel);
   panelRef.current = panel;
@@ -156,6 +169,8 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     if (delay <= 0) return;
     chromeTimerRef.current = window.setTimeout(() => {
       chromeTimerRef.current = null;
+      /* 歌词来源菜单打开时保持顶部栏可见；关闭菜单会重新计时。 */
+      if (sourceMenuOpenRef.current) return;
       setChromeHidden(true);
     }, delay);
   }, [chromeDelay]);
@@ -253,8 +268,30 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   }, [volOpen]);
 
   useEffect(() => {
+    if (!sourceMenuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (sourceRef.current && !sourceRef.current.contains(e.target as Node)) {
+        setSourceMenuOpen(false);
+        showChrome();
+      }
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [sourceMenuOpen, showChrome]);
+
+  useEffect(() => {
     setVolOpen(false);
+    setSourceMenuOpen(false);
   }, [panel, p.expanded]);
+
+  useEffect(() => {
+    if (!p.expanded) return;
+    let alive = true;
+    api.lyricSources()
+      .then((data) => { if (alive) setProviders(data); })
+      .catch(() => { /* 取不到来源列表时保留内置兜底选项 */ });
+    return () => { alive = false; };
+  }, [p.expanded]);
 
   useEffect(() => {
     if (!p.expanded) return;
@@ -276,6 +313,11 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
       const tag = target?.tagName;
       showChrome();
       if (e.key === "Escape") {
+        if (sourceMenuOpenRef.current) {
+          setSourceMenuOpen(false);
+          showChrome();
+          return;
+        }
         if (volOpenRef.current) {
           setVolOpen(false);
           return;
@@ -324,12 +366,12 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     let alive = true;
     setLyrics(null);
     setLyricsLoading(true);
-    api.jellyfinLyrics(cur.jellyfinId, prefs.thirdPartyLyrics)
+    api.jellyfinLyrics(cur.jellyfinId, prefs.thirdPartyLyrics, lyricSource)
       .then((data) => { if (alive) setLyrics(data); })
       .catch(() => { if (alive) setLyrics({ synced: false, lines: [] }); })
       .finally(() => { if (alive) setLyricsLoading(false); });
     return () => { alive = false; };
-  }, [p.expanded, cur?.jellyfinId, prefs.thirdPartyLyrics]);
+  }, [p.expanded, cur?.jellyfinId, prefs.thirdPartyLyrics, lyricSource]);
 
   const activeLine = useMemo(() => {
     if (!lyrics?.synced) return -1;
@@ -372,9 +414,107 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const fullLyrics = panel === "lyrics" && lyricsFull;
   const inlineLyrics = panel === "lyrics" && !lyricsFull;
   const showPanel = panel === "queue" || fullLyrics;
-  const lyricBadge = !lyricsLoading && lyrics && lyrics.lines.length > 0
-    ? `${lyrics.wordSynced ? "逐字同步" : lyrics.synced ? "逐行同步" : "纯文本"}${lyrics.sourceLabel ? ` · ${lyrics.sourceLabel}` : ""}`
-    : null;
+  const sourceOptions: { id: string; label: string; hint: string; enabled: boolean }[] = [
+    { id: "auto", label: "自动（逐字优先）", hint: "智能", enabled: true }
+  ];
+  if (providers) {
+    const tp = prefs.thirdPartyLyrics && providers.serverEnabled;
+    for (const b of providers.builtin) {
+      sourceOptions.push({
+        id: b.id,
+        label: b.label,
+        hint: b.id === "jellyfin" ? "逐行 / 原生" : b.wordCapable ? "逐字优先" : "逐行 / 纯文本",
+        enabled: b.id === "jellyfin" ? true : tp && b.enabled
+      });
+    }
+    for (const c of providers.custom) {
+      sourceOptions.push({
+        id: `custom:${c.id}`,
+        label: c.name,
+        hint: "自定义",
+        enabled: tp && c.enabled
+      });
+    }
+  } else {
+    const tp = prefs.thirdPartyLyrics;
+    sourceOptions.push(
+      { id: "jellyfin", label: "Jellyfin 原生", hint: "逐行 / 原生", enabled: true },
+      { id: "apple", label: "Apple Music", hint: "逐字优先", enabled: tp },
+      { id: "netease", label: "网易云音乐", hint: "逐字优先", enabled: tp },
+      { id: "lrclib", label: "LRCLIB", hint: "逐行 / 纯文本", enabled: tp }
+    );
+  }
+  const activeSource = sourceOptions.find((o) => o.id === lyricSource);
+  const pickerKind = lyricsLoading
+    ? "读取歌词…"
+    : lyrics && lyrics.lines.length > 0
+      ? (lyrics.wordSynced ? "逐字" : lyrics.synced ? "逐行" : "纯文本")
+      : "无歌词";
+  const pickerSource = lyricSource !== "auto"
+    ? (lyricsLoading ? activeSource?.label || "" : lyrics?.sourceLabel || activeSource?.label || "")
+    : (lyricsLoading ? "" : lyrics?.sourceLabel || "");
+  const pickerText = pickerSource ? `${pickerKind} · ${pickerSource}` : pickerKind;
+  function chooseLyricSource(next: string) {
+    setLyricSource(next);
+    try {
+      window.localStorage.setItem(LYRIC_SOURCE_KEY, next);
+    } catch {
+      /* 忽略无存储环境 */
+    }
+    setSourceMenuOpen(false);
+    showChrome();
+  }
+  const sourcePicker = (
+    <div className={"np-source-picker" + (sourceMenuOpen ? " is-open" : "")} ref={sourceRef}>
+      <button
+        type="button"
+        className="np-panel-badge np-source-btn"
+        aria-haspopup="menu"
+        aria-expanded={sourceMenuOpen}
+        title="切换歌词来源"
+        onClick={() => {
+          setSourceMenuOpen((v) => !v);
+          showChrome();
+        }}
+      >
+        <span>{pickerText}</span>
+        <svg viewBox="0 0 24 24" className="h-3 w-3 fill-none stroke-current stroke-2" aria-hidden>
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {sourceMenuOpen && (
+        <div className="np-source-menu" role="menu" aria-label="歌词来源">
+          <div className="np-source-menu-head">歌词来源</div>
+          {sourceOptions.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={lyricSource === o.id}
+              disabled={!o.enabled && lyricSource !== o.id}
+              className={"np-source-item" + (lyricSource === o.id ? " is-active" : "") + (!o.enabled && lyricSource !== o.id ? " is-disabled" : "")}
+              onClick={() => {
+                if (!o.enabled && lyricSource !== o.id) return;
+                chooseLyricSource(o.id);
+              }}
+            >
+              <span className="np-source-item-main">
+                <span className="np-source-item-label">{o.label}</span>
+                <span className="np-source-item-hint">{o.hint}</span>
+              </span>
+              {lyricSource === o.id && (
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 fill-none stroke-current stroke-2" aria-hidden>
+                  <path d="M20 6 9 17l-5-5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </button>
+          ))}
+          {!prefs.thirdPartyLyrics && <p className="np-source-note">第三方歌词已在设置中关闭</p>}
+          {providers && !providers.serverEnabled && <p className="np-source-note">服务端 LYRICS_THIRD_PARTY=false</p>}
+        </div>
+      )}
+    </div>
+  );
   const chromeHoldProps = {
     onPointerEnter: () => holdChrome(true),
     onPointerLeave: () => holdChrome(false),
@@ -396,7 +536,11 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
       ) : !cur.jellyfinId ? (
         <div className="np-empty">歌词面板目前支持本地音乐（Jellyfin）曲目。</div>
       ) : !lyrics || lyrics.lines.length === 0 ? (
-        <div className="np-empty">这首歌暂时没有歌词。</div>
+        <div className="np-empty">
+          {lyricSource !== "auto"
+            ? `“${lyrics?.sourceLabel || activeSource?.label || lyricSource}”没有返回歌词，换个来源试试。`
+            : "这首歌暂时没有歌词。"}
+        </div>
       ) : (
         lyrics.lines.map((line, i) => {
           const canSeek = lyrics.synced && line.start !== null && line.start !== undefined;
@@ -629,7 +773,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               </button>
               <div className="np-panel-title">
                 <span>歌词</span>
-                {lyricBadge ? <span className="np-panel-badge">{lyricBadge}</span> : null}
+                {sourcePicker}
               </div>
               <div className="np-panel-actions">
                 <button
@@ -673,9 +817,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
           <div className="np-panel-head" {...(fullLyrics ? chromeHoldProps : {})}>
             <div className="np-panel-title">
               <span>{panel === "queue" ? "播放队列" : "歌词"}</span>
-              {panel === "lyrics" && lyricBadge ? (
-                <span className="np-panel-badge">{lyricBadge}</span>
-              ) : null}
+              {panel === "lyrics" ? sourcePicker : null}
             </div>
             <div className="np-panel-actions">
               {panel === "lyrics" ? (

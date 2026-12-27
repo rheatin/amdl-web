@@ -36,7 +36,9 @@ Jellyfin 本地音乐库是**可选接入**，不配置时就是一个纯粹的�
 - **全屏 Listening Room**：暖黑香槟主题、封面舞台（倾斜高光 / 倒影）、环境光、底部进度与队列面板。
 - **曲库播放**：ALAC 浏览器普遍不支持，首次播放服务端转成等价的 FLAC 并缓存（`PLAYCACHE_GB`，默认 8 GB LRU），之后支持 Range 拖动。
 - **歌词**：当前行大字号高亮、邻近行渐暗景深；支持 Jellyfin 同步歌词与歌词面板 / 全屏模式。
-- **第三方歌词**：Jellyfin 原生歌词缺失或不支持逐字时，自动匹配 Apple Music 逐字 TTML（经 wrapper-lite）与 LRCLIB 逐行/纯文本兜底；面板角标会显示来源（Jellyfin / Apple Music / LRCLIB）。可在「配置 → 播放与歌词」按浏览器开关，也可用 `LYRICS_THIRD_PARTY=false` 在服务端关闭。
+- **多个歌词来源**：默认内置 Jellyfin 原生、Apple Music（TTML，支持逐字）、网易云音乐（YRC 逐字 / LRC 逐行）、LRCLIB（逐行 / 纯文本）；自动模式优先逐字，其次逐行。
+- **界面内切换来源**：歌词面板的来源角标可点击，按当前歌曲手动选择 Jellyfin / Apple Music / 网易云音乐 / LRCLIB 或自定义来源；选择会保存在当前浏览器，也可切回「自动（逐字优先）」。
+- **自定义歌词源**：在「配置 → 歌词来源」可开关内置来源，并手动添加最多 12 个 HTTP 歌词源（URL 模板支持 `{title}` `{artist}` `{album}` `{duration}` `{id}`，响应支持 LRC / TTML / 纯文本 / JSON），保存在 `data/web/lyric-sources.json`。仍需服务端 `LYRICS_THIRD_PARTY` 开启；设为 `false` 时仅使用 Jellyfin 原生歌词。
 - **沉浸歌词**：全屏歌词与播放器顶部按钮会在空闲后自动隐藏，移动鼠标、滚动歌词或键盘聚焦时重新出现；自动隐藏开关与延迟（2 / 3 / 5 / 8 秒）可在「配置 → 播放与歌词」调整。
 - **MV 30 秒预告**：发现页 MV 榜单/卡片、搜索 MV 结果与 MV 详情页可直接播放 Apple 提供的 30 秒 H.264 预告；完整 MV 仍通过任务下载。
 - **音量**：播放器进度行右侧喇叭按钮向上展开垂直音量滑杆；折叠播放条保留紧凑音量控制。

@@ -15,6 +15,7 @@ import type {
   JfTrack,
   Job,
   JobRow,
+  LyricSourcesPayload,
   QueueState,
   SearchItem
 } from "./types";
@@ -327,5 +328,18 @@ export const api = {
   jellyfinPlaylist: (id: string) => getJson<JfPlaylistDetail>(`/api/jellyfin/playlist/${encodeURIComponent(id)}`),
   jellyfinArtist: (id: string) => getJson<JfArtistDetail>(`/api/jellyfin/artist/${encodeURIComponent(id)}`),
   jellyfinSearch: (q: string) => getJson<JfSearch>(`/api/jellyfin/search?q=${encodeURIComponent(q)}`),
-  jellyfinLyrics: (id: string, thirdParty = true) => getJson<JfLyrics>(`/api/jellyfin/lyrics/${encodeURIComponent(id)}${thirdParty ? "" : "?third_party=0"}`)
+  jellyfinLyrics: (id: string, thirdParty = true, source = "auto") => {
+    const params = new URLSearchParams();
+    if (!thirdParty) params.set("third_party", "0");
+    if (source && source !== "auto") params.set("source", source);
+    const qs = params.toString();
+    return getJson<JfLyrics>(`/api/jellyfin/lyrics/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`);
+  },
+  lyricSources: () => getJson<LyricSourcesPayload>("/api/lyrics/sources"),
+  saveLyricSources: (body: {
+    builtin?: Record<string, boolean>;
+    add?: { name: string; urlTemplate: string; format?: string };
+    update?: { id: string; enabled?: boolean; name?: string; urlTemplate?: string; format?: string };
+    remove?: string;
+  }) => post<LyricSourcesPayload>("/api/lyrics/sources", body)
 };
