@@ -213,6 +213,7 @@ process.env.PORT = "0";
 process.env.ADMIN_USER = "";
 process.env.ADMIN_PASSWORD = "";
 process.env.LITE_SERVER = "http://wrapper.invalid:12340";
+process.env.LYRICS_THIRD_PARTY = "0";
 process.env.AMDL_NO_LISTEN = "1";
 process.env.JELLYFIN_URL = `http://127.0.0.1:${jfPort}`;
 process.env.JELLYFIN_API_KEY = "jf-test-key";

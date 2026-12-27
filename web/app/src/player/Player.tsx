@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api, artUrl, fmtClock, playUrl } from "../api";
 import { GlassButton } from "../components/liquid-glass/glass-button";
 import { toast } from "../shell/Toaster";
@@ -432,6 +432,10 @@ export function PlayerBar() {
   const p = usePlayer();
   const sub = [p.current?.artist, p.current?.album].filter(Boolean).join(" · ");
   const art = p.current?.artwork ? artUrl(p.current.artwork, 120) : "";
+  const lastVolumeRef = useRef(0.8);
+  useEffect(() => {
+    if (p.volume > 0.01) lastVolumeRef.current = p.volume;
+  }, [p.volume]);
   return (
     <div className={"player " + (p.current ? "is-on" : "")} aria-hidden={!p.current}>
       <div className="player-shell">
@@ -471,9 +475,32 @@ export function PlayerBar() {
             />
             <span className="w-10 font-mono text-[11px] text-[var(--muted)]">{fmtClock(p.duration)}</span>
           </div>
-          <div className="hidden w-28 items-center gap-2 lg:flex">
-            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2 text-[var(--muted)]" aria-hidden><path d="M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <input type="range" className="vol" min={0} max={1} step={0.01} value={p.volume} onChange={(e) => p.setVolume(Number(e.target.value))} aria-label="音量" />
+          <div className={"player-volume hidden items-center gap-2 lg:flex" + (p.volume <= 0.001 ? " is-muted" : "")}>
+            <button
+              type="button"
+              className="player-vol-btn"
+              aria-label={p.volume <= 0.001 ? "取消静音" : "静音"}
+              onClick={() => {
+                if (p.volume <= 0.001) p.setVolume(lastVolumeRef.current || 0.8);
+                else p.setVolume(0);
+              }}
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current stroke-2" aria-hidden>
+                <path d={p.volume <= 0.001 ? "M11 5 6 9H3v6h3l5 4V5Zm5 4 5 6m0-6-5 6" : "M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14"} strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <input
+              type="range"
+              className="vol"
+              min={0}
+              max={1}
+              step={0.01}
+              value={p.volume}
+              onChange={(e) => p.setVolume(Number(e.target.value))}
+              aria-label="音量"
+              style={{ "--vol-fill": `${Math.round(p.volume * 100)}%` } as CSSProperties}
+            />
+            <span className="player-vol-value" aria-hidden="true">{Math.round(p.volume * 100)}%</span>
           </div>
           <button
             type="button"

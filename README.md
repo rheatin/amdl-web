@@ -36,6 +36,8 @@ Jellyfin 本地音乐库是**可选接入**，不配置时就是一个纯粹的�
 - **全屏 Listening Room**：暖黑香槟主题、封面舞台（倾斜高光 / 倒影）、环境光、底部进度与队列面板。
 - **曲库播放**：ALAC 浏览器普遍不支持，首次播放服务端转成等价的 FLAC 并缓存（`PLAYCACHE_GB`，默认 8 GB LRU），之后支持 Range 拖动。
 - **歌词**：当前行大字号高亮、邻近行渐暗景深；支持 Jellyfin 同步歌词与歌词面板 / 全屏模式。
+- **第三方歌词**：Jellyfin 原生歌词缺失或不支持逐字时，自动匹配 Apple Music 逐字 TTML（经 wrapper-lite）与 LRCLIB 逐行/纯文本兜底；面板角标会显示来源（Jellyfin / Apple Music / LRCLIB）。可用 `LYRICS_THIRD_PARTY=false` 关闭。
+- **沉浸歌词**：全屏歌词与播放器顶部按钮会在鼠标静止约 3 秒后自动隐藏，移动鼠标、滚动歌词或键盘聚焦时重新出现。
 - **Jellyfin 播放**：不支持的编码（ALAC / APE / DSD 等）按需经 Jellyfin 转 FLAC 缓存，再支持 Range 拖动。
 
 ### 本地音乐（Jellyfin，可选）
@@ -225,6 +227,7 @@ JELLYFIN_USER_ID=            # 可选，留空使用第一个管理员用户
 | `STOREFRONT` / `LANGUAGE` | `us` / `en-US` | **仅兜底**，`config.yaml` 有值时以那里为准 |
 | `JELLYFIN_URL` / `JELLYFIN_API_KEY` | 空 | **可选**；设置后启用「本地音乐」；API key 只在服务端 |
 | `JELLYFIN_USER_ID` | 空 | 可选；留空使用 Jellyfin 第一个管理员用户 |
+| `LYRICS_THIRD_PARTY` | `true` | 第三方歌词兜底（Apple Music 逐字 + LRCLIB）；设为 `false` 只用 Jellyfin 原生歌词 |
 
 ### `config.yaml` 键
 

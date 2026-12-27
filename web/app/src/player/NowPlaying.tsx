@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { api, artUrl, fmtClock } from "../api";
 import type { JfLyrics } from "../types";
@@ -118,6 +118,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const [lyrics, setLyrics] = useState<JfLyrics | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsFull, setLyricsFull] = useState(false);
+  const [chromeHidden, setChromeHidden] = useState(false);
   const [mounted, setMounted] = useState(p.expanded);
   const [shown, setShown] = useState(false);
   const [lyricSize, setLyricSize] = useState<LyricSize>(() => {
@@ -133,12 +134,40 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const pRef = useRef(p);
   pRef.current = p;
   const lastVolumeRef = useRef(0.8);
+  const chromeTimerRef = useRef<number | null>(null);
+  const chromeHeldRef = useRef(false);
   const panelRef = useRef(panel);
   panelRef.current = panel;
   const lyricsFullRef = useRef(lyricsFull);
   lyricsFullRef.current = lyricsFull;
   const artRef = useRef<HTMLButtonElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
+  const scheduleChromeHide = useCallback((delay = 2800) => {
+    if (chromeTimerRef.current !== null) window.clearTimeout(chromeTimerRef.current);
+    chromeTimerRef.current = window.setTimeout(() => {
+      chromeTimerRef.current = null;
+      if (!chromeHeldRef.current) setChromeHidden(true);
+    }, delay);
+  }, []);
+  const showChrome = useCallback((delay = 2800) => {
+    setChromeHidden(false);
+    if (chromeHeldRef.current) {
+      if (chromeTimerRef.current !== null) {
+        window.clearTimeout(chromeTimerRef.current);
+        chromeTimerRef.current = null;
+      }
+      return;
+    }
+    scheduleChromeHide(delay);
+  }, [scheduleChromeHide]);
+  const holdChrome = (held: boolean) => {
+    chromeHeldRef.current = held;
+    if (held) showChrome();
+    else scheduleChromeHide();
+  };
+  const chromeActivity = () => {
+    if (!chromeHeldRef.current) showChrome();
+  };
   const runLayoutChange = (apply: () => void, after?: () => void) => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const beforeArt = artRef.current?.getBoundingClientRect();
@@ -212,11 +241,23 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
 
   useEffect(() => {
     if (!p.expanded) return;
+    showChrome();
+    return () => {
+      if (chromeTimerRef.current !== null) {
+        window.clearTimeout(chromeTimerRef.current);
+        chromeTimerRef.current = null;
+      }
+    };
+  }, [p.expanded, panel, lyricsFull, showChrome]);
+
+  useEffect(() => {
+    if (!p.expanded) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
+      showChrome();
       if (e.key === "Escape") {
         if (lyricsFull) changeLyricsFull(false);
         else if (panelRef.current === "lyrics") changePanel("none");
@@ -247,7 +288,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
       document.body.style.overflow = previous;
       window.removeEventListener("keydown", onKey);
     };
-  }, [p.expanded, p.setExpanded, p.toggle, lyricsFull]);
+  }, [p.expanded, p.setExpanded, p.toggle, lyricsFull, showChrome]);
 
   useEffect(() => {
     if (panel !== "lyrics") setLyricsFull(false);
@@ -310,11 +351,20 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const fullLyrics = panel === "lyrics" && lyricsFull;
   const inlineLyrics = panel === "lyrics" && !lyricsFull;
   const showPanel = panel === "queue" || fullLyrics;
+  const lyricBadge = !lyricsLoading && lyrics && lyrics.lines.length > 0
+    ? `${lyrics.wordSynced ? "逐字同步" : lyrics.synced ? "逐行同步" : "纯文本"}${lyrics.sourceLabel ? ` · ${lyrics.sourceLabel}` : ""}`
+    : null;
+  const chromeHoldProps = {
+    onPointerEnter: () => holdChrome(true),
+    onPointerLeave: () => holdChrome(false),
+    onFocusCapture: () => holdChrome(true),
+    onBlurCapture: () => holdChrome(false)
+  };
   const lyricsView = (
     <div
       className="np-lyrics"
-      onWheel={() => { manualScrollUntilRef.current = Date.now() + 6000; }}
-      onTouchMove={() => { manualScrollUntilRef.current = Date.now() + 6000; }}
+      onWheel={() => { manualScrollUntilRef.current = Date.now() + 6000; showChrome(); }}
+      onTouchMove={() => { manualScrollUntilRef.current = Date.now() + 6000; showChrome(); }}
     >
       {lyricsLoading ? (
         <div className="np-lyrics-skeleton" aria-label="正在读取歌词">
@@ -332,6 +382,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
           const distance = activeLine >= 0 ? Math.abs(i - activeLine) : 99;
           const focus = activeLine < 0 ? 0.55 : Math.max(0.16, 1 - distance / 8);
           const dim = activeLine < 0 ? 0.62 : i === activeLine ? 1 : Math.max(0.34, 0.78 - Math.max(0, distance - 1) * 0.075);
+          const words = lyrics.wordSynced && line.syllables && line.syllables.length > 1 ? line.syllables : null;
           return (
             <button
               type="button"
@@ -343,7 +394,26 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (activeLine >= 0 && i > activeLine && i - activeLine <= 2 ? " is-near" : "") + (!lyrics.synced ? " is-static" : "")}
               style={{ "--np-focus": focus.toFixed(3), "--np-dim": dim.toFixed(3) } as CSSProperties}
             >
-              <span className="np-lyric-text">{line.text}</span>
+              <span className={"np-lyric-text" + (words ? " has-words" : "")}>
+                {words ? words.map((syllable, si) => {
+                  const next = words[si + 1];
+                  const end = syllable.end ?? next?.start ?? line.end ?? syllable.start + 0.6;
+                  const sung = p.time >= end - 0.02;
+                  const singing = !sung && p.time >= syllable.start;
+                  const pct = singing && end > syllable.start
+                    ? Math.max(0, Math.min(100, ((p.time - syllable.start) / (end - syllable.start)) * 100))
+                    : 0;
+                  return (
+                    <span
+                      key={si}
+                      className={"np-syl" + (sung ? " is-sung" : "") + (singing ? " is-singing" : "")}
+                      style={{ "--np-syl-p": `${pct.toFixed(1)}%` } as CSSProperties}
+                    >
+                      {syllable.text}
+                    </span>
+                  );
+                }) : line.text}
+              </span>
             </button>
           );
         })
@@ -369,8 +439,18 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     el.style.removeProperty("--sheen-y");
   };
   return (
-    <div className={"np" + (p.playing ? " is-playing" : "") + (shown ? " is-open" : "") + (inlineLyrics ? " is-lyrics" : "") + (fullLyrics ? " is-lyrics-full" : "") + (panel === "queue" ? " is-queue" : "")} role="dialog" aria-modal="true" aria-label="正在播放" data-lyrics-size={lyricSize}>
-      <header className="np-top">
+    <div
+      className={"np" + (p.playing ? " is-playing" : "") + (shown ? " is-open" : "") + (inlineLyrics ? " is-lyrics" : "") + (fullLyrics ? " is-lyrics-full" : "") + (panel === "queue" ? " is-queue" : "") + (chromeHidden ? " chrome-hidden" : "")}
+      role="dialog"
+      aria-modal="true"
+      aria-label="正在播放"
+      data-lyrics-size={lyricSize}
+      onPointerMove={chromeActivity}
+      onPointerDown={chromeActivity}
+      onTouchStart={chromeActivity}
+      onFocusCapture={chromeActivity}
+    >
+      <header className="np-top" {...chromeHoldProps}>
         <div className="np-source">
           <span className={"np-source-dot" + (p.playing ? " is-playing" : "")} />
           <span className="np-source-label">{sourceLabel}</span>
@@ -472,7 +552,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
           </div>
 
           <div className="np-footer">
-            <div className="np-volume">
+            <div className={"np-volume" + (p.volume <= 0.001 ? " is-muted" : "")}>
               <button
                 type="button"
                 className="np-vol-btn"
@@ -495,6 +575,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
                 aria-label="音量"
                 style={{ "--np-fill": `${volumePct}%` } as CSSProperties}
               />
+              <span className="np-vol-value" aria-hidden="true">{Math.round(volumePct)}%</span>
             </div>
 
             <div className="np-hint">Esc 收起 · 空格播放 · ←/→ 快进 5 秒 · L 歌词 · Q 队列</div>
@@ -504,16 +585,14 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
 
         {inlineLyrics ? (
           <section className="np-lyrics-inline" aria-label="歌词">
-            <div className="np-lyrics-inline-head">
+            <div className="np-lyrics-inline-head" {...chromeHoldProps}>
               <button type="button" className="np-lyrics-back" aria-label="返回播放界面" onClick={() => changePanel("none")}>
                 <Icon path="M15 18l-6-6 6-6" className="h-4 w-4" />
                 播放
               </button>
               <div className="np-panel-title">
                 <span>歌词</span>
-                {!lyricsLoading && lyrics && lyrics.lines.length > 0 ? (
-                  <span className="np-panel-badge">{lyrics.synced ? "逐行同步" : "纯文本"}</span>
-                ) : null}
+                {lyricBadge ? <span className="np-panel-badge">{lyricBadge}</span> : null}
               </div>
               <div className="np-panel-actions">
                 <button
@@ -554,11 +633,11 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
       {showPanel ? (
         <aside className={"np-panel" + (panel === "lyrics" ? " np-panel-lyrics" : "") + (fullLyrics ? " is-full" : "")} aria-label={panel === "queue" ? "播放队列" : "歌词"}>
           {fullLyrics ? <ListeningRoomStage playing={p.playing} /> : null}
-          <div className="np-panel-head">
+          <div className="np-panel-head" {...(fullLyrics ? chromeHoldProps : {})}>
             <div className="np-panel-title">
               <span>{panel === "queue" ? "播放队列" : "歌词"}</span>
-              {panel === "lyrics" && !lyricsLoading && lyrics && lyrics.lines.length > 0 ? (
-                <span className="np-panel-badge">{lyrics.synced ? "逐行同步" : "纯文本"}</span>
+              {panel === "lyrics" && lyricBadge ? (
+                <span className="np-panel-badge">{lyricBadge}</span>
               ) : null}
             </div>
             <div className="np-panel-actions">

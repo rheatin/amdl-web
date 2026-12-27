@@ -125,6 +125,8 @@ services:
       JELLYFIN_URL: ${JELLYFIN_URL:-}
       JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       JELLYFIN_USER_ID: ${JELLYFIN_USER_ID:-}
+      # 第三方歌词兜底：Apple Music（逐字/逐行）+ LRCLIB；设为 false 只用 Jellyfin 原生歌词
+      LYRICS_THIRD_PARTY: ${LYRICS_THIRD_PARTY:-true}
     volumes:
       # 引擎的配置 —— 下载语义（音质/歌词/命名/转码/地区/Apple 凭据）的唯一出处。
       # 每个任务都会复制这份文件再叠加几个覆盖键，所以这里的改动对新任务立即生效。

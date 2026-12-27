@@ -249,6 +249,19 @@ export type JfAlbumDetail = { album: JfAlbum; tracks: JfTrack[] };
 export type JfArtistDetail = { artist: JfArtist; albums: JfAlbum[]; topTracks: JfTrack[] };
 export type JfPlaylistDetail = { playlist: JfPlaylist; tracks: JfTrack[] };
 export type JfSearch = { albums: JfAlbum[]; artists: JfArtist[]; tracks: JfTrack[] };
-export type JfLyrics = { synced: boolean; lines: { text: string; start: number | null }[] };
+export type LyricSyllable = { text: string; start: number; end: number | null };
+export type LyricLine = {
+  text: string;
+  start: number | null;
+  end?: number | null;
+  syllables?: LyricSyllable[];
+};
+export type JfLyrics = {
+  synced: boolean;
+  wordSynced?: boolean;
+  source?: "jellyfin" | "apple" | "lrclib";
+  sourceLabel?: string;
+  lines: LyricLine[];
+};
 
 export type QueueState = { pending: number; running: number };

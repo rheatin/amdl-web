@@ -5,6 +5,7 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import type { Request, Response as ExpressResponse } from "express";
 import { config } from "./config.js";
+import { fetchThirdPartyLyrics, type LyricLine } from "./lyrics.js";
 
 /**
  * Jellyfin 本地音乐接入。
@@ -77,7 +78,13 @@ export type JfAlbumDetail = { album: JfAlbum; tracks: JfTrack[] };
 export type JfArtistDetail = { artist: JfArtist; albums: JfAlbum[]; topTracks: JfTrack[] };
 export type JfPlaylistDetail = { playlist: JfPlaylist; tracks: JfTrack[] };
 export type JfSearch = { albums: JfAlbum[]; artists: JfArtist[]; tracks: JfTrack[] };
-export type JfLyrics = { synced: boolean; lines: { text: string; start: number | null }[] };
+export type JfLyrics = {
+    synced: boolean;
+    wordSynced?: boolean;
+    source?: "jellyfin" | "apple" | "lrclib";
+    sourceLabel?: string;
+    lines: LyricLine[];
+};
 
 type JfItem = Record<string, unknown>;
 
@@ -728,23 +735,51 @@ export async function jellyfinSearch(q: string): Promise<JfSearch> {
     });
 }
 
+async function jellyfinNativeLyrics(id: string): Promise<JfLyrics> {
+    try {
+        const data = await getJson<{ Lyrics?: unknown[] }>(`/Audio/${encodeURIComponent(id)}/Lyrics`, 8000);
+        const lines = (Array.isArray(data.Lyrics) ? data.Lyrics : []).map((raw) => {
+            const item = asRecord(raw);
+            const startTicks = num(item["Start"]);
+            return {
+                text: str(item["Text"]),
+                start: startTicks === null ? null : startTicks / 10_000_000
+            };
+        }).filter((line) => line.text.length > 0);
+        return { synced: lines.some((line) => line.start !== null), lines };
+    } catch {
+        return { synced: false, lines: [] };
+    }
+}
+
 export async function jellyfinLyrics(id: string): Promise<JfLyrics> {
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new Error("无效的曲目 id");
     return memoize(`lyrics:${id}`, LYRICS_TTL, async () => {
+        const native = await jellyfinNativeLyrics(id);
+        const nativeResult: JfLyrics = { ...native, source: "jellyfin", sourceLabel: "Jellyfin" };
+        if (!config.lyricsThirdParty) return nativeResult;
+
+        let meta: ItemInfo | null = null;
         try {
-            const data = await getJson<{ Lyrics?: unknown[] }>(`/Audio/${encodeURIComponent(id)}/Lyrics`, 8000);
-            const lines = (Array.isArray(data.Lyrics) ? data.Lyrics : []).map((raw) => {
-                const item = asRecord(raw);
-                const startTicks = num(item["Start"]);
-                return {
-                    text: str(item["Text"]),
-                    start: startTicks === null ? null : startTicks / 10_000_000
-                };
-            }).filter((line) => line.text.length > 0);
-            return { synced: lines.some((line) => line.start !== null), lines };
+            meta = await itemInfo(id);
         } catch {
-            return { synced: false, lines: [] };
+            return nativeResult;
         }
+        const { apple, lrclib } = await fetchThirdPartyLyrics({
+            name: meta.name,
+            artist: meta.artist,
+            album: meta.album,
+            durationMs: meta.durationMs
+        });
+
+        /* 逐字 Apple Music 质量最高；否则保留原生同步歌词；再退到 Apple 逐行 / LRCLIB。 */
+        if (apple?.lines.length && apple.wordSynced) return apple;
+        if (native.lines.length && native.synced) return nativeResult;
+        if (apple?.lines.length) return apple;
+        if (lrclib?.lines.length && lrclib.synced) return lrclib;
+        if (native.lines.length) return nativeResult;
+        if (lrclib?.lines.length) return lrclib;
+        return nativeResult;
     });
 }
 
@@ -756,14 +791,32 @@ export async function jellyfinImage(id: string, width = 400, tag?: string): Prom
     return rawFetch(`/Items/${encodeURIComponent(id)}/Images/Primary?${qs.toString()}`, { method: "GET" }, 15000);
 }
 
-type ItemInfo = { id: string; name: string; codec: string | null; container: string | null; albumId: string | null };
+type ItemInfo = {
+    id: string;
+    name: string;
+    artist: string;
+    album: string;
+    durationMs: number | null;
+    codec: string | null;
+    container: string | null;
+    albumId: string | null;
+};
 
 async function itemInfo(id: string): Promise<ItemInfo> {
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new Error("无效的曲目 id");
     return memoize(`item:${id}`, ITEM_TTL, async () => {
         const data = asRecord(await getJson(await userPath(`/Items/${encodeURIComponent(id)}?Fields=MediaSources,MediaStreams,Container`)));
         const track = mapTrack(data);
-        return { id, name: track.name, codec: track.codec, container: track.container, albumId: track.albumId };
+        return {
+            id,
+            name: track.name,
+            artist: track.artist,
+            album: track.album,
+            durationMs: track.durationMs,
+            codec: track.codec,
+            container: track.container,
+            albumId: track.albumId
+        };
     });
 }
 

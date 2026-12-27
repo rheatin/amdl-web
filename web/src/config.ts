@@ -54,6 +54,8 @@ export const config = {
     jellyfinUrl: env("JELLYFIN_URL", "").replace(/\/+$/, ""),
     jellyfinApiKey: env("JELLYFIN_API_KEY", ""),
     jellyfinUserId: env("JELLYFIN_USER_ID", ""),
+    /** 本地曲目优先用 Apple Music（逐字 TTML）+ LRCLIB 兜底歌词；关闭后只用 Jellyfin 原生歌词。 */
+    lyricsThirdParty: envBool("LYRICS_THIRD_PARTY", true),
 
     /**
      * 出网代理（引擎的下载请求会走 Go 的 http.ProxyFromEnvironment；本服务自身的
