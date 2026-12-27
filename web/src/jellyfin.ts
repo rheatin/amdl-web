@@ -752,12 +752,13 @@ async function jellyfinNativeLyrics(id: string): Promise<JfLyrics> {
     }
 }
 
-export async function jellyfinLyrics(id: string): Promise<JfLyrics> {
+export async function jellyfinLyrics(id: string, allowThirdParty = true): Promise<JfLyrics> {
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new Error("无效的曲目 id");
-    return memoize(`lyrics:${id}`, LYRICS_TTL, async () => {
+    const useThirdParty = allowThirdParty && config.lyricsThirdParty;
+    return memoize(`lyrics:${id}:${useThirdParty ? "tp" : "native"}`, LYRICS_TTL, async () => {
         const native = await jellyfinNativeLyrics(id);
         const nativeResult: JfLyrics = { ...native, source: "jellyfin", sourceLabel: "Jellyfin" };
-        if (!config.lyricsThirdParty) return nativeResult;
+        if (!useThirdParty) return nativeResult;
 
         let meta: ItemInfo | null = null;
         try {

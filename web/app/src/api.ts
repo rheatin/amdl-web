@@ -327,5 +327,5 @@ export const api = {
   jellyfinPlaylist: (id: string) => getJson<JfPlaylistDetail>(`/api/jellyfin/playlist/${encodeURIComponent(id)}`),
   jellyfinArtist: (id: string) => getJson<JfArtistDetail>(`/api/jellyfin/artist/${encodeURIComponent(id)}`),
   jellyfinSearch: (q: string) => getJson<JfSearch>(`/api/jellyfin/search?q=${encodeURIComponent(q)}`),
-  jellyfinLyrics: (id: string) => getJson<JfLyrics>(`/api/jellyfin/lyrics/${encodeURIComponent(id)}`)
+  jellyfinLyrics: (id: string, thirdParty = true) => getJson<JfLyrics>(`/api/jellyfin/lyrics/${encodeURIComponent(id)}${thirdParty ? "" : "?third_party=0"}`)
 };

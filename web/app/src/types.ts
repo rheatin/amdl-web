@@ -171,6 +171,7 @@ export type Runtime = {
   tz: string;
   puid: number;
   pgid: number;
+  lyricsThirdParty: boolean;
 };
 
 export type Option = { value: string; label: string };

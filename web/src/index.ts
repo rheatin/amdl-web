@@ -858,7 +858,8 @@ function bootSettings(base: string, res: Response): Boot {
             proxy: config.httpsProxy || config.httpProxy || "",
             tz: process.env["TZ"] ?? "",
             puid: config.puid,
-            pgid: config.pgid
+            pgid: config.pgid,
+            lyricsThirdParty: config.lyricsThirdParty
         }
     };
 }
@@ -1511,7 +1512,8 @@ app.get("/api/jellyfin/search", requireAuth, async (req: Request, res: Response)
 
 app.get("/api/jellyfin/lyrics/:id", requireAuth, async (req: Request, res: Response) => {
     try {
-        res.json(await jellyfinLyrics(String(req.params["id"] ?? "")));
+        const allowThirdParty = String(req.query["third_party"] ?? "") !== "0";
+        res.json(await jellyfinLyrics(String(req.params["id"] ?? ""), allowThirdParty));
     } catch (err) {
         res.status(502).json({ error: err instanceof Error ? err.message : String(err) });
     }
@@ -1569,6 +1571,7 @@ app.get("/api/config", requireAuth, (_req: Request, res: Response) => {
             proxy: config.httpsProxy || config.httpProxy || "",
             storefront: storefront(),
             language: language(),
+            lyricsThirdParty: config.lyricsThirdParty,
             tz: process.env["TZ"] ?? ""
         },
         // 有效音质/画质上限：界面要能说清「Apple 有 Hi-Res」与「引擎只下到 48 kHz」的区别。

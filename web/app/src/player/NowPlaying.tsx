@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { api, artUrl, fmtClock } from "../api";
 import type { JfLyrics } from "../types";
 import type { PlayerApi } from "./Player";
+import { usePlayerPrefs } from "./prefs";
 import { FavoriteButton, favoriteOf } from "../shell/FavoriteButton";
 
 function Icon({ path, className = "h-5 w-5" }: { path: string; className?: string }) {
@@ -114,6 +115,7 @@ function ListeningRoomStage({ playing }: { playing: boolean }) {
 export function NowPlaying({ player }: { player: PlayerApi }) {
   const p = player;
   const cur = p.current;
+  const [prefs] = usePlayerPrefs();
   const [panel, setPanel] = useState<Panel>("none");
   const [lyrics, setLyrics] = useState<JfLyrics | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
@@ -141,17 +143,22 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   lyricsFullRef.current = lyricsFull;
   const artRef = useRef<HTMLButtonElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
-  const scheduleChromeHide = useCallback((delay = 2800) => {
-    if (chromeTimerRef.current !== null) window.clearTimeout(chromeTimerRef.current);
+  const chromeDelay = prefs.autoHideChrome ? prefs.chromeHideDelayMs : 0;
+  const scheduleChromeHide = useCallback((delay = chromeDelay) => {
+    if (chromeTimerRef.current !== null) {
+      window.clearTimeout(chromeTimerRef.current);
+      chromeTimerRef.current = null;
+    }
+    if (delay <= 0) return;
     chromeTimerRef.current = window.setTimeout(() => {
       chromeTimerRef.current = null;
       setChromeHidden(true);
     }, delay);
-  }, []);
-  const showChrome = useCallback((delay = 2800) => {
+  }, [chromeDelay]);
+  const showChrome = useCallback((delay = chromeDelay) => {
     setChromeHidden(false);
     scheduleChromeHide(delay);
-  }, [scheduleChromeHide]);
+  }, [chromeDelay, scheduleChromeHide]);
   const holdChrome = (held: boolean) => {
     if (held) showChrome();
     else scheduleChromeHide();
@@ -239,7 +246,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
         chromeTimerRef.current = null;
       }
     };
-  }, [p.expanded, panel, lyricsFull, showChrome]);
+  }, [p.expanded, panel, lyricsFull, prefs.autoHideChrome, prefs.chromeHideDelayMs, showChrome]);
 
   useEffect(() => {
     if (!p.expanded) return;
@@ -294,12 +301,12 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     let alive = true;
     setLyrics(null);
     setLyricsLoading(true);
-    api.jellyfinLyrics(cur.jellyfinId)
+    api.jellyfinLyrics(cur.jellyfinId, prefs.thirdPartyLyrics)
       .then((data) => { if (alive) setLyrics(data); })
       .catch(() => { if (alive) setLyrics({ synced: false, lines: [] }); })
       .finally(() => { if (alive) setLyricsLoading(false); });
     return () => { alive = false; };
-  }, [p.expanded, cur?.jellyfinId]);
+  }, [p.expanded, cur?.jellyfinId, prefs.thirdPartyLyrics]);
 
   const activeLine = useMemo(() => {
     if (!lyrics?.synced) return -1;

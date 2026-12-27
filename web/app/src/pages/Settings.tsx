@@ -10,6 +10,7 @@ import { GlassInput } from "../components/liquid-glass/glass-input";
 import { Switch } from "../components/liquid-glass/controls/Switch";
 import { RangeSlider } from "../components/liquid-glass/controls/RangeSlider";
 import { usePlayer } from "../player/Player";
+import { CHROME_DELAY_OPTIONS, usePlayerPrefs } from "../player/prefs";
 import { toast } from "../shell/Toaster";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
@@ -54,6 +55,7 @@ function valuesOf(fields: Field[]): Record<string, string> {
 
 export function Settings({ boot }: { boot: SettingsBoot }) {
   const player = usePlayer();
+  const [prefs, setPrefs] = usePlayerPrefs();
   const [fields, setFields] = useState<Field[]>(boot.fields);
   const [values, setValues] = useState<Record<string, string>>(() => valuesOf(boot.fields));
   const [message, setMessage] = useState("");
@@ -238,18 +240,70 @@ export function Settings({ boot }: { boot: SettingsBoot }) {
               <Row k="信任反向代理" v={rt.trustProxy ? "是" : "否"} note="TRUST_PROXY" />
               <Row k="出网代理" v={rt.proxy || "直连（未设置）"} note="HTTP_PROXY / HTTPS_PROXY" />
               <Row k="时区" v={rt.tz || "（未设置 TZ，容器默认 UTC）"} note="TZ" />
+              <Row k="第三方歌词" v={rt.lyricsThirdParty ? "服务端允许（Apple Music + LRCLIB）" : "服务端已关闭（仅 Jellyfin 原生）"} note="LYRICS_THIRD_PARTY" />
               <Row k="队列" v={`进行中 ${boot.queue.running} · 等待 ${boot.queue.pending}`} />
             </dl>
           </section>
 
           <div className="settings-stack">
             <section className="settings-section" id="settings-play">
-              <div className="settings-section-head"><h2>播放</h2></div>
+              <div className="settings-section-head"><h2>播放与歌词</h2></div>
               <div className="max-w-xs">
                 <RangeSlider value={player.volume} onChange={player.setVolume} min={0} max={1} step={0.01} size="sm" label="音量" color="#e6cfaa" />
               </div>
+              <div className="pref-list">
+                <div className="pref-row">
+                  <div className="pref-copy">
+                    <div className="pref-title">第三方歌词</div>
+                    <p className="pref-desc">Apple Music 逐字歌词优先，LRCLIB 兜底；关闭后只用 Jellyfin 原生歌词。</p>
+                    {!rt.lyricsThirdParty && (
+                      <p className="pref-warn">服务端 LYRICS_THIRD_PARTY=false，当前仅使用 Jellyfin 原生歌词。</p>
+                    )}
+                  </div>
+                  <Switch
+                    label=""
+                    checked={rt.lyricsThirdParty && prefs.thirdPartyLyrics}
+                    onChange={(v) => setPrefs({ thirdPartyLyrics: v })}
+                    size="sm"
+                    color="#e6cfaa"
+                    disabled={!rt.lyricsThirdParty}
+                  />
+                </div>
+                <div className="pref-row">
+                  <div className="pref-copy">
+                    <div className="pref-title">控件自动隐藏</div>
+                    <p className="pref-desc">全屏歌词与播放器顶部按钮空闲后淡出，移动鼠标、滚动或聚焦时恢复。</p>
+                  </div>
+                  <Switch
+                    label=""
+                    checked={prefs.autoHideChrome}
+                    onChange={(v) => setPrefs({ autoHideChrome: v })}
+                    size="sm"
+                    color="#e6cfaa"
+                  />
+                </div>
+                <div className="pref-row">
+                  <div className="pref-copy">
+                    <div className="pref-title">隐藏延迟</div>
+                    <p className="pref-desc">停止操作多久后隐藏歌词与顶部控件。</p>
+                  </div>
+                  <div className="w-32 shrink-0">
+                    <GlassSelect
+                      label=""
+                      size="sm"
+                      value={String(prefs.chromeHideDelayMs)}
+                      onValueChange={(v) => {
+                        if (v) setPrefs({ chromeHideDelayMs: Number(v) });
+                      }}
+                      options={CHROME_DELAY_OPTIONS}
+                      disabled={!prefs.autoHideChrome}
+                      className="w-full"
+                    />
+                  </div>
+                </div>
+              </div>
               <p className="mt-4 text-[12px] leading-6 text-[var(--muted)]">
-                音质、地区与语言以上方「下载设置」为准；这里只保留本次会话的播放音量。
+                以上播放偏好保存在当前浏览器，修改后立即生效；音量仅保留本次会话。音质、地区与语言以上方「下载设置」为准。
               </p>
             </section>
 
