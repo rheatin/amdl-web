@@ -13,7 +13,7 @@ import {
 } from "../components/liquid-glass/glass-menu";
 import { Nav } from "../shell/Nav";
 import { Toaster } from "../shell/Toaster";
-import { usePlayer } from "../player/Player";
+import { usePlayer, type PlayerApi } from "../player/Player";
 
 type LibraryBoot = Extract<Boot, { path: "library" }>;
 
@@ -60,20 +60,31 @@ function albumDownloadHref(group: Group): string {
   return `/api/library/album?${new URLSearchParams({ artist: group.rawArtist, album: group.rawAlbum }).toString()}`;
 }
 
+function albumHref(base: string, group: Group): string {
+  return `${base}/library?${new URLSearchParams({ artist: group.rawArtist, album: group.rawAlbum }).toString()}`;
+}
+
 type Sort = "recent" | "album" | "artist";
 
 export function Library({ boot }: { boot: LibraryBoot }) {
   const [sort, setSort] = useState<Sort>("recent");
+  const rawGroups = useMemo(() => groupTracks(boot.tracks), [boot.tracks]);
   const groups = useMemo(() => {
-    const list = groupTracks(boot.tracks);
+    const list = [...rawGroups];
     if (sort === "album") return list.sort((a, b) => a.album.localeCompare(b.album, "zh"));
     if (sort === "artist") return list.sort((a, b) => a.artist.localeCompare(b.artist, "zh"));
     return list;
-  }, [boot.tracks, sort]);
+  }, [rawGroups, sort]);
   const [filter, setFilter] = useState("");
-  const player = usePlayer();
   const artists = new Set(boot.tracks.map((t) => (t.artist || "").trim()).filter(Boolean)).size;
   const totalBytes = boot.tracks.reduce((sum, t) => sum + (t.size || 0), 0);
+  const params = new URLSearchParams(window.location.search);
+  const detailAlbum = params.get("album");
+  const detailArtist = params.get("artist");
+  const isDetail = detailAlbum !== null && detailArtist !== null;
+  const detailGroup = isDetail
+    ? rawGroups.find((g) => g.rawAlbum === detailAlbum && g.rawArtist === detailArtist) ?? null
+    : null;
 
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -81,24 +92,23 @@ export function Library({ boot }: { boot: LibraryBoot }) {
     return groups.filter((g) => g.album.toLowerCase().includes(q) || g.artist.toLowerCase().includes(q) || g.tracks.some((t) => t.song.toLowerCase().includes(q)));
   }, [groups, filter]);
 
-  function playGroup(group: Group, at = 0) {
-    player.play(
-      group.tracks.map((t) => ({
-        key: t.path,
-        path: t.path,
-        song: t.song,
-        artist: t.artist,
-        album: t.album,
-        artwork: coverUrl(t.artwork || group.artwork, 300)
-      })),
-      at
-    );
-  }
-
   return (
     <div className="shell">
       <Nav base={boot.base} user={boot.user || ""} current="library" />
       <main className="page">
+        {isDetail ? (
+          detailGroup ? (
+            <LocalAlbumDetail boot={boot} group={detailGroup} />
+          ) : (
+            <div className="empty-state empty-state-error">
+              音乐库里没有找到这张专辑。
+              <div className="mt-4 flex justify-center">
+                <a className="jf-detail-back" href={`${boot.base}/library`}>返回音乐库</a>
+              </div>
+            </div>
+          )
+        ) : (
+          <>
         <header className="library-hero">
           <div className="library-hero-top">
             <div className="min-w-0">
@@ -151,9 +161,11 @@ export function Library({ boot }: { boot: LibraryBoot }) {
         ) : (
           <div className="album-grid">
             {visible.map((g) => (
-              <AlbumCard key={g.key} group={g} base={boot.base} onPlay={(at) => playGroup(g, at)} player={player} />
+              <AlbumCard key={g.key} group={g} base={boot.base} />
             ))}
           </div>
+        )}
+          </>
         )}
         <Toaster />
       </main>
@@ -161,26 +173,16 @@ export function Library({ boot }: { boot: LibraryBoot }) {
   );
 }
 
-function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string; onPlay: (at: number) => void; player: ReturnType<typeof usePlayer> }) {
-  const [open, setOpen] = useState(false);
+function AlbumCard({ group, base }: { group: Group; base: string }) {
   const [broken, setBroken] = useState(false);
   const cover = !broken && group.artwork ? coverUrl(group.artwork, 500) : "";
+  const href = albumHref(base, group);
   return (
     <article className="album-card group">
-      <div
-        className={"album-art" + (open ? " is-open" : "") + (cover ? "" : " no-art")}
-        onClick={() => setOpen((v) => !v)}
-        role="button"
-        tabIndex={0}
-        aria-expanded={open}
-        aria-label={`${open ? "收起" : "展开"} ${group.album} 的曲目`}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setOpen((v) => !v);
-          }
-        }}
+      <a
+        className={"album-art" + (cover ? "" : " no-art")}
+        href={href}
+        aria-label={`打开专辑 ${group.album}`}
       >
         {cover ? (
           <img src={cover} alt={`${group.album} 封面`} loading="lazy" onError={() => setBroken(true)} />
@@ -188,41 +190,14 @@ function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string
           <span className="album-art-fallback" aria-hidden>♪</span>
         )}
         {group.tracks.length > 1 && <span className="album-count">{group.tracks.length}</span>}
-        <div className="album-panel">
-          <ul>
-            {group.tracks.map((t, i) => {
-              const active = player.current?.path === t.path;
-              return (
-                <li key={t.path}>
-                  <button
-                    className={"play-track" + (active && player.playing ? " is-playing" : "")}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (active) player.toggle();
-                      else onPlay(i);
-                    }}
-                    aria-label={`${active && player.playing ? "暂停" : "播放"} ${t.song}`}
-                  >
-                    {active && player.playing ? "⏸" : "▶"}
-                  </button>
-                  <span className="ellipsis">{t.song}</span>
-                  <span className="num">{fmtDuration(t.durationMs)}</span>
-                  <a
-                    className="track-dl"
-                    href={trackDownloadHref(t)}
-                    onClick={(e) => e.stopPropagation()}
-                    aria-label={`下载 ${t.song} 到本机`}
-                    title="下载到本机"
-                  >↓</a>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </div>
+      </a>
       <div className="album-info">
-        <h2 className="album-title" title={group.album}>{group.album}</h2>
-        <div className="album-artist" title={group.artist}>{group.artist}</div>
+        <h2 className="album-title" title={group.album}>
+          <a href={href}>{group.album}</a>
+        </h2>
+        <div className="album-artist" title={group.artist}>
+          <a href={href}>{group.artist}</a>
+        </div>
         <div className="album-facts">
           {group.bytes > 0 && <span className="chip">{fmtBytes(group.bytes)}</span>}
           <a className="chip album-download" href={albumDownloadHref(group)} title="下载整张专辑到本机">
@@ -234,5 +209,199 @@ function AlbumCard({ group, base, onPlay, player }: { group: Group; base: string
         </div>
       </div>
     </article>
+  );
+}
+
+function LocalAlbumDetail({ boot, group }: { boot: LibraryBoot; group: Group }) {
+  const player = usePlayer();
+  const [broken, setBroken] = useState(false);
+  const cover = !broken && group.artwork ? coverUrl(group.artwork, 600) : "";
+  const tracks = group.tracks;
+  const totalMs = tracks.reduce((sum, t) => sum + (t.durationMs || 0), 0);
+
+  function playAt(at = 0, shuffle = false) {
+    const list = tracks.map((t) => ({
+      key: t.path,
+      path: t.path,
+      song: t.song,
+      artist: t.artist,
+      album: t.album,
+      artwork: coverUrl(t.artwork || group.artwork, 300)
+    }));
+    if (shuffle) {
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+      }
+      player.play(list, 0);
+    } else {
+      player.play(list, at);
+    }
+  }
+
+  return (
+    <>
+      <header className="jf-detail-bar">
+        <div className="jf-detail-bar-left">
+          <a className="jf-detail-back" href={`${boot.base}/library`}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M15 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            音乐库
+          </a>
+          <span className="jf-detail-bar-kicker">LOCAL ALBUM</span>
+        </div>
+      </header>
+
+      <div className="jf-detail-hero">
+        <div className="jf-detail-head">
+          {cover ? (
+            <img
+              className="jf-detail-art"
+              src={cover}
+              alt={`${group.album} 封面`}
+              onError={() => setBroken(true)}
+            />
+          ) : (
+            <div className="jf-detail-art no-art" aria-hidden>♪</div>
+          )}
+          <div className="min-w-0">
+            <div className="label">本地专辑</div>
+            <h2 className="item-title break-words">{group.album}</h2>
+            <div className="item-artist">{group.artist}</div>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <span className="chip">{tracks.length} 首</span>
+              {totalMs > 0 ? <span className="chip">{fmtDuration(totalMs)}</span> : null}
+              {group.bytes > 0 ? <span className="chip">{fmtBytes(group.bytes)}</span> : null}
+              {group.jobIds.length > 0 ? (
+                <a className="chip album-job" href={`${boot.base}/jobs?job=${group.jobIds[0]}`} title={`任务 #${group.jobIds[0]}`}>
+                  #{group.jobIds[0]}
+                </a>
+              ) : null}
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <GlassButton
+                size="lg"
+                material="tinted"
+                className="h-12 gap-2 accent-solid px-5 text-white"
+                disabled={tracks.length === 0}
+                onClick={() => playAt(0)}
+              >
+                播放全部
+              </GlassButton>
+              <GlassButton
+                size="lg"
+                className="h-12 gap-2 px-4 text-[var(--fg)]"
+                disabled={tracks.length === 0}
+                onClick={() => playAt(0, true)}
+              >
+                随机播放
+              </GlassButton>
+              <a className="jf-local-download" href={albumDownloadHref(group)} title="下载整张专辑到本机">
+                ↓ 下载专辑
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section className="item-tracks">
+        <div className="item-section-head">
+          <h2 className="text-[15px] font-semibold">曲目</h2>
+          <span className="text-[12px] text-[var(--muted)]">
+            {tracks.length} 首{totalMs > 0 ? ` · ${fmtDuration(totalMs)}` : ""}
+          </span>
+        </div>
+        {tracks.length === 0 ? (
+          <div className="empty-state">这张专辑没有曲目。</div>
+        ) : (
+          <div className="jf-tracklist">
+            {tracks.map((track, i) => (
+              <LocalTrackRow
+                key={track.path}
+                track={track}
+                index={i}
+                group={group}
+                player={player}
+                onPlay={() => playAt(i)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+function LocalTrackRow({
+  track,
+  index,
+  group,
+  player,
+  onPlay
+}: {
+  track: Track;
+  index: number;
+  group: Group;
+  player: PlayerApi;
+  onPlay: () => void;
+}) {
+  const [brokenArt, setBrokenArt] = useState(false);
+  const active = player.current?.path === track.path;
+  const playing = active && player.playing;
+  const art = !brokenArt && (track.artwork || group.artwork) ? coverUrl(track.artwork || group.artwork, 96) : "";
+  return (
+    <div
+      className={"jf-track local-track" + (active ? " is-active" : "") + (playing ? " is-playing" : "")}
+      onClick={() => {
+        if (active) player.toggle();
+        else onPlay();
+      }}
+    >
+      <span className="jf-track-no">
+        {playing ? (
+          <span className="jf-bars" aria-label="正在播放"><i /><i /><i /></span>
+        ) : (
+          index + 1
+        )}
+      </span>
+      <span className="jf-track-art">
+        {art ? (
+          <img src={art} alt="" loading="lazy" decoding="async" onError={() => setBrokenArt(true)} />
+        ) : (
+          <span aria-hidden>♪</span>
+        )}
+      </span>
+      <span className="min-w-0">
+        <span className="jf-track-name block" title={track.song}>{track.song}</span>
+        {track.artist && track.artist !== group.artist ? (
+          <span className="jf-track-sub block" title={track.artist}>{track.artist}</span>
+        ) : null}
+      </span>
+      <span className="jf-track-dur">{fmtDuration(track.durationMs)}</span>
+      <a
+        className="jf-track-add"
+        href={trackDownloadHref(track)}
+        onClick={(e) => e.stopPropagation()}
+        aria-label={`下载 ${track.song} 到本机`}
+        title="下载到本机"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+          <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </a>
+      <button
+        type="button"
+        className="jf-track-play"
+        aria-label={`${playing ? "暂停" : "播放"} ${track.song}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (active) player.toggle();
+          else onPlay();
+        }}
+      >
+        {playing ? "⏸" : "▶"}
+      </button>
+    </div>
   );
 }
