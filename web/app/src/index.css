@@ -6204,9 +6204,10 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 .np-lyric-text.has-words { display: inline; white-space: pre-wrap; }
 .np-syl {
   position: relative;
+  -webkit-text-fill-color: currentColor;
   transition: color 0.1s ease, text-shadow 0.1s ease, filter 0.1s ease;
 }
-.np-lyric-line:not(.is-active) .np-syl { color: inherit; }
+.np-lyric-line:not(.is-active) .np-syl { color: inherit; -webkit-text-fill-color: currentColor; }
 .np-lyric-line.is-active.has-words-line {
   text-shadow: none;
 }
@@ -6215,10 +6216,12 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   -webkit-background-clip: border-box !important;
   background-clip: border-box !important;
   color: rgba(255, 255, 255, 0.28);
+  -webkit-text-fill-color: rgba(255, 255, 255, 0.28);
   animation: none !important;
 }
 .np-lyric-line.is-active .np-syl {
   color: rgba(255, 255, 255, 0.28);
+  -webkit-text-fill-color: currentColor;
 }
 .np-lyric-line.is-active .np-syl.is-sung {
   color: #fff;
@@ -6240,6 +6243,7 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  -webkit-text-fill-color: transparent;
   filter:
     drop-shadow(0 0 6px rgba(255, 255, 255, 0.9))
     drop-shadow(0 0 16px var(--np-accent));
