@@ -5523,7 +5523,7 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
     "info lyrics";
   align-items: start;
   justify-content: center;
-  column-gap: clamp(24px, 4vw, 64px);
+  column-gap: clamp(32px, 5vw, 88px);
   row-gap: 16px;
   width: 100%;
   max-width: 1180px;
@@ -5591,8 +5591,7 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   max-width: 520px;
   min-width: 0;
   min-height: 0;
-  padding-left: clamp(16px, 2.4vw, 28px);
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  padding-left: 0;
   overflow: hidden;
 }
 .np-lyrics-inline-head {
@@ -5600,9 +5599,8 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 6px;
-  padding: 2px 0 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 12px;
+  padding: 2px 0 6px;
 }
 .np-lyrics-inline-head .np-panel-title {
   color: rgba(255, 255, 255, 0.86);
@@ -5649,11 +5647,9 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
     max-width: none;
     align-self: stretch;
     padding: 4px 0 0;
-    border-left: 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.09);
     overflow: visible;
   }
-  .np-lyrics-inline-head { padding: 10px 0 8px; }
+  .np-lyrics-inline-head { margin-bottom: 8px; padding: 10px 0 6px; }
   .np-lyrics-inline .np-lyrics {
     flex: none;
     overflow: visible;
