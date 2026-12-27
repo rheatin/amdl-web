@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { api, artUrl, fmtClock } from "../api";
 import type { JfLyrics, LyricSourcesPayload } from "../types";
@@ -144,6 +144,11 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   });
   const activeRef = useRef<HTMLButtonElement | null>(null);
   const manualScrollUntilRef = useRef(0);
+  const lyricsRootRef = useRef<HTMLDivElement | null>(null);
+  const lyricsRef = useRef<JfLyrics | null>(null);
+  lyricsRef.current = lyrics;
+  const lastActiveLineRef = useRef(-1);
+  const [activeLine, setActiveLine] = useState(-1);
   const pRef = useRef(p);
   pRef.current = p;
   const lastVolumeRef = useRef(0.8);
@@ -373,16 +378,71 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     return () => { alive = false; };
   }, [p.expanded, cur?.jellyfinId, prefs.thirdPartyLyrics, lyricSource]);
 
-  const activeLine = useMemo(() => {
-    if (!lyrics?.synced) return -1;
-    let found = -1;
-    for (let i = 0; i < lyrics.lines.length; i++) {
-      const start = lyrics.lines[i]?.start;
-      if (start !== null && start !== undefined && start <= p.time + 0.25) found = i;
-      else if (start !== null && start !== undefined && start > p.time + 0.25) break;
+  const syncLyricsAt = useCallback((t: number) => {
+    const lyr = lyricsRef.current;
+    if (!lyr?.synced || lyr.lines.length === 0) {
+      if (lastActiveLineRef.current !== -1) {
+        lastActiveLineRef.current = -1;
+        setActiveLine(-1);
+      }
+      return;
     }
-    return found;
-  }, [lyrics, p.time]);
+    let idx = -1;
+    for (let i = 0; i < lyr.lines.length; i++) {
+      const start = lyr.lines[i]?.start;
+      if (start === null || start === undefined) continue;
+      if (start <= t + 0.05) idx = i;
+      else break;
+    }
+    if (idx !== lastActiveLineRef.current) {
+      lastActiveLineRef.current = idx;
+      setActiveLine(idx);
+    }
+    if (idx < 0) return;
+    const root = lyricsRootRef.current;
+    if (!root) return;
+    const spans = root.querySelectorAll<HTMLElement>(`[data-lyric-line="${idx}"] .np-syl`);
+    for (const span of spans) {
+      const start = Number(span.dataset.start);
+      const end = Number(span.dataset.end);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+      const sung = t >= end;
+      const singing = !sung && t >= start;
+      span.classList.toggle("is-sung", sung);
+      span.classList.toggle("is-singing", singing);
+      if (singing && end > start) {
+        const pct = Math.max(0, Math.min(100, ((t - start) / (end - start)) * 100));
+        span.style.setProperty("--np-syl-p", `${pct.toFixed(2)}%`);
+      } else if (span.style.getPropertyValue("--np-syl-p")) {
+        span.style.removeProperty("--np-syl-p");
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!p.expanded || panel !== "lyrics" || !lyrics?.synced) return;
+    syncLyricsAt(pRef.current.getTime());
+    if (!p.playing) return;
+    let raf = 0;
+    const loop = () => {
+      syncLyricsAt(pRef.current.getTime());
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [p.expanded, panel, p.playing, lyrics, lyricsFull, syncLyricsAt]);
+
+  useEffect(() => {
+    if (!p.expanded || panel !== "lyrics" || !lyrics?.synced) {
+      if (lastActiveLineRef.current !== -1) {
+        lastActiveLineRef.current = -1;
+        setActiveLine(-1);
+      }
+      return;
+    }
+    if (p.playing) return;
+    syncLyricsAt(p.time);
+  }, [p.time, p.playing, p.expanded, panel, lyrics, lyricsFull, syncLyricsAt]);
 
   useEffect(() => {
     if (panel !== "lyrics" || activeLine < 0 || !activeRef.current) return;
@@ -523,6 +583,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   };
   const lyricsView = (
     <div
+      ref={lyricsRootRef}
       className="np-lyrics"
       onWheel={() => { manualScrollUntilRef.current = Date.now() + 6000; showChrome(); }}
       onTouchMove={() => { manualScrollUntilRef.current = Date.now() + 6000; showChrome(); }}
@@ -556,6 +617,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               disabled={!canSeek}
               aria-current={i === activeLine ? "true" : undefined}
               onClick={() => { if (canSeek) p.seek(line.start as number); }}
+              data-lyric-line={i}
               className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (words ? " has-words-line" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (activeLine >= 0 && i > activeLine && i - activeLine <= 2 ? " is-near" : "") + (!lyrics.synced ? " is-static" : "")}
               style={{ "--np-focus": focus.toFixed(3), "--np-dim": dim.toFixed(3) } as CSSProperties}
             >
@@ -563,16 +625,12 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
                 {words ? words.map((syllable, si) => {
                   const next = words[si + 1];
                   const end = syllable.end ?? next?.start ?? line.end ?? syllable.start + 0.6;
-                  const sung = p.time >= end - 0.02;
-                  const singing = !sung && p.time >= syllable.start;
-                  const pct = singing && end > syllable.start
-                    ? Math.max(0, Math.min(100, ((p.time - syllable.start) / (end - syllable.start)) * 100))
-                    : 0;
                   return (
                     <span
                       key={si}
-                      className={"np-syl" + (sung ? " is-sung" : "") + (singing ? " is-singing" : "")}
-                      style={{ "--np-syl-p": `${pct.toFixed(1)}%` } as CSSProperties}
+                      className="np-syl"
+                      data-start={syllable.start}
+                      data-end={end}
                     >
                       {syllable.text}
                     </span>

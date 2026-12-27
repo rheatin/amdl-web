@@ -6205,7 +6205,6 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 .np-syl {
   position: relative;
   -webkit-text-fill-color: currentColor;
-  transition: color 0.1s ease, text-shadow 0.1s ease, filter 0.1s ease;
 }
 .np-lyric-line:not(.is-active) .np-syl { color: inherit; -webkit-text-fill-color: currentColor; }
 .np-lyric-line.is-active.has-words-line {

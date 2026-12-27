@@ -32,6 +32,7 @@ export type PlayerApi = {
   seek: (t: number) => void;
   setVolume: (v: number) => void;
   startRadio: (id: string, name: string) => Promise<void>;
+  getTime: () => number;
 };
 
 const Ctx = createContext<PlayerApi | null>(null);
@@ -359,6 +360,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       toast.error("这首歌无法播放");
     };
     audio.addEventListener("timeupdate", onTime);
+    audio.addEventListener("seeked", onTime);
     audio.addEventListener("loadedmetadata", onMeta);
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
@@ -368,6 +370,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener("error", onError);
     return () => {
       audio.removeEventListener("timeupdate", onTime);
+      audio.removeEventListener("seeked", onTime);
       audio.removeEventListener("loadedmetadata", onMeta);
       audio.removeEventListener("play", onPlay);
       audio.removeEventListener("pause", onPause);
@@ -415,7 +418,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     prev,
     seek,
     setVolume: setVolumeState,
-    startRadio
+    startRadio,
+    getTime: () => audioRef.current?.currentTime ?? 0
   };
 
   return (
