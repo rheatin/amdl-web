@@ -241,8 +241,7 @@ export function CommandPalette({ base, full = false }: { base: string; full?: bo
           <circle cx="11" cy="11" r="6.5" />
           <path d="m16 16 4 4" strokeLinecap="round" />
         </svg>
-        {full && <span className="flex-1 text-left">命令中心</span>}
-        {full && <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-[var(--dim)]">Ctrl K</span>}
+        {full && <span className="min-w-0 flex-1 truncate text-left">命令中心</span>}
       </GlassButton>
       <GlassDialog open={open} onOpenChange={setOpen}>
         <GlassDialogContent tint={0.72} blur={12} dim={0.5} className="command-dialog !w-[min(94vw,640px)] !p-0">

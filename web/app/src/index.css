@@ -25,9 +25,10 @@
   --surface-solid: #1d1a16;
   --surface-soft: rgba(255, 248, 236, 0.04);
   --surface-hover: rgba(255, 248, 236, 0.07);
-  --card-border: rgba(255, 248, 236, 0.11);
-  --shadow-card: 0 22px 52px -38px rgba(0, 0, 0, 0.9), 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-soft: 0 10px 24px -20px rgba(0, 0, 0, 0.75);
+  --card-border: rgba(255, 248, 236, 0.15);
+  --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.055), inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 14px 30px -26px rgba(0, 0, 0, 0.55);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.16), 0 8px 18px -18px rgba(0, 0, 0, 0.42);
   --sidebar-bg: linear-gradient(180deg, rgba(27, 24, 20, 0.9), rgba(18, 16, 13, 0.94));
   --chrome-bg: rgba(22, 20, 17, 0.86);
   --paper-grain: url("/app/paper-grain.svg");
@@ -63,9 +64,10 @@ html:not(.dark) {
   --surface-solid: #fbf5e9;
   --surface-soft: rgba(255, 252, 245, 0.5);
   --surface-hover: rgba(255, 253, 248, 0.92);
-  --card-border: rgba(86, 66, 41, 0.18);
-  --shadow-card: 0 20px 44px -34px rgba(75, 54, 28, 0.34), 0 1px 2px rgba(75, 54, 28, 0.08);
-  --shadow-soft: 0 10px 24px -20px rgba(75, 54, 28, 0.25);
+  --card-border: rgba(73, 56, 37, 0.22);
+  --card-edge: inset 0 1px 0 rgba(255, 255, 255, 0.68), inset 0 0 0 1px rgba(73, 56, 37, 0.035);
+  --shadow-card: 0 1px 2px rgba(70, 50, 25, 0.07), 0 12px 26px -26px rgba(70, 50, 25, 0.26);
+  --shadow-soft: 0 1px 2px rgba(70, 50, 25, 0.06), 0 6px 16px -18px rgba(70, 50, 25, 0.2);
   --sidebar-bg: linear-gradient(180deg, rgba(255, 251, 243, 0.9), rgba(243, 235, 221, 0.94));
   --chrome-bg: rgba(248, 242, 232, 0.9);
   --paper-top: #f4ebdc;
@@ -5150,7 +5152,7 @@ button.np-lyric-line.is-active:hover { color: #fff; }
 }
 .theme-toggle:hover { background: var(--surface-hover); color: var(--fg); border-color: var(--line-strong); }
 .theme-toggle:active { transform: scale(0.94); }
-.theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-toggle:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 1px; }
 .theme-toggle svg { width: 16px; height: 16px; }
 .sidebar-footer-tools { display: flex; align-items: center; gap: 8px; width: 100%; }
 .sidebar-footer-tools > [data-glass-host] { flex: 1 1 auto; min-width: 0; }
@@ -5214,8 +5216,8 @@ button.np-lyric-line.is-active:hover { color: #fff; }
 /* Page / header paper surfaces. */
 :is(.discover-spotlight, .task-composer, .library-hero, .jf-home-hero, .jf-detail-bar, .jf-detail-hero, .jf-spotlight, .item-hero, .item-tracks, .settings-hero, .settings-section, .login-form-block, .notfound-card, .inspector) {
   background: var(--surface) !important;
-  border-color: var(--card-border) !important;
-  box-shadow: var(--shadow-card) !important;
+  border: 1px solid var(--card-border) !important;
+  box-shadow: var(--card-edge), var(--shadow-card) !important;
 }
 :is(.empty-state, .jf-empty) {
   background: var(--surface-soft) !important;
@@ -5248,8 +5250,9 @@ button.np-lyric-line.is-active:hover { color: #fff; }
 .side-queue,
 .side-runtime,
 .mobile-queue {
-  border-color: var(--line) !important;
+  border: 1px solid var(--card-border) !important;
   background: var(--surface-soft) !important;
+  box-shadow: var(--card-edge) !important;
 }
 .side-queue:hover,
 .side-runtime:hover { background: var(--surface-hover) !important; border-color: var(--line-strong) !important; }
@@ -5290,7 +5293,7 @@ button.np-lyric-line.is-active:hover { color: #fff; }
 .tag.bad { background: color-mix(in srgb, var(--danger) 12%, transparent) !important; }
 .login-features li { border-color: var(--line) !important; background: var(--surface-soft) !important; color: var(--muted) !important; }
 .spotlight-tags span { border-color: var(--line) !important; background: var(--surface-soft) !important; color: var(--muted) !important; }
-.jf-home-hero .jf-stats span { border-color: var(--line) !important; background: var(--surface-soft) !important; }
+.jf-home-hero .jf-stats span { border: 1px solid var(--card-border) !important; background: var(--surface-soft) !important; box-shadow: var(--card-edge) !important; }
 
 /* Job rows, lists, and pills. */
 .task-composer-note,
@@ -5314,17 +5317,26 @@ button.np-lyric-line.is-active:hover { color: #fff; }
 .jobs-head-state.is-busy,
 .settings-sync.is-dirty { border-color: var(--accent-line) !important; background: var(--accent-soft) !important; color: var(--accent-text) !important; }
 .jobs-head-state.is-busy i, .settings-sync.is-dirty i { background: var(--accent) !important; }
-.job-row { border-color: var(--line) !important; background: var(--surface-soft) !important; box-shadow: none; }
+.job-row {
+  border: 1px solid var(--card-border) !important;
+  background: var(--surface-soft) !important;
+  box-shadow: var(--card-edge), var(--shadow-soft) !important;
+}
 .job-row:hover { border-color: var(--line-strong) !important; background: var(--surface-hover) !important; }
 .job-row.is-selected {
   border-color: var(--accent-line) !important;
   background: linear-gradient(100deg, var(--accent-soft), var(--surface-hover) 72%) !important;
-  box-shadow: inset 2px 0 0 var(--accent) !important;
+  box-shadow: inset 2px 0 0 var(--accent), var(--card-edge) !important;
 }
 .job-art, .chart-song-art, .jf-track-art, .player-art, .np-queue-art { background: var(--surface-soft) !important; border-color: var(--line) !important; }
 .progress-track { background: var(--line) !important; }
 .progress-fill.idle { background: var(--line-strong) !important; }
-.inspector-state { border-color: var(--line) !important; background: var(--surface-soft) !important; color: var(--muted); }
+.inspector-state { border-color: var(--card-border) !important; background: var(--surface-soft) !important; box-shadow: var(--card-edge) !important; color: var(--muted); }
+.inspector-stats > div {
+  border: 1px solid var(--card-border) !important;
+  background: var(--surface-soft) !important;
+  box-shadow: var(--card-edge) !important;
+}
 .inspector-state.is-ok { border-color: color-mix(in srgb, var(--ok) 32%, transparent) !important; background: color-mix(in srgb, var(--ok) 10%, transparent) !important; color: var(--ok) !important; }
 .inspector-state.is-bad { border-color: color-mix(in srgb, var(--danger) 34%, transparent) !important; background: color-mix(in srgb, var(--danger) 10%, transparent) !important; color: var(--danger) !important; }
 .inspector-state.is-warn { border-color: var(--accent-line) !important; background: var(--accent-soft) !important; color: var(--accent-text) !important; }
@@ -5348,11 +5360,19 @@ html:not(.dark) .inspector .console { background: rgba(255, 252, 245, 0.72) !imp
 .playlist-create,
 .command-foot { border-color: var(--line) !important; }
 .tracklist li + li { border-color: var(--line-soft); }
-.library-hero-stats { border-color: var(--line) !important; background: var(--surface-soft) !important; box-shadow: none !important; }
+.library-hero-stats {
+  border: 1px solid var(--card-border) !important;
+  background: var(--surface-soft) !important;
+  box-shadow: var(--card-edge) !important;
+}
 .library-hero-stats > div { border-left-color: var(--line-soft) !important; }
 .chart-song { border-bottom-color: var(--line-soft) !important; }
 .chart-song:hover { background: var(--surface-soft) !important; }
-.shelf-art, .card-art, .album-art { border-color: var(--line) !important; background: var(--surface-soft) !important; }
+.shelf-art, .card-art, .album-art, .jf-artist-art {
+  border: 1px solid var(--card-border) !important;
+  background: var(--surface-soft) !important;
+  box-shadow: var(--card-edge), var(--shadow-soft) !important;
+}
 .shelf-art-fallback,
 .card-art.no-art,
 .album-art.no-art { background: linear-gradient(145deg, var(--accent-soft), var(--surface-soft) 58%, var(--line-soft)) !important; color: var(--muted) !important; }
@@ -5360,20 +5380,20 @@ html:not(.dark) .inspector .console { background: rgba(255, 252, 245, 0.72) !imp
 .shelf-card:hover .shelf-art,
 .cover-card:hover .card-art,
 .album-card:hover .album-art,
-.jf-artist-card:hover .jf-artist-art { box-shadow: var(--shadow-soft) !important; border-color: var(--line-strong) !important; }
-.spotlight-cover { margin-left: 0; border-color: var(--line-strong); box-shadow: var(--shadow-card); }
-.spotlight-cover:hover { box-shadow: var(--shadow-soft); border-color: var(--accent-line); }
+.jf-artist-card:hover .jf-artist-art { box-shadow: var(--card-edge), var(--shadow-soft) !important; border-color: var(--line-strong) !important; }
+.spotlight-cover { margin-left: 0; border: 1px solid var(--card-border); box-shadow: var(--card-edge), var(--shadow-card); }
+.spotlight-cover:hover { box-shadow: var(--card-edge), var(--shadow-soft); border-color: var(--accent-line); }
 .spotlight-visual { justify-content: center; }
-.jf-artist-hero .jf-detail-art { box-shadow: var(--shadow-card) !important; }
-.jf-spotlight-art, .jf-detail-art { border-color: var(--line); box-shadow: var(--shadow-card); }
+.jf-artist-hero .jf-detail-art { box-shadow: var(--card-edge), var(--shadow-card) !important; }
+.jf-spotlight-art, .jf-detail-art { border: 1px solid var(--card-border); box-shadow: var(--card-edge), var(--shadow-card); }
 .jf-cover-fallback { background: linear-gradient(145deg, var(--surface-solid), var(--surface-soft)); color: var(--accent); }
 
 /* Jellyfin lists and buttons. */
-.jf-tracklist { border-color: var(--line) !important; background: var(--surface-soft) !important; }
+.jf-tracklist { border: 1px solid var(--card-border) !important; background: var(--surface-soft) !important; box-shadow: var(--card-edge), var(--shadow-soft) !important; }
 .jf-track { border-bottom-color: var(--line-soft) !important; }
 .jf-track:hover { background: var(--surface-soft) !important; }
 .jf-track-add:hover, .jf-fav-btn:hover, .jf-track-play:hover { background: var(--surface-hover) !important; color: var(--fg) !important; }
-.playlist-pick-row { border-color: var(--line) !important; background: var(--surface-soft) !important; color: var(--fg); }
+.playlist-pick-row { border: 1px solid var(--card-border) !important; background: var(--surface-soft) !important; box-shadow: var(--card-edge) !important; color: var(--fg); }
 .playlist-pick-row:hover:not(:disabled) { background: var(--surface-hover) !important; border-color: var(--accent-line) !important; }
 .playlist-pick-icon { background: var(--accent-soft) !important; color: var(--accent) !important; }
 .jf-spotlight-fav, .jf-hero-fav { border-color: var(--line) !important; background: var(--surface-soft) !important; color: var(--muted) !important; }
@@ -5384,20 +5404,25 @@ html:not(.dark) .inspector .console { background: rgba(255, 252, 245, 0.72) !imp
 .settings-savebar { background: linear-gradient(180deg, transparent, var(--bg) 38%) !important; }
 .kv code { background: var(--surface-soft) !important; color: var(--fg); }
 .command-dialog[data-glass-host] {
-  border-color: var(--card-border) !important;
+  border: 1px solid var(--card-border) !important;
   background: var(--surface-solid) !important;
-  box-shadow: var(--shadow-card) !important;
+  box-shadow: var(--card-edge), var(--shadow-card) !important;
 }
-.command-quick-link { border-color: var(--line) !important; background: var(--surface-soft) !important; color: var(--muted) !important; }
+.command-quick-link {
+  border: 1px solid var(--card-border) !important;
+  background: var(--surface-soft) !important;
+  box-shadow: var(--card-edge) !important;
+  color: var(--muted) !important;
+}
 .command-quick-link:hover { border-color: var(--accent-line) !important; background: var(--accent-soft) !important; color: var(--fg) !important; }
 .command-kbd, .command-foot kbd { border-color: var(--line) !important; background: var(--surface-soft) !important; color: var(--dim) !important; }
 .command-foot { color: var(--dim); }
 
 /* Player bar paper chrome; Now Playing stays an immersive dark room. */
 .player-card {
-  border-color: var(--card-border) !important;
+  border: 1px solid var(--card-border) !important;
   background: var(--surface) !important;
-  box-shadow: var(--shadow-card) !important;
+  box-shadow: var(--card-edge), var(--shadow-card) !important;
   backdrop-filter: blur(18px) saturate(1.2);
 }
 .player-expand { border-color: var(--line); color: var(--muted); }
@@ -5431,10 +5456,7 @@ html:not(.dark) .jf-spotlight,
 html:not(.dark) .item-hero,
 html:not(.dark) .settings-hero,
 html:not(.dark) .login-form-block { background-color: var(--surface) !important; }
-html:not(.dark) .jf-tracklist,
-html:not(.dark) .library-hero-stats,
-html:not(.dark) .task-composer,
-html:not(.dark) .job-row { box-shadow: none; }
+html:not(.dark) .library-hero-stats { box-shadow: var(--card-edge) !important; }
 html:not(.dark) .side-link.is-active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5) !important; }
 html:not(.dark) .player-card { background: rgba(255, 252, 245, 0.88) !important; }
 html:not(.dark) .settings-savebar { background: linear-gradient(180deg, transparent, var(--bg) 42%) !important; }
