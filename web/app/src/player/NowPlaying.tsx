@@ -149,8 +149,9 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
     window.setTimeout(() => mainEl?.classList.remove("is-flipping"), reduce ? 0 : 520);
     if (reduce) return;
     const flip = (el: HTMLElement | null, before: DOMRect | undefined, scale: boolean) => {
-      if (!el || !before) return;
+      if (!el || !before || before.width < 1 || before.height < 1) return;
       const afterRect = el.getBoundingClientRect();
+      if (afterRect.width < 1 || afterRect.height < 1) return;
       const dx = before.left - afterRect.left;
       const dy = before.top - afterRect.top;
       const sx = scale ? before.width / afterRect.width : 1;
@@ -175,6 +176,13 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
         inline?.animate(
           [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "translateY(0)" }],
           { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+      }
+      if (resolved === "none" && window.matchMedia("(max-width: 860px)").matches) {
+        const left = document.querySelector<HTMLElement>(".np-left");
+        left?.animate(
+          [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "translateY(0)" }],
+          { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
         );
       }
     });
@@ -497,6 +505,10 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
         {inlineLyrics ? (
           <section className="np-lyrics-inline" aria-label="歌词">
             <div className="np-lyrics-inline-head">
+              <button type="button" className="np-lyrics-back" aria-label="返回播放界面" onClick={() => changePanel("none")}>
+                <Icon path="M15 18l-6-6 6-6" className="h-4 w-4" />
+                播放
+              </button>
               <div className="np-panel-title">
                 <span>歌词</span>
                 {!lyricsLoading && lyrics && lyrics.lines.length > 0 ? (
