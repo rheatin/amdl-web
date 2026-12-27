@@ -1109,7 +1109,7 @@ function AlbumDetail({
                   onError={() => setBrokenCover(true)}
                 />
               ) : (
-                <div className="jf-detail-art" aria-hidden style={{ viewTransitionName: "shared-cover" }}>
+                <div className="jf-detail-art no-art" aria-hidden style={{ viewTransitionName: "shared-cover" }}>
                   ♪
                 </div>
               )}
@@ -1289,7 +1289,7 @@ function PlaylistDetail({
                   onError={() => setBrokenCover(true)}
                 />
               ) : (
-                <div className="jf-detail-art" aria-hidden style={{ viewTransitionName: "shared-cover" }}>
+                <div className="jf-detail-art no-art" aria-hidden style={{ viewTransitionName: "shared-cover" }}>
                   ♪
                 </div>
               )}
@@ -1928,7 +1928,7 @@ function ArtistCard({ artist, base }: { artist: JfArtist; base: string }) {
   return (
     <article className="jf-artist-card">
       <div
-        className="jf-artist-art cursor-pointer"
+        className={"jf-artist-art cursor-pointer" + (cover ? "" : " no-art")}
         role="link"
         tabIndex={0}
         aria-label={`打开艺人 ${artist.name}`}

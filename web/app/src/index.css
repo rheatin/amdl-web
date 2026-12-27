@@ -5486,53 +5486,43 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 
 /* =====================================================================
    NOW PLAYING — inline lyrics layout
-   Clicking 歌词 reflows the player into one left column:
-   smaller cover on top → title / artist / progress / controls / volume →
-   lyrics. View Transitions animate the cover and info block into place.
+   Clicking 歌词 keeps the cover + metadata in the left column (centered)
+   and puts the lyrics in the right column of the same view.
    ===================================================================== */
-.np:not(.is-lyrics-full) .np-art { view-transition-name: np-art; }
-.np:not(.is-lyrics-full) .np-info { view-transition-name: np-info; }
-.np-lyrics-inline { view-transition-name: np-lyrics; }
+/* Layout changes are animated with live FLIP transforms in NowPlaying.tsx. */
 
-::view-transition-group(np-art),
-::view-transition-group(np-info) {
-  animation-duration: 0.46s;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-::view-transition-group(np-lyrics) {
-  animation-duration: 0.4s;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-::view-transition-old(np-lyrics) { animation: np-vt-lyrics-out 0.2s ease both; }
-::view-transition-new(np-lyrics) { animation: np-vt-lyrics-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
-@keyframes np-vt-lyrics-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes np-vt-lyrics-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
+.np-left { display: contents; }
 .np.is-lyrics .np-main {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  grid-template-areas:
-    "art lyrics"
-    "info lyrics";
-  align-items: start;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "left lyrics";
+  align-items: stretch;
   justify-content: center;
   column-gap: clamp(32px, 5vw, 88px);
-  row-gap: 16px;
   width: 100%;
   max-width: 1180px;
   padding: 6px clamp(24px, 5vw, 72px) 36px;
   overflow: hidden;
 }
+.np.is-lyrics .np-left {
+  grid-area: left;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  width: 100%;
+  max-width: 420px;
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.np.is-lyrics .np-left::-webkit-scrollbar { display: none; }
+.np.is-lyrics .np-left > :first-child { margin-top: auto; }
+.np.is-lyrics .np-left > :last-child { margin-bottom: auto; }
 .np.is-lyrics .np-art-wrap {
-  grid-area: art;
-  align-self: start;
   justify-content: flex-start;
   width: 100%;
   max-width: 420px;
@@ -5541,12 +5531,9 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   width: min(100%, clamp(230px, 32vh, 330px));
   border-radius: 20px;
   box-shadow: 0 26px 64px -30px rgba(0, 0, 0, 0.92);
-  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.42s ease;
 }
 .np.is-lyrics .np-art-reflection { display: none; }
 .np.is-lyrics .np-info {
-  grid-area: info;
-  align-self: start;
   width: 100%;
   max-width: 420px;
 }
@@ -5615,13 +5602,12 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   padding: 4px 6px 28px 8px;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 40px), transparent 100%);
   mask-image: linear-gradient(180deg, transparent 0, #000 22px, #000 calc(100% - 40px), transparent 100%);
 }
-.np-lyrics-inline .np-lyrics::-webkit-scrollbar { display: none; }
-.np-lyrics-inline .np-lyric-line { font-size: calc(var(--np-lyric-size) + 1px); }
+.np-lyrics-inline .np-lyrics::-webkit-scrollbar { display: none; width: 0; height: 0; }
 
 @media (max-width: 860px) {
   .np.is-lyrics .np-main {
@@ -5637,6 +5623,9 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
     overflow-x: hidden;
     overflow-y: auto;
   }
+  .np.is-lyrics .np-left { display: contents; height: auto; overflow: visible; }
+  .np.is-lyrics .np-left > :first-child,
+  .np.is-lyrics .np-left > :last-child { margin-top: 0; margin-bottom: 0; }
   .np.is-lyrics .np-art-wrap { width: 100%; max-width: none; }
   .np.is-lyrics .np-art { width: min(48vw, 210px); }
   .np.is-lyrics .np-info { max-width: none; }
@@ -5666,18 +5655,28 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 
 /* Now Playing slides up from the bottom and slides back down when dismissed. */
 .np {
-  background: rgba(8, 7, 6, 0.46) !important;
+  isolation: isolate;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transform: translate3d(0, 104%, 0);
+  opacity: 1;
+  pointer-events: none;
+  transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.np::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(8, 7, 6, 0.46);
   -webkit-backdrop-filter: blur(36px) saturate(1.15) brightness(0.62);
   backdrop-filter: blur(36px) saturate(1.15) brightness(0.62);
-  transform: translate3d(0, 104%, 0);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
-  will-change: transform, opacity;
 }
 .np.is-open {
   transform: translate3d(0, 0, 0);
-  opacity: 1;
   pointer-events: auto;
 }
 
@@ -5775,4 +5774,159 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
   .jf-empty,
   .discover-spotlight,
   .settings-section { animation: none !important; }
+}
+
+/* Now Playing layout transitions use direct FLIP animations (no snapshots). */
+.np-main {
+  transition: opacity 0.25s ease, padding-right 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---- Lyrics: no scrollbar, brighter active line, graded dimming ---- */
+.np-lyrics {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none;
+}
+.np-lyrics::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+
+.np-lyric-line {
+  color: #fff;
+  opacity: var(--np-dim, 0.6);
+  filter: none !important;
+  transform: none;
+  font-size: var(--np-lyric-size);
+  line-height: 1.55;
+  transition: opacity 0.35s ease, color 0.35s ease, font-size 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.3s ease;
+}
+.np-lyric-line.is-near,
+.np-lyric-line.is-past,
+.np-lyric-line.is-static {
+  color: #fff;
+  opacity: var(--np-dim, 0.6);
+  filter: none !important;
+}
+.np-lyric-line.is-active {
+  color: #fff;
+  opacity: 1;
+  filter: none !important;
+  font-weight: 650;
+  font-size: calc(var(--np-lyric-size) * 1.12);
+  line-height: 1.45;
+  transform: none;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.np .np-lyric-line.is-active { text-shadow: 0 0 22px rgba(255, 255, 255, 0.14); }
+.np-lyric-line.is-active .np-lyric-text {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  animation: none;
+}
+.np-lyric-line.is-active::before { display: none !important; }
+.np-panel.is-full .np-lyric-line:not(.is-active) {
+  opacity: var(--np-dim, 0.6) !important;
+  filter: none !important;
+}
+@media (min-width: 861px) {
+  .np-panel.is-full .np-lyric-line.is-active { font-size: calc(var(--np-lyric-size) * 1.48); }
+}
+@media (max-width: 860px) {
+  .np-panel.is-full .np-lyric-line.is-active { font-size: calc(var(--np-lyric-size) * 1.32); }
+}
+
+/* ---- Missing artwork: soft Gaussian-blurred ambient covers ---- */
+:is(
+  .shelf-art-fallback,
+  .spotlight-fallback,
+  .card-art.no-art,
+  .album-art.no-art,
+  .item-art.no-art,
+  .jf-artist-art.no-art,
+  .jf-artist-fallback,
+  .jf-cover-fallback,
+  .jf-detail-art.no-art,
+  .jf-track-art,
+  .np-room-cover-fallback,
+  .chart-song-art,
+  .job-art
+) {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: rgba(255, 255, 255, 0.86) !important;
+  background: #2b2520 !important;
+}
+:is(
+  .shelf-art-fallback,
+  .spotlight-fallback,
+  .card-art.no-art,
+  .album-art.no-art,
+  .item-art.no-art,
+  .jf-artist-art.no-art,
+  .jf-artist-fallback,
+  .jf-cover-fallback,
+  .jf-detail-art.no-art,
+  .jf-track-art,
+  .np-room-cover-fallback,
+  .chart-song-art,
+  .job-art
+)::before {
+  content: "";
+  position: absolute;
+  inset: -32%;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(42% 46% at 20% 24%, color-mix(in srgb, var(--accent, #e6cfaa) 82%, transparent), transparent 70%),
+    radial-gradient(40% 44% at 82% 18%, rgba(214, 126, 92, 0.64), transparent 72%),
+    radial-gradient(56% 52% at 68% 84%, rgba(94, 122, 190, 0.56), transparent 74%),
+    radial-gradient(46% 44% at 16% 80%, rgba(188, 112, 154, 0.5), transparent 74%),
+    linear-gradient(145deg, #3b3025, #27231e 58%, #201c18);
+  filter: blur(28px) saturate(1.25);
+  transform: scale(1.12);
+}
+:is(
+  .shelf-art-fallback,
+  .spotlight-fallback,
+  .card-art.no-art,
+  .album-art.no-art,
+  .item-art.no-art,
+  .jf-artist-art.no-art,
+  .jf-artist-fallback,
+  .jf-cover-fallback,
+  .jf-detail-art.no-art,
+  .jf-track-art,
+  .np-room-cover-fallback,
+  .chart-song-art,
+  .job-art
+)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.13), transparent 42%, rgba(0, 0, 0, 0.28));
+}
+:is(.jf-artist-art.no-art, .jf-artist-fallback) {
+  border-radius: 50%;
+}
+.jf-artist-card:nth-child(4n + 2) .jf-artist-art.no-art::before,
+.album-card:nth-child(4n + 2) .album-art.no-art::before { filter: blur(30px) hue-rotate(38deg) saturate(1.2); }
+.jf-artist-card:nth-child(4n + 3) .jf-artist-art.no-art::before,
+.album-card:nth-child(4n + 3) .album-art.no-art::before { filter: blur(30px) hue-rotate(-28deg) saturate(1.15); }
+.jf-artist-card:nth-child(4n + 4) .jf-artist-art.no-art::before,
+.album-card:nth-child(4n + 4) .album-art.no-art::before { filter: blur(30px) hue-rotate(72deg) saturate(1.1); }
+:is(.album-art-fallback, .jf-artist-initial, .card-art.no-art > span, .jf-track-art > span) {
+  position: relative;
+  z-index: 1;
+  color: rgba(255, 255, 255, 0.88) !important;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.36);
+}
+:is(.spotlight-fallback, .shelf-art-fallback, .jf-cover-fallback, .jf-artist-fallback, .jf-detail-art.no-art, .item-art.no-art) {
+  color: rgba(255, 255, 255, 0.88) !important;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.36);
 }

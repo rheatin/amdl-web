@@ -137,25 +137,48 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   panelRef.current = panel;
   const lyricsFullRef = useRef(lyricsFull);
   lyricsFullRef.current = lyricsFull;
-  const runViewTransition = (apply: () => void) => {
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    if (doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      try {
-        doc.startViewTransition(() => { flushSync(apply); });
-      } catch {
-        apply();
-      }
-    } else {
-      apply();
-    }
+  const artRef = useRef<HTMLButtonElement>(null);
+  const infoRef = useRef<HTMLDivElement>(null);
+  const runLayoutChange = (apply: () => void, after?: () => void) => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const beforeArt = artRef.current?.getBoundingClientRect();
+    const beforeInfo = infoRef.current?.getBoundingClientRect();
+    flushSync(apply);
+    if (reduce) return;
+    const flip = (el: HTMLElement | null, before: DOMRect | undefined, scale: boolean) => {
+      if (!el || !before) return;
+      const afterRect = el.getBoundingClientRect();
+      const dx = before.left - afterRect.left;
+      const dy = before.top - afterRect.top;
+      const sx = scale ? before.width / afterRect.width : 1;
+      const sy = scale ? before.height / afterRect.height : 1;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01) return;
+      const from = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+      el.animate(
+        [{ transform: from }, { transform: "translate3d(0, 0, 0) scale(1, 1)" }],
+        { duration: 480, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      );
+    };
+    flip(artRef.current, beforeArt, true);
+    flip(infoRef.current, beforeInfo, false);
+    after?.();
   };
   const changePanel = (next: Panel | ((prev: Panel) => Panel)) => {
     const resolved = typeof next === "function" ? next(panelRef.current) : next;
-    runViewTransition(() => setPanel(resolved));
+    if (resolved === panelRef.current) return;
+    runLayoutChange(() => setPanel(resolved), () => {
+      if (resolved === "lyrics" && !lyricsFullRef.current) {
+        const inline = document.querySelector<HTMLElement>(".np-lyrics-inline");
+        inline?.animate(
+          [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "translateY(0)" }],
+          { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+      }
+    });
   };
   const changeLyricsFull = (next: boolean | ((prev: boolean) => boolean)) => {
     const resolved = typeof next === "function" ? next(lyricsFullRef.current) : next;
-    runViewTransition(() => setLyricsFull(resolved));
+    runLayoutChange(() => setLyricsFull(resolved));
   };
 
   const art = cur?.artwork ? artUrl(cur.artwork, 900) : "";
@@ -279,8 +302,8 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
   const lyricsView = (
     <div
       className="np-lyrics"
-      onWheel={() => { manualScrollUntilRef.current = Date.now() + 4000; }}
-      onTouchMove={() => { manualScrollUntilRef.current = Date.now() + 4000; }}
+      onWheel={() => { manualScrollUntilRef.current = Date.now() + 6000; }}
+      onTouchMove={() => { manualScrollUntilRef.current = Date.now() + 6000; }}
     >
       {lyricsLoading ? (
         <div className="np-lyrics-skeleton" aria-label="正在读取歌词">
@@ -296,7 +319,8 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
         lyrics.lines.map((line, i) => {
           const canSeek = lyrics.synced && line.start !== null && line.start !== undefined;
           const distance = activeLine >= 0 ? Math.abs(i - activeLine) : 99;
-          const focus = activeLine < 0 ? 0.62 : Math.pow(Math.max(0, 1 - distance / 7), 1.4);
+          const focus = activeLine < 0 ? 0.55 : Math.max(0.16, 1 - distance / 8);
+          const dim = activeLine < 0 ? 0.62 : i === activeLine ? 1 : Math.max(0.34, 0.78 - Math.max(0, distance - 1) * 0.075);
           return (
             <button
               type="button"
@@ -306,7 +330,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
               aria-current={i === activeLine ? "true" : undefined}
               onClick={() => { if (canSeek) p.seek(line.start as number); }}
               className={"np-lyric-line" + (i === activeLine ? " is-active" : "") + (activeLine >= 0 && i < activeLine ? " is-past" : "") + (activeLine >= 0 && i > activeLine && i - activeLine <= 2 ? " is-near" : "") + (!lyrics.synced ? " is-static" : "")}
-              style={{ "--np-focus": focus.toFixed(3) } as CSSProperties}
+              style={{ "--np-focus": focus.toFixed(3), "--np-dim": dim.toFixed(3) } as CSSProperties}
             >
               <span className="np-lyric-text">{line.text}</span>
             </button>
@@ -356,8 +380,10 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
       </header>
 
       <div className={"np-main" + (inlineLyrics ? " has-lyrics" : "")}>
+        <div className="np-left">
         <div className="np-art-wrap">
           <button
+            ref={artRef}
             type="button"
             className="np-art"
             aria-label={p.playing ? "暂停" : "播放"}
@@ -371,7 +397,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
           <div className="np-art-reflection" aria-hidden style={art ? { backgroundImage: `url("${art}")` } : undefined} />
         </div>
 
-        <div className="np-info">
+        <div ref={infoRef} className="np-info">
           <div className="np-eyebrow">{cur.album ? cur.album : "正在播放"}</div>
           <div className="np-title-row">
             <h2 className="np-title">{cur.song || "未知曲目"}</h2>
@@ -462,6 +488,7 @@ export function NowPlaying({ player }: { player: PlayerApi }) {
 
             <div className="np-hint">Esc 收起 · 空格播放 · ←/→ 快进 5 秒 · L 歌词 · Q 队列</div>
           </div>
+        </div>
         </div>
 
         {inlineLyrics ? (
