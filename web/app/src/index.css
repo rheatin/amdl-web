@@ -5926,12 +5926,23 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 :is(.jf-artist-art.no-art, .jf-artist-fallback) {
   border-radius: 50%;
 }
-.jf-artist-card:nth-child(4n + 2) .jf-artist-art.no-art::before,
 .album-card:nth-child(4n + 2) .album-art.no-art::before { filter: blur(30px) hue-rotate(38deg) saturate(1.2); }
-.jf-artist-card:nth-child(4n + 3) .jf-artist-art.no-art::before,
 .album-card:nth-child(4n + 3) .album-art.no-art::before { filter: blur(30px) hue-rotate(-28deg) saturate(1.15); }
-.jf-artist-card:nth-child(4n + 4) .jf-artist-art.no-art::before,
 .album-card:nth-child(4n + 4) .album-art.no-art::before { filter: blur(30px) hue-rotate(72deg) saturate(1.1); }
+/* Artist placeholders: plain monochrome Gaussian blur, never tinted. */
+.jf-artist-art.no-art,
+.jf-artist-fallback {
+  background: #262524 !important;
+}
+.jf-artist-art.no-art::before,
+.jf-artist-fallback::before {
+  background:
+    radial-gradient(48% 48% at 32% 28%, rgba(255, 255, 255, 0.16), transparent 72%),
+    radial-gradient(52% 52% at 70% 74%, rgba(255, 255, 255, 0.08), transparent 74%),
+    linear-gradient(145deg, #353433, #252423 58%, #1c1b1a) !important;
+  filter: blur(30px) !important;
+  transform: scale(1.12);
+}
 :is(.album-art-fallback, .jf-artist-initial, .card-art.no-art > span, .jf-track-art > span) {
   position: relative;
   z-index: 1;
@@ -6290,15 +6301,26 @@ html:not(.dark) .np-panel { border-color: rgba(255, 255, 255, 0.13); }
 .np-volume.is-muted .np-vol-btn { color: var(--np-accent); }
 .np.is-lyrics .np-footer .np-volume .np-range { max-width: 140px; }
 @media (max-width: 860px) {
+  .np-footer { margin-top: 12px; }
   .np-footer .np-volume {
-    width: min(100%, 320px);
-    margin: 0 auto;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    height: 38px;
+    padding: 0 14px 0 8px;
   }
   .np-footer .np-volume .np-range,
   .np.is-lyrics .np-footer .np-volume .np-range {
     width: auto;
     max-width: none;
     flex: 1 1 auto;
+  }
+  .np-vol-value { width: 38px; }
+  .np-volume .np-range::-webkit-slider-runnable-track { height: 4px; }
+  .np-volume .np-range::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
   }
 }
 
