@@ -41,7 +41,7 @@ export function clearSession(res: Response): void {
 }
 
 /** Minimal cookie reader — avoids depending on cookie-parser. */
-function readCookie(req: Request, name: string): string | undefined {
+export function readRequestCookie(req: Request, name: string): string | undefined {
     const header = req.headers.cookie;
     if (!header) return undefined;
     for (const part of header.split(";")) {
@@ -55,7 +55,7 @@ function readCookie(req: Request, name: string): string | undefined {
 }
 
 export function currentUser(req: Request): User | undefined {
-    const raw = readCookie(req, COOKIE);
+    const raw = readRequestCookie(req, COOKIE);
     if (!raw) return undefined;
     const parts = raw.split(".");
     if (parts.length !== 3) return undefined;

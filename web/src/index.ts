@@ -51,6 +51,7 @@ import {
     clearSession,
     hashPassword,
     issueSession,
+    readRequestCookie,
     requireAuth,
     seedAdmin,
     verifyPassword
@@ -101,6 +102,20 @@ import { readLocalTrackLyrics } from "./locallyrics.js";
 import { normalizeRegion, parseAppleMusicUrl } from "./urlinfo.js";
 import { cached, clearCache, hydrate as hydrateTtlCache, setPersist as persistTtlCache, type CacheSnapshot } from "./ttlcache.js";
 
+/**
+ * 发现页商店选择（按浏览器记忆）。
+ *
+ * 配置里的 storefront 是全局默认；发现页切换商店是当前浏览器的浏览偏好。
+ * 之前只写在 ?region= 里，点进专辑再点侧栏「发现」就丢了。缓存到 cookie 后，
+ * 离开再回来、刷新页面都保持上次选的商店；在配置页保存新的默认地区时清掉它。
+ */
+const BROWSE_REGION_COOKIE = "amdl_region";
+function cookieRegion(req: Request): string {
+    return normalizeRegion(readRequestCookie(req, BROWSE_REGION_COOKIE)) ?? "";
+}
+function browseRegion(req: Request): string {
+    return normalizeRegion(req.query["region"]) ?? cookieRegion(req) ?? "";
+}
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 /** 导出给测试用（test/search-stream.test.mjs 自己 listen 到一个随机端口）。 */
@@ -505,8 +520,8 @@ function bootLogin(base: string, req: Request): Boot {
 
 function bootDiscover(base: string, res: Response, req: Request): Boot {
     const q = String(req.query["q"] ?? "").trim();
-    const region = normalizeRegion(req.query["region"]) ?? "";
-    /* 发现页的商店可以按链接切换；没有 ?region 时沿用 config 的默认商店。 */
+    /* 显式 ?region= 优先；否则沿用本浏览器上次在发现页选的商店，最后才回落到 config 默认。 */
+    const region = browseRegion(req);
     const active = region || storefront();
     return {
         path: "discover",
@@ -525,7 +540,7 @@ function bootDiscover(base: string, res: Response, req: Request): Boot {
 function redirectToDiscoverSearch(base: string, req: Request, res: Response): void {
     const params = new URLSearchParams();
     const q = String(req.query["q"] ?? "").trim();
-    const region = normalizeRegion(req.query["region"]) ?? "";
+    const region = browseRegion(req);
     if (q) params.set("q", q);
     if (region) params.set("region", region);
     const query = params.toString();
@@ -1024,7 +1039,7 @@ app.get("/settings", requireAuth, (_req: Request, res: Response) => {
 app.get("/item", requireAuth, async (req: Request, res: Response) => {
     const kind = String(req.query["kind"] ?? "album").trim();
     const id = String(req.query["id"] ?? "").trim();
-    const region = normalizeRegion(req.query["region"]) ?? "";
+    const region = browseRegion(req);
     if (!id) {
         res.redirect("/");
         return;
@@ -1082,7 +1097,7 @@ app.get(NEXT_BASE + "/jellyfin", requireNextAuth, (req: Request, res: Response) 
 app.get(NEXT_BASE + "/item", requireNextAuth, async (req: Request, res: Response) => {
     const kind = String(req.query["kind"] ?? "album").trim();
     const id = String(req.query["id"] ?? "").trim();
-    const region = normalizeRegion(req.query["region"]) ?? "";
+    const region = browseRegion(req);
     if (!id) { res.redirect(NEXT_BASE); return; }
     renderNext(res, await bootItem(NEXT_BASE, res, kind, id, region));
 });
@@ -1677,6 +1692,8 @@ app.post("/api/config", requireAuth, (req: Request, res: Response) => {
         const changed = updates
             .filter((u) => oldValue(u.name) !== String(u.value ?? "").trim())
             .map((u) => u.name);
+        /* 保存了新默认地区后，让发现页结束按浏览器覆盖，立即跟随新的全局默认。 */
+        if (changed.includes("storefront")) res.clearCookie(BROWSE_REGION_COOKIE, { path: "/" });
         res.json({
             ok: true,
             file: result.file,

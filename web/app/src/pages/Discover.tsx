@@ -560,6 +560,10 @@ function RegionMenu({
     : [{ value: storefront, label: regionLabel }, ...regions];
   const active = region || (options.some((r) => r.value === storefront) ? storefront : "");
   function switchRegion(value: string) {
+    /* 服务端 bootDiscover 会读这个 cookie；只写在 URL 里的话，点进专辑再回发现就丢了。 */
+    document.cookie = value
+      ? `amdl_region=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`
+      : "amdl_region=; path=/; max-age=0; samesite=lax";
     go(value ? `${base}/?region=${encodeURIComponent(value)}` : `${base}/`);
   }
   return (
