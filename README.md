@@ -5,6 +5,8 @@ Jellyfin 本地音乐库是**可选接入**，不配置时就是一个纯粹的�
 
 本仓库提供 Web 界面、任务编排与 Docker 构建；FairPlay 解密与 Apple 媒体获取复用下方「致谢」中的开源组件。
 
+![amdl-web 发现页](docs/screenshots/discover.webp)
+
 [English README →](README.en.md)
 
 ---
@@ -16,6 +18,7 @@ Jellyfin 本地音乐库是**可选接入**，不配置时就是一个纯粹的�
 - **发现首页**：今日焦点主视觉、最新专辑 / 最新单曲、为你精选、更多 Apple 货架、热门榜单。
 - **最新发行 + 音乐库亲和**：按发行日期排序最新内容；「为你精选」按已下载音乐的艺人亲和度 + 发行新鲜度重排，排除已入库内容，同艺人最多两条，同一专辑不刷屏。
 - **内联搜索**：不跳独立页面；搜索框流式返回结果（NDJSON），支持多商店切换。
+- **商店选择会记住**：发现页切换地区后按浏览器保存，进入专辑、切到其它页面再返回或刷新都不会跳回默认地区；选「默认」清除覆盖，配置页保存新店铺地区时也会清除。
 - **真实音质**：目录 `audioTraits` 决定 ALAC / Dolby Atmos / AAC / MV 是否可用；展开详情或下载面板时再取 master playlist 的位深 / 采样率 / 码率。
 - **试听与电台**：搜索结果、榜单和详情支持 30 秒片段；电台是 Apple 排好的曲目队列而非直播流，可准备整首 FLAC 连续播放。
 - **听歌 DNA**：基于本地播放记录和音乐库生成统计、最近播放与混音。
@@ -33,14 +36,17 @@ Jellyfin 本地音乐库是**可选接入**，不配置时就是一个纯粹的�
 
 ### 播放器与歌词
 
-- **全屏 Listening Room**：暖黑香槟主题、封面舞台（倾斜高光 / 倒影）、环境光、底部进度与队列面板。
+- **全屏 Listening Room**：暖黑 / 浅色纸质双主题、封面舞台（倾斜高光 / 倒影）、环境光、底部进度与队列面板。
 - **曲库播放**：ALAC 浏览器普遍不支持，首次播放服务端转成等价的 FLAC 并缓存（`PLAYCACHE_GB`，默认 8 GB LRU），之后支持 Range 拖动。
-- **歌词**：当前行大字号高亮、邻近行渐暗景深；支持 Jellyfin 与音乐库本地歌词，以及歌词面板 / 全屏模式。
+- **歌词**：当前行大字号高亮、邻近行渐暗景深；支持 Jellyfin 与音乐库本地歌词，以及歌词面板 / 全屏模式；逐字歌词按 60fps 跟音频推进。
 - **多个歌词来源**：默认内置 Jellyfin 原生、音乐库本地歌词（音频内嵌标签 / 同目录 `.lrc` / `.ttml`）、Apple Music（TTML，支持逐字）、网易云音乐（YRC 逐字 / LRC 逐行）、LRCLIB（逐行 / 纯文本）；自动模式优先逐字，其次 Jellyfin / 本地歌词，再轮到其它逐行来源。音乐库页面播放的已下载曲目同样支持歌词面板与来源切换。
-- **界面内切换来源**：歌词面板的来源角标可点击，按当前歌曲手动选择 Jellyfin / Apple Music / 网易云音乐 / LRCLIB 或自定义来源；选择会保存在当前浏览器，也可切回「自动（逐字优先）」。
-- **自定义歌词源**：在「配置 → 歌词来源」可开关内置来源，并手动添加最多 12 个 HTTP 歌词源（URL 模板支持 `{title}` `{artist}` `{album}` `{duration}` `{id}`，响应支持 LRC / TTML / 纯文本 / JSON），保存在 `data/web/lyric-sources.json`。仍需服务端 `LYRICS_THIRD_PARTY` 开启；设为 `false` 时仅使用 Jellyfin / 音乐库本地歌词。
+- **界面内切换来源**：歌词面板的来源角标可点击，按当前歌曲手动选择 Jellyfin / 本地歌词 / Apple Music / 网易云音乐 / LRCLIB 或自定义来源；选择会保存在当前浏览器，也可切回「自动（逐字优先）」。
+- **自定义歌词源**：在「配置 → 歌词来源」可开关内置来源，并手动添加最多 12 个 HTTP 歌词源（URL 模板支持 `{title}` `{artist}` `{album}` `{duration}` `{id}`，响应支持 LRC / TTML / 纯文本 / JSON），保存在 `DATA_DIR/lyric-sources.json`（默认宿主 `./data/web/lyric-sources.json`）。仍需服务端 `LYRICS_THIRD_PARTY` 开启；设为 `false` 时仅使用 Jellyfin / 音乐库本地歌词。
 - **沉浸歌词**：全屏歌词与播放器顶部按钮会在空闲后自动隐藏，移动鼠标、滚动歌词或键盘聚焦时重新出现；自动隐藏开关与延迟（2 / 3 / 5 / 8 秒）可在「配置 → 播放与歌词」调整。
 - **MV 30 秒预告**：发现页 MV 榜单/卡片、搜索 MV 结果与 MV 详情页可直接播放 Apple 提供的 30 秒 H.264 预告；完整 MV 仍通过任务下载。
+
+![amdl-web 播放器与逐字歌词](docs/screenshots/player.webp)
+
 - **音量**：播放器进度行右侧喇叭按钮向上展开垂直音量滑杆；折叠播放条保留紧凑音量控制。
 - **Jellyfin 播放**：不支持的编码（ALAC / APE / DSD 等）按需经 Jellyfin 转 FLAC 缓存，再支持 Range 拖动。
 
@@ -65,7 +71,7 @@ Jellyfin 本地音乐库是**可选接入**，不配置时就是一个纯粹的�
 - **GHCR 镜像发布**：tag 触发发布；每周一自动拉取上游 wrapper / engine 刷新 `latest`；普通 push 只跑轻量 CI。
 - **网页提交 Apple 2FA 验证码**，无需登录 NAS 改文件。
 - **运行状态**：侧栏与 `/api/status` 展示 wrapper 可达性、2FA 待处理、token 缓存年龄、队列与近期鉴权失败。
-- **网页配置**：「配置」页带分区跳转与未保存提示，可修改白名单下载设置并原地写回 `config.yaml`，立即生效。
+- **网页配置**：「配置」页带分区跳转与未保存提示，可修改白名单下载设置并原地写回 `config.yaml`，立即生效；也可管理歌词来源与播放偏好。
 
 ## 🏗 架构
 
@@ -113,7 +119,8 @@ MUSIC_DIR（ALAC / Atmos / AAC） + DATA_DIR（状态 / 缓存 / 临时文件）
 │   └── test/                 #   服务端单元 / 集成测试
 ├── docs/
 │   ├── DESIGN.md             # 架构、边界、机制与运行坑
-│   └── DEPENDENCIES.md       # 依赖清单、版本检查与升级流程
+│   ├── DEPENDENCIES.md       # 依赖清单、版本检查与升级流程
+│   └── screenshots/          # README 界面截图（discover.webp / player.webp）
 ├── smoke-wrapper.sh          # wrapper 冒烟测试
 └── verify-stack.sh           # 部署验证脚本
 ```
@@ -194,7 +201,7 @@ JELLYFIN_USER_ID=            # 可选，留空使用第一个管理员用户
 | **下载语义**：音质、歌词、封面、命名、转码、地区/语言、Apple 凭据 | `config.yaml`（引擎配置） | 网页「配置 → 下载设置」可改白名单字段并**原地写回**（立即生效）；凭据、命名、路径仍在文件里改 |
 | **单次任务覆盖**：歌词覆盖、元数据地区、自动匹配、仅下载到本机 | 网页「新建下载」/ 搜索浮层 | 不落盘，只作用于这一单 |
 
-- 网页写回 `config.yaml` 前会备份到 `data/web/config.yaml.bak`；绑定挂载是原地写，inode 不变，所以不必重启。
+- 网页写回 `config.yaml` 前会备份到 `DATA_DIR/config.yaml.bak`（默认宿主 `./data/web/config.yaml.bak`）；绑定挂载是原地写，inode 不变，所以不必重启。
 - `config.yaml` 的键以 `config.example.yaml` 为准；代码通过 `web/src/engineconf.ts` 的候选路径兼容上游嵌套结构变化。
 
 ### 元数据地区
@@ -210,7 +217,7 @@ JELLYFIN_USER_ID=            # 可选，留空使用第一个管理员用户
 - 播放列表与艺人链接不做地区预检，直接按目标区执行。
 - 勾选「自动匹配等价记录」时，只有艺人一致且时长 ±1 秒才替换；否则回退。仅对单曲链接生效。
 - 目录查询的 `language` 会覆盖标题语言；想要日文原名时不要把 `language` 固定为 `en-US`。
-- 发现页搜索也可切换商店（默认 / 中国 / 日本 / 美国 / 英国 / 韩国 / 香港 / 台湾 / 新加坡 / 德国 / 法国 / 加拿大 / 澳大利亚），搜索结果与详情链接会带上所选商店。
+- 发现页右上角可切换商店（默认 / 中国 / 日本 / 美国 / 英国 / 韩国 / 香港 / 台湾 / 新加坡 / 德国 / 法国 / 加拿大 / 澳大利亚），搜索结果与详情链接会带上所选商店；选择会按浏览器记忆（`amdl_region` cookie），选「默认」回落到 `config.yaml`，在配置页保存新的默认店铺地区会清除浏览器覆盖。
 
 ### `.env` 键
 
@@ -231,7 +238,7 @@ JELLYFIN_USER_ID=            # 可选，留空使用第一个管理员用户
 | `STOREFRONT` / `LANGUAGE` | `us` / `en-US` | **仅兜底**，`config.yaml` 有值时以那里为准 |
 | `JELLYFIN_URL` / `JELLYFIN_API_KEY` | 空 | **可选**；设置后启用「本地音乐」；API key 只在服务端 |
 | `JELLYFIN_USER_ID` | 空 | 可选；留空使用 Jellyfin 第一个管理员用户 |
-| `LYRICS_THIRD_PARTY` | `true` | 第三方歌词兜底（Apple Music 逐字 + LRCLIB）；设为 `false` 只用 Jellyfin 原生歌词 |
+| `LYRICS_THIRD_PARTY` | `true` | 第三方歌词（Apple Music 逐字 + 网易云音乐 + LRCLIB + 自定义源）；设为 `false` 只用 Jellyfin / 音乐库本地歌词 |
 
 ### `config.yaml` 键
 
@@ -248,8 +255,8 @@ JELLYFIN_USER_ID=            # 可选，留空使用第一个管理员用户
 | 目录/音质 | `GET /api/codecs?url=&region=&autoMatch=1`（能力 + 地区计划）；`GET /api/format?id=&hls=`（位深/采样率/码率）；`POST /api/apple/2fa` |
 | 电台/试听 | `GET /api/station/next/:id`（每批 2 首，调用即前移）；`POST /api/radio/prepare`（准备整首 FLAC） |
 | 任务 | `GET/POST /api/jobs`；`GET /api/jobs/:id/events`（SSE）；`POST /api/jobs/:id/retry`、`/cancel`；`DELETE /api/jobs/:id`；`POST /api/jobs/clear-finished`；`GET /api/jobs/:id/direct` |
-| 音乐库/播放 | `GET /api/play?path=`（FLAC 缓存 + Range）；`GET /api/library/track?path=`；`GET /api/library/album?artist=&album=`（流式 zip）；`GET /api/cover?path=&w=` |
-| 配置 | `GET /api/config`、`POST /api/config`（白名单 + 原地写回 `config.yaml`） |
+| 音乐库/播放 | `GET /api/play?path=`（FLAC 缓存 + Range）；`GET /api/library/track?path=`；`GET /api/library/lyrics?path=`（本地 `.lrc`/`.ttml` / 内嵌标签 + 第三方回退）；`GET /api/library/album?artist=&album=`（流式 zip）；`GET /api/cover?path=&w=` |
+| 配置 | `GET /api/config`、`POST /api/config`（白名单 + 原地写回 `config.yaml`）；`GET/POST /api/lyrics/sources`（歌词来源开关与自定义源） |
 | 本地音乐（可选） | `GET /api/jellyfin/status`；`/api/jellyfin/albums`、`/artists`、`/tracks`、`/playlists`（支持 `offset/limit/q/sort/seed/favorite/refresh`）；`/api/jellyfin/album/:id`、`/artist/:id`、`/playlist/:id`、`/search`、`/lyrics/:id`、`/image/:id`；`GET /api/jellyfin/stream/:id`（同源代理，支持 Range 或转 FLAC 缓存）；`POST /api/jellyfin/favorite`；`POST /api/jellyfin/playlists`（新建，可带 `trackIds`）；`POST /api/jellyfin/playlist/:id/items`（加入曲目） |
 
 ## 🧭 页面
@@ -261,7 +268,7 @@ JELLYFIN_USER_ID=            # 可选，留空使用第一个管理员用户
 | `/jobs` | **任务**：新建下载、队列、检视器（手机端为底部抽屉） |
 | `/jobs/:id/config` | 单任务生成的引擎配置查看 |
 | `/library` | **音乐库**：馆藏页头、搜索/排序、专辑分组、播放与下载到本机 |
-| `/settings` | **配置**：分区跳转、下载设置、运行信息、播放、2FA、引擎配置 |
+| `/settings` | **配置**：分区跳转、下载设置、运行信息、播放与歌词、歌词来源、2FA、引擎配置 |
 | `/item?kind=&id=&region=` | Apple 专辑 / 单曲 / 艺人 / 播放列表深链页 |
 | `/search?q=` | 旧链接，302 重定向到发现页并展开内联搜索 |
 | `/next/*` | 同一 SPA 的兼容别名（boot 的 `base` 不同） |
@@ -293,6 +300,7 @@ npm run dev
 - **发布 tag `v*`**：`publish.yml` 拉取上游 wrapper / engine，构建并推送两个镜像到 GHCR：
   - `ghcr.io/rheatin/amdl-web:latest`、`v*`、`sha-*`、`date-*`
   - `ghcr.io/rheatin/amdl-web-wrapper-lite:latest`、`v*`、`sha-*`、`date-*`
+  > 每次 tag 发布都会同时重建两个镜像；即使上游 wrapper 没有新提交，wrapper 镜像的 digest 也会因 OCI revision label 变化而更新。是否真的有代码变化以镜像 label `io.amdl.upstream.wrapper.sha` 为准。
 - **每周一 04:00 UTC**：重新拉取上游 wrapper / engine 刷新 `latest`。
 - **手动 dispatch**：可指定 `wrapper_ref` / `engine_ref`。
 - Dependabot 每周检查 `web/`、`web/app/`、Docker 基础镜像与 GitHub Actions；合并 PR 只触发 CI。
@@ -312,6 +320,7 @@ npm run dev
 | `format-cache.json` | 音质明细缓存（6 小时 TTL，最多 500 条） |
 | `ttl-cache.json` | 榜单 / 个性化货架 TTL 缓存的磁盘快照（重启后恢复，按 TTL 刷新） |
 | `listening.json` | 本地播放历史（听歌 DNA 与最近播放） |
+| `lyric-sources.json` | 内置歌词来源开关与自定义歌词源 |
 | `config.yaml.bak` | 网页写回 `config.yaml` 前的备份 |
 | `wrapper` 卷（`data/wrapper`） | Apple 账号会话、token 缓存、`2fa.txt` |
 

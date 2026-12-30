@@ -127,6 +127,14 @@ GET /… ─ Express 计算 boot 数据 ─► views/next.ejs（<div id="root"> 
 - **前端**：`Jellyfin.tsx` 承载首页英雄卡、专辑/艺人/歌曲/播放列表/收藏 Tab、随机未播放优先、详情页、收藏同步、播放全部 / 随机播放全部、同艺人更多专辑；详情页使用紧凑返回栏而不是重复首页头图；不支持的页面/曲目在加载失败时有回退占位与空状态。
 - **测试**：`web/test/jellyfin.test.mjs` 在无真实 Jellyfin 时 stub 上游响应；真实连接由环境变量控制，不影响 CI。
 
+### 5.4 歌词与商店偏好
+
+- **统一歌词解析**：`web/src/lyrics.ts` 的 `resolveLyricsWithProviders()` 同时服务 Jellyfin 与音乐库曲目。自动模式按「逐字 → Jellyfin / 本地歌词 → 其它逐行 → 纯文本」排序；显式选择来源时只取该来源，未命中返回空结果让界面提示换源。来源包括 Jellyfin 原生、音乐库本地歌词、Apple Music TTML、网易云音乐 YRC/LRC、LRCLIB 与自定义 HTTP 源；候选匹配会校验标题、艺人与时长，艺人完全不匹配的同名歌曲直接拒绝。
+- **音乐库本地歌词**：`locallyrics.ts` 先读取与音频同名的 `.lrc` / `.ttml` 侧车文件，再用 `ffprobe -show_entries format_tags:stream_tags` 读取内嵌 `lyrics` 标签（只读标签，不解码）；路径必须先通过 `store.allTracks()` 校验。接口为 `GET /api/library/lyrics?path=`，自动模式回退到第三方来源，播放器来源选择器显示「本地歌词」。
+- **自定义歌词源**：配置保存在 `DATA_DIR/lyric-sources.json`；支持开关内置来源、最多 12 个自定义 HTTP 源（URL 占位符 `{title}` `{artist}` `{album}` `{duration}` `{id}`，响应支持 LRC / TTML / 纯文本 / JSON）。保存后清空歌词缓存并立即生效；`LYRICS_THIRD_PARTY=false` 时仅保留 Jellyfin / 本地歌词。
+- **逐字同步**：播放器在播放期间用 `requestAnimationFrame` 读取 `audio.currentTime`，直接更新当前行的 `.np-syl` 进度与已唱/演唱中 class，不依赖约 4Hz 的 `timeupdate` 状态；暂停、seek 与点击歌词时通过 `seeked` / `getTime()` 立即同步。
+- **商店选择记忆**：发现页切换地区写入浏览器 cookie `amdl_region`（一年有效）。服务端解析顺序为显式 `?region=` → cookie → `config.yaml` 的 `storefront`；`bootDiscover`、`/item` 与 `/search` 重定向共用这一规则。选择「默认」清除 cookie；在配置页保存新的默认 `storefront` 时服务端同时清除 cookie，避免旧覆盖压过新默认。
+
 ## 6. 构建、发布与部署
 
 - 构建上下文由根目录 `Dockerfile.web` 组成：Go 镜像编译引擎（glibc，不选 alpine），Node 构建服务端与 SPA，slim 运行时带 Go CA 与静态 ffmpeg 9.1。
@@ -135,6 +143,7 @@ GET /… ─ Express 计算 boot 数据 ─► views/next.ejs（<div id="root"> 
 - `scripts/fetch-upstream.sh` 统一解析 wrapper / engine / Dobby 的 commit 并写入 `deps.lock`，镜像 label 记录上游版本；脚本在解包后会把仓库根的 `Dockerfile.amdl` 复制进 `wrapper-lite/`。
 - `wrapper-entrypoint.sh` 修复上游 entrypoint 的账号库路径判断（真实库为 `rootfs/data/mpl_db/kvs.sqlitedb`），避免每次重建触发登录/2FA；同时把容器 DNS 写入 Android rootfs。`docker-compose.yml` 挂载此文件（本地构建与 GHCR 共用）。
 - `docker-compose.ghcr.yml` 只覆盖镜像与 pull_policy，不复制整份 compose；GHCR 镜像由 tag / 每周 / 手动 `publish.yml` 发布。
+- **wrapper 镜像更新判定**：`publish.yml` 每次 tag / 每周 / 手动发布都会同时重建 `amdl-web-wrapper-lite`。即使上游 `lite` 分支没有新提交，镜像 digest 也会因 OCI `org.opencontainers.image.revision` label 变化而更新；判断 wrapper 代码是否变化应看 `io.amdl.upstream.wrapper.sha`（与上游 commit 对比），而不是只看 digest 或“容器已更新”。
 - CI：`ci.yml` 在 Node 22 上安装 web 与 web/app 依赖、安装 ffmpeg，运行服务端 typecheck + 13 组测试、SPA typecheck + Vite build；普通 push 不发布镜像。
 
 ## 7. 数据与状态
@@ -150,16 +159,18 @@ GET /… ─ Express 计算 boot 数据 ─► views/next.ejs（<div id="root"> 
 | `format-cache.json` | 音质规格缓存（6h / 500 条） |
 | `ttl-cache.json` | 榜单/推荐 TTL 快照 |
 | `listening.json` | 播放历史（最多 400 条） |
+| `lyric-sources.json` | 内置歌词来源开关与自定义歌词源 |
 | `config.yaml.bak` | 配置写回前备份 |
 | `wrapper-data`（`data/wrapper`） | Apple 会话、token cache、`2fa.txt` |
 
 ## 8. 前端设计系统
 
-- **主题**：暖黑 + 香槟金；侧栏为悬浮玻璃面板，页面背景为暖黑中性色，标题使用实色暖白；主按钮为香槟金实心胶囊。
+- **主题**：暖黑 + 香槟金与浅色纸质双主题，支持在侧栏底部、登录页与账户菜单切换；页面背景为带纤维与颗粒肌理的纸面，卡片为无球形光晕的纸面 / 玻璃材质；侧栏为悬浮玻璃面板，主按钮为香槟金实心胶囊。
 - **组件**：`web/app/src/components/liquid-glass/` 是 Liquid Glass 组件包副本；使用 GlassButton、GlassActionButton、GlassInput、GlassSelect、GlassDialog、GlassPopover、GlassDropdownMenu、GlassSearch、GlassSwitch、GlassSlider、GlassTabs/ButtonGroup 等。WebGL2 不可用时回退 CSS 毛玻璃。
 - **页面层**：悬浮侧栏 + 主内容最大宽 1560px；发现、本地音乐、音乐库、配置、任务、专辑页使用暖黑玻璃页头/英雄卡；空状态与错误状态统一为玻璃卡片。
 - **交互**：`Ctrl/Cmd+K` 命令中心（快速前往 + GlassSearch 分层搜索）；共享封面 View Transition；移动端底部详情抽屉；滚动条自动显隐；`prefers-reduced-motion` 关闭动画。
 - **字体层级**：中文 `Noto Sans SC Variable`、拉丁 `Inter Variable`、等宽用于代码/时间；字重收敛为 400/500/600/700。页面与英雄标题 700，分区/卡片标题与按钮 600，侧栏导航、选择器与输入 500，正文 400。Liquid Glass 按钮固定 `sm 12px / md 13px / lg 14px / xl 15px`，输入框桌面 `12/13/14px`（移动端保持 16px 防 iOS 缩放），菜单/选择器/弹层正文 13px，弹窗标题 17px，对话主标题 25px；可读微标签下限 10px（仅图标徽章 9.5px）。
+- **截图**：README 的 `docs/screenshots/discover.webp` 与 `docs/screenshots/player.webp` 为当前界面（暖黑主题）的 1600×1000 截图；界面改版后请同步更新。
 - **状态与无障碍**：保留 `aria-*` / 键盘焦点环；主要图标按钮有 `aria-label`；Toast 用 Toaster；不依赖外部字体网络（Inter Variable + Noto Sans SC Variable 自托管，中文不再回退到 Windows 微软雅黑）。
 - **Tailwind v4 层顺序**：基础 reset（`button/input/select { font: inherit }`、`a { ... }`）必须放进 `@layer base`；无层 CSS 会压过 `@layer utilities`，曾导致所有 GlassButton 的 `text-*`/`font-*` 失效并回落成 16px/400。
 
@@ -170,7 +181,7 @@ GET /… ─ Express 计算 boot 数据 ─► views/next.ejs（<div id="root"> 
 | 重启 wrapper 后仍要 2FA | 上游 entrypoint 检查错误账号库路径（`data/data/.../kvs.sqlitedb`） | `wrapper-entrypoint.sh` 先查 `rootfs/data/mpl_db/kvs.sqlitedb`，旧路径兜底；compose 挂载 |
 | 网页提交 2FA 写不进 `data/wrapper/` | 上游 entrypoint 会 `chown -R root:root` 目录 | 预置 `2fa.txt` 并 `chmod 666`（chown 不改模式位） |
 | 改了挂载的 `config.yaml` 容器里没变 | `sed -i` / rename 换 inode，单文件 bind mount 锁定启动 inode | 原地 `writeFileSync`；网页写回走这条路 |
-| 网页写配置 `.bak` EACCES | `/engine` 属于 root，只挂了单文件 | 备份写 `/data/web/config.yaml.bak` |
+| 网页写配置 `.bak` EACCES | `/engine` 属于 root，只挂了单文件 | 备份写 `DATA_DIR/config.yaml.bak`（默认宿主 `./data/web/config.yaml.bak`） |
 | 浏览器放不了 `.m4a` 库文件 | 引擎落盘是 ALAC，Chrome/Firefox 不支持 | `/api/play` 首次转 FLAC 缓存，Range 播放 |
 | Jellyfin 播 ALAC/APE 卡住或不能拖动 | 浏览器不支持，Jellyfin 直通无法 Range | `/api/jellyfin/stream` 对不支持编码转 FLAC 缓存后再发 |
 | 封面缩略图/转码失败 | ffmpeg 版本或参数问题 | 构建使用静态 ffmpeg；失败时回退原图，不破坏页面 |

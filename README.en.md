@@ -5,6 +5,8 @@ The Jellyfin local music library is an **optional integration**; without it, thi
 
 This repository provides the web UI, job orchestration and Docker builds. FairPlay decryption and media acquisition use the open-source components credited below.
 
+![amdl-web Discover page](docs/screenshots/discover.webp)
+
 [中文说明 →](README.md)
 
 ---
@@ -16,6 +18,7 @@ This repository provides the web UI, job orchestration and Docker builds. FairPl
 - **Discover home**: daily spotlight, latest albums / singles, For You, more Apple shelves and popular charts.
 - **Latest releases + library affinity**: newest items sorted by release date; For You reranks with downloaded-artist affinity + freshness, excludes owned items, caps one entry per album and two per artist.
 - **Inline search**: no separate search page; results stream as NDJSON, with a storefront switcher.
+- **Sticky storefront choice**: a storefront selected on Discover is remembered per browser; opening an album, visiting another page and returning, or reloading keeps it. “Default” clears the override, and saving a new default storefront in Settings also clears it.
 - **Real quality**: Apple's `audioTraits` decide which of ALAC / Dolby Atmos / AAC / MV are available; real bit depth / sample rate / bitrate are fetched from the master playlist only when a download panel opens.
 - **Preview and radio**: 30-second previews in search, charts and detail pages; Apple stations are server-ordered track queues (not live streams) and can be prepared as full-length FLAC.
 - **Listening DNA**: statistics, recent plays and mixes based on local listening history and your library.
@@ -33,9 +36,18 @@ This repository provides the web UI, job orchestration and Docker builds. FairPl
 
 ### Player and lyrics
 
-- **Full-screen Listening Room**: warm black + champagne theme, cover stage (tilt highlight / reflection), ambient light, bottom progress and queue panel.
+- **Full-screen Listening Room**: dark and light paper themes, cover stage (tilt highlight / reflection), ambient light, bottom progress and queue panel.
 - **Library playback**: browsers cannot play ALAC; the server transcodes to equivalent FLAC and caches it (`PLAYCACHE_GB`, default 8 GB LRU), then supports Range seeking.
-- **Lyrics**: large highlighted current line, progressively dimmed neighbours; Jellyfin synced lyrics and panel / fullscreen modes.
+- **Lyrics**: large highlighted current line, progressively dimmed neighbours; supports Jellyfin and library-local lyrics, plus inline panel / fullscreen modes; word-synced lyrics follow audio at 60fps.
+- **Multiple lyric sources**: built-in Jellyfin native, library-local lyrics (embedded tags / sidecar `.lrc` or `.ttml`), Apple Music (TTML word-synced), NetEase Cloud Music (YRC word-synced / LRC line-synced) and LRCLIB (line-synced / plain text). Auto mode prefers word-synced lyrics, then Jellyfin / local lyrics, then other line-synced sources; downloaded tracks played from the Library page use the same panel and source picker.
+- **Per-song source picker**: click the source badge in the lyrics header to switch between Jellyfin / local lyrics / Apple Music / NetEase / LRCLIB / custom sources; the choice is stored in the browser, and you can switch back to “Auto (word-synced first)”.
+- **Custom lyric sources**: Settings → Lyric sources toggles built-in providers and adds up to 12 HTTP sources (URL placeholders `{title}` `{artist}` `{album}` `{duration}` `{id}`; responses can be LRC / TTML / plain text / JSON), stored in `DATA_DIR/lyric-sources.json` (default host path `./data/web/lyric-sources.json`). `LYRICS_THIRD_PARTY` must stay enabled; when `false`, only Jellyfin / library-local lyrics are used.
+- **Immersive lyrics**: fullscreen lyrics and player top controls auto-hide when idle and return on mouse move, lyric scroll or keyboard focus; toggle and delay (2 / 3 / 5 / 8 s) are in Settings → Playback & lyrics.
+- **30-second MV previews**: MV charts/cards on Discover, MV search results and MV detail pages play Apple's 30-second H.264 preview; full MVs are still downloaded as jobs.
+
+![amdl-web player and word-synced lyrics](docs/screenshots/player.webp)
+
+- **Volume**: the speaker button beside the player progress row opens a vertical volume slider upward; the collapsed player bar keeps a compact volume control.
 - **Jellyfin playback**: unsupported codecs (ALAC / APE / DSD etc.) are transcoded by Jellyfin to a local FLAC cache on demand, with Range support.
 
 ### Local music (Jellyfin, optional)
@@ -59,7 +71,7 @@ This repository provides the web UI, job orchestration and Docker builds. FairPl
 - **GHCR publishing**: tags publish images; weekly schedule refreshes upstream wrapper / engine `latest`; regular pushes only run lightweight CI.
 - **Apple 2FA code submission from the web UI** — no SSH editing needed.
 - **Runtime status**: sidebar and `/api/status` show wrapper reachability, pending 2FA, token cache age, queue and recent auth failures.
-- **Web configuration**: Settings page has section jumps and an unsaved-changes bar; whitelisted download settings are written back to `config.yaml` in place and take effect immediately.
+- **Web configuration**: Settings page has section jumps and an unsaved-changes bar; whitelisted download settings are written back to `config.yaml` in place and take effect immediately; lyric sources and playback preferences are also managed there.
 
 ## 🏗 Architecture
 
@@ -107,7 +119,8 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for decisions and runtime pitfalls.
 │   └── test/                 #   server unit / integration tests
 ├── docs/
 │   ├── DESIGN.md             # architecture, boundaries, mechanisms and runtime pitfalls
-│   └── DEPENDENCIES.md       # dependency inventory, checks and upgrade flow
+│   ├── DEPENDENCIES.md       # dependency inventory, checks and upgrade flow
+│   └── screenshots/          # README screenshots (discover.webp / player.webp)
 ├── smoke-wrapper.sh          # wrapper smoke test
 └── verify-stack.sh           # deployment verification script
 ```
@@ -188,7 +201,7 @@ JELLYFIN_USER_ID=            # optional; defaults to the first admin user
 | **Download semantics**: quality, lyrics, artwork, naming, conversion, storefront/language, Apple credentials | `config.yaml` (engine config) | Settings → Download whitelist writes back **in place** (effective immediately); credentials, naming and paths stay in the file |
 | **Per-job overrides**: lyrics flags, metadata region, auto-match, local-only download | web UI (new download / search panel) | not persisted; applies to that job only |
 
-- Before writing `config.yaml`, the web layer backs it up to `data/web/config.yaml.bak`. In-place writes preserve the bind-mount inode, so no restart is needed.
+- Before writing `config.yaml`, the web layer backs it up to `DATA_DIR/config.yaml.bak` (default host path `./data/web/config.yaml.bak`). In-place writes preserve the bind-mount inode, so no restart is needed.
 - Keys follow `config.example.yaml`; `web/src/engineconf.ts` supports candidate paths for upstream nested config changes.
 
 ### Metadata region
@@ -204,7 +217,7 @@ The engine takes the region from the URL only. “Use Japanese metadata for this
 - Playlists and artist links are not pre-checked and run against the target region directly.
 - Auto-match uses another record only when the artist matches and duration is within ±1 s; otherwise it falls back. Single-song links only.
 - Catalog `language` overrides title language; avoid fixing `language` to `en-US` if you want native Japanese titles.
-- Discover search also selects a storefront (default / China / Japan / US / UK / Korea / Hong Kong / Taiwan / Singapore / Germany / France / Canada / Australia) and carries it into item links and jobs.
+- Discover has a storefront switcher (default / China / Japan / US / UK / Korea / Hong Kong / Taiwan / Singapore / Germany / France / Canada / Australia); item links and jobs carry the selected region. The choice is remembered per browser via the `amdl_region` cookie; choosing “Default” falls back to `config.yaml`, and saving a new default storefront in Settings clears the browser override.
 
 ### `.env` keys
 
@@ -225,6 +238,7 @@ The engine takes the region from the URL only. “Use Japanese metadata for this
 | `STOREFRONT` / `LANGUAGE` | `us` / `en-US` | **Fallback only** — `config.yaml` wins when set |
 | `JELLYFIN_URL` / `JELLYFIN_API_KEY` | empty | **Optional**; enables Local Music when both set; API key stays server-side |
 | `JELLYFIN_USER_ID` | empty | Optional; defaults to Jellyfin's first administrator |
+| `LYRICS_THIRD_PARTY` | `true` | Third-party lyrics (Apple Music word-synced + NetEase + LRCLIB + custom sources); set to `false` to use only Jellyfin / library-local lyrics |
 
 ### `config.yaml` keys
 
@@ -241,8 +255,8 @@ Except `/healthz`, `/favicon.ico`, static assets and login/setup endpoints, page
 | Catalog / quality | `GET /api/codecs?url=&region=&autoMatch=1`; `GET /api/format?id=&hls=`; `POST /api/apple/2fa` |
 | Radio / preview | `GET /api/station/next/:id`; `POST /api/radio/prepare` (full-length FLAC) |
 | Jobs | `GET/POST /api/jobs`; `GET /api/jobs/:id/events` (SSE); `POST /api/jobs/:id/retry`, `/cancel`; `DELETE /api/jobs/:id`; `POST /api/jobs/clear-finished`; `GET /api/jobs/:id/direct` |
-| Library / playback | `GET /api/play?path=` (FLAC cache + Range); `GET /api/library/track?path=`; `GET /api/library/album?artist=&album=` (streamed zip); `GET /api/cover?path=&w=` |
-| Config | `GET /api/config`, `POST /api/config` (whitelist, in-place write to `config.yaml`) |
+| Library / playback | `GET /api/play?path=` (FLAC cache + Range); `GET /api/library/track?path=`; `GET /api/library/lyrics?path=` (local `.lrc`/`.ttml` / embedded tags + third-party fallback); `GET /api/library/album?artist=&album=` (streamed zip); `GET /api/cover?path=&w=` |
+| Config | `GET /api/config`, `POST /api/config` (whitelist, in-place write to `config.yaml`); `GET/POST /api/lyrics/sources` (provider toggles and custom sources) |
 | Local music (optional) | `GET /api/jellyfin/status`; `/api/jellyfin/albums`, `/artists`, `/tracks`, `/playlists` (`offset/limit/q/sort/seed/favorite/refresh`); `/album/:id`, `/artist/:id`, `/playlist/:id`, `/search`, `/lyrics/:id`, `/image/:id`; `GET /api/jellyfin/stream/:id` (Range or FLAC cache); `POST /api/jellyfin/favorite`; `POST /api/jellyfin/playlists` (create, optional `trackIds`); `POST /api/jellyfin/playlist/:id/items` (add tracks) |
 
 ## 🧭 Pages
@@ -254,7 +268,7 @@ Except `/healthz`, `/favicon.ico`, static assets and login/setup endpoints, page
 | `/jobs` | **Jobs**: new download card, queue, inspector (mobile bottom drawer) |
 | `/jobs/:id/config` | Generated per-job engine config viewer |
 | `/library` | **Library**: collection header, search/sort, album grouping, playback and local download |
-| `/settings` | **Settings**: section jumps, download settings, runtime, playback, 2FA, engine config |
+| `/settings` | **Settings**: section jumps, download settings, runtime, playback & lyrics, lyric sources, 2FA, engine config |
 | `/item?kind=&id=&region=` | Apple album / song / artist / playlist deep link |
 | `/search?q=` | Legacy link, 302 to Discover with inline search opened |
 | `/next/*` | Same SPA under compatibility aliases (`base` differs in boot) |
@@ -282,6 +296,7 @@ npm run dev
 - **tag `v*`**: `publish.yml` fetches upstream wrapper / engine, builds and pushes both images to GHCR:
   - `ghcr.io/rheatin/amdl-web:latest`, `v*`, `sha-*`, `date-*`
   - `ghcr.io/rheatin/amdl-web-wrapper-lite:latest`, `v*`, `sha-*`, `date-*`
+  > Every tag release rebuilds both images. Even if upstream wrapper has no new commit, the wrapper image digest changes because the OCI revision label changes. Check the image label `io.amdl.upstream.wrapper.sha` to confirm whether the wrapper code actually changed.
 - **Weekly Monday 04:00 UTC**: re-fetch upstream wrapper / engine and refresh `latest`.
 - **Manual dispatch**: choose `wrapper_ref` / `engine_ref`.
 - Dependabot checks `web/`, `web/app/`, Docker base images and GitHub Actions weekly; merging a PR only triggers CI.
@@ -301,6 +316,7 @@ All paths below live under container `/data` (host directory is set by compose v
 | `format-cache.json` | Quality detail cache (6h TTL, max 500 entries) |
 | `ttl-cache.json` | Disk snapshot of charts / personalized shelf TTL cache (restored on restart; refreshed by TTL) |
 | `listening.json` | Local listening history (Listening DNA and recent plays) |
+| `lyric-sources.json` | Built-in lyric provider toggles and custom lyric sources |
 | `config.yaml.bak` | Backup before a Settings write-back |
 | wrapper volume (`data/wrapper`) | Apple session, token cache, `2fa.txt` |
 

@@ -2,7 +2,7 @@
 
 查表用的清单：每个外部依赖固定在哪里、当前版本、如何检查更新、升级要注意什么。
 
-数据更新于 2026-12-18，取自仓库内 `web/package.json`、`web/app/package.json`、`Dockerfile.*` 与安装后的 lockfile。第 3、4 节命令可随时重跑得到当天事实。
+数据更新于 2026-12-30，取自仓库内 `web/package.json`、`web/app/package.json`、`Dockerfile.*` 与 lockfile。第 3、4 节命令可随时重跑得到当天事实。
 
 ## 1. 清单
 
@@ -22,6 +22,7 @@
 | Tailwind CSS / `@tailwindcss/vite` | `web/app/package.json` | 4.3.5 | 同上 |
 | `@ui-sdk/react` / `@ui-sdk/core`（Liquid Glass 组件） | `web/app/package.json` | `0.1.0-beta.13` | 固定精确版本；升级后检查构建与交互 |
 | `@fontsource-variable/inter` | `web/app/package.json` | 5.3.0 | 同上 |
+| `@fontsource-variable/noto-sans-sc` | `web/app/package.json` | 6.0.0 | 同上；中文字体自托管，不依赖系统微软雅黑 |
 | TypeScript（SPA） | `web/app/package.json` | 5.9.3 | `cd web/app && npm run typecheck && npm run build` |
 | Go 工具链 | `Dockerfile.web` 的 `ARG GOVERSION` | 1.27.4 | 改 ARG 后重建；必须保持 glibc bookworm 基础镜像 |
 | Node 运行时 | `Dockerfile.web` | `node:24-bookworm` / `node:24-bookworm-slim` | 跟随 24.x；升主版本需复核 CA、X/Node API 与构建 |
@@ -31,6 +32,10 @@
 | Android NDK | `Dockerfile.amdl` 的 `NDK_VERSION` | 23 | 不建议单独改；属于 wrapper 上游构建前提 |
 
 > 上游 wrapper / engine / Dobby 不在仓库里，没有固定版本号在代码中；**构建时解析的 commit 会写入 `deps.lock` 和镜像 label**，可在发布 summary 或 `docker image inspect` 中查看。
+>
+> 当前上游 `wrapper@lite` 最新提交为 `c2d7f4eb7d`（2026-12-05，`fix(lite): skip HLS assets when collecting sinf2`）；此前同日提交包括 `/m3u8` 返回 per-asset `sinf2`、`/key` 返回 KD 转换后的短 `contentKey` 与 `device_id`、token 获取失败重试/日志、以及 TLS 1.3 与 2FA 文件等待 10 分钟等修正。
+>
+> **注意**：`publish.yml` 每次 tag / 每周 / 手动发布都会重建两个镜像；即使上游 wrapper 没有新提交，wrapper 镜像 digest 也会因 OCI revision label 改变而变化。确认是否真有代码变化请看镜像 label `io.amdl.upstream.wrapper.sha`。
 
 ## 2. 自动更新机制
 
@@ -58,7 +63,7 @@ WRAPPER_REF=<sha|tag|branch> ENGINE_REF=<sha|tag|branch> sh scripts/fetch-upstre
 docker compose build
 
 # 或让 CI 构建 GHCR 镜像
-git tag -a v2026.12.18.9 -m "release" && git push origin v2026.12.18.9
+git tag -a vYYYY.MM.DD.N -m "release" && git push origin vYYYY.MM.DD.N
 ```
 
 脚本会重建 `wrapper-lite/` 与 `engine/`，并在拉取 wrapper 后把仓库根的 `Dockerfile.amdl` 复制进去。不要在含有本地修改的 `wrapper-lite/` 上直接运行；需要保留时先备份。
@@ -98,6 +103,11 @@ curl -s 'https://go.dev/VERSION?m=text' | head -1
 # 引擎 release
 curl -sL 'https://api.github.com/repos/zhaarey/apple-music-downloader/releases/latest' \
   | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).tag_name))"
+
+# 上游 wrapper@lite 最新提交与当前镜像里的 wrapper SHA
+gh api repos/WorldObservationLog/wrapper/commits/lite --jq '.sha'
+docker image inspect ghcr.io/rheatin/amdl-web-wrapper-lite:latest \
+  --format '{{index .Config.Labels "io.amdl.upstream.wrapper.sha"}}'
 ```
 
 检查 wrapper 上游变化（本地 `wrapper-lite/` 没有 git 元数据）：

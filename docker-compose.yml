@@ -63,7 +63,7 @@ services:
     #
     # 这是上游文档写明的方式（其 README 的 docker run 示例即用 --privileged），
     # ALACarte 同样如此。若要去掉特权，唯一免特权路径是上游推荐的
-    # wrapper-lite-qemu（QEMU 客机 + 转发 HTTP，需从 release 取 QEMU 资产），见 PLAN.md。
+    # wrapper-lite-qemu（QEMU 客机 + 转发 HTTP，需从上游 release 取 QEMU 资产）。
     # ---------------------------------------------------------------------
     privileged: true
     security_opt:
@@ -125,7 +125,7 @@ services:
       JELLYFIN_URL: ${JELLYFIN_URL:-}
       JELLYFIN_API_KEY: ${JELLYFIN_API_KEY:-}
       JELLYFIN_USER_ID: ${JELLYFIN_USER_ID:-}
-      # 第三方歌词兜底：Apple Music（逐字/逐行）+ LRCLIB；设为 false 只用 Jellyfin 原生歌词
+      # 第三方歌词：Apple Music / 网易云 / LRCLIB / 自定义源；false 只用 Jellyfin / 音乐库本地歌词
       LYRICS_THIRD_PARTY: ${LYRICS_THIRD_PARTY:-true}
     volumes:
       # 引擎的配置 —— 下载语义（音质/歌词/命名/转码/地区/Apple 凭据）的唯一出处。
